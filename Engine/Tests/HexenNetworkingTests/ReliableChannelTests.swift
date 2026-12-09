@@ -80,9 +80,10 @@ private struct LossyLink {
 @Suite("Reliable channel")
 struct ReliableChannelTests {
     /// Messages of every size class: one byte, exactly one packet, one byte over, and the largest.
-    static let messages: [[UInt8]] = [1, 1024, 1025, 3000, 8192, 7, 2049].enumerated().map { index, count in
-        (0..<count).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ index) }
-    }
+    static let messages: [[UInt8]] = [1, 1024, 1025, 3000, HexenProtocol.maximumNetworkMessage, 7, 2049].enumerated()
+        .map { index, count in
+            (0..<count).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ index) }
+        }
 
     @Test("A clean link fragments and reassembles each message in order")
     func cleanLink() throws {
@@ -178,7 +179,7 @@ struct ReliableChannelTests {
         }
         #expect(throws: ChannelError.badLength) {
             var copy = channel
-            try copy.sendReliable([UInt8](repeating: 0, count: 8193), at: 0)
+            try copy.sendReliable([UInt8](repeating: 0, count: HexenProtocol.maximumNetworkMessage + 1), at: 0)
         }
         #expect(throws: ChannelError.badLength) {
             var copy = channel

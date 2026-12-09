@@ -21,7 +21,7 @@ public struct DemoRecording: Sendable {
     }
 
     /// The largest datagram a record may hold (`MAX_MSGLEN`).
-    public static let maximumDatagramLength = 8000
+    public static let maximumDatagramLength = HexenProtocol.maximumReliableMessage
     static let recordHeaderSize = 16
     static let maximumTrackLineLength = 16
 

@@ -2,24 +2,24 @@
 import HexenFoundation
 import Testing
 
-@Suite("Quake numbers")
+@Suite("HeXen II numbers")
 struct HexenNumberTests {
-    /// Values `Q_atof` returns, also checked against the C engine by the console trace.
+    /// Values Visual C++ 5's `atof` returns, also checked against the C engine by the console trace.
     @Test(
-        "Q_atof reads decimals, hexadecimal and quoted characters",
+        "atof reads a decimal prefix with an exponent, and no hexadecimal, quoted character or special value",
         arguments: [
-            ("3", Float(3)), ("4.5abc", 4.5), ("-.5.5", -5.5), ("1.2.3", 12.3), ("12.5e3", 12.5),
-            ("0x1F", 31), ("0xfF9", 4089), ("-0x10g", -16), ("0x", 0), ("'7", 55), ("-'A", -65), ("'", 0),
-            ("  1", 0), ("+4", 0), ("junk", 0), ("", 0), ("-", 0), (".25", 0.25),
+            ("3", Float(3)), ("4.5abc", 4.5), ("-.5.5", -0.5), ("1.2.3", 1.2), ("12.5e3", 12_500), ("2e", 2),
+            ("1E-2x", 0.01), ("0x1F", 0), ("-0x10g", -0), ("'7", 0), ("  1", 1), ("+4", 4), ("\t-7.", -7),
+            ("junk", 0), ("", 0), ("-", 0), (".25", 0.25), ("inf", 0), ("nan", 0), ("1e400", .infinity),
         ]
     )
-    func hexenFloat(text: String, expected: Float) {
+    func atof(text: String, expected: Float) {
         #expect(HexenNumber.value(of: text) == expected)
     }
 
-    @Test("A minus sign with nothing after it gives negative zero")
-    func negativeZero() {
-        #expect(HexenNumber.value(of: "-").sign == .minus)
+    @Test("Reading stops at a zero byte, as at the end of a C string")
+    func zeroByte() {
+        #expect(HexenNumber.value(of: "12\u{0}34") == 12)
     }
 
     @Test(

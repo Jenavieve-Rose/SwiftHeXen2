@@ -18,7 +18,7 @@ public struct ChannelMessage: Sendable, Equatable {
 /// The two ends of a connection inside one process, as WinQuake's loopback driver joins a local
 /// client to its own server.
 ///
-/// Each end has a receive queue holding at most `HexenProtocol.maximumMessage` bytes. After an
+/// Each end has a receive queue holding at most `HexenProtocol.maximumNetworkMessage` bytes. After an
 /// end sends a reliable message it may not send another until the far end has read it.
 public struct LoopbackChannel: Sendable {
     public enum End: Sendable, CaseIterable {
@@ -57,7 +57,8 @@ public struct LoopbackChannel: Sendable {
     /// `Loop_SendMessage`: queues a reliable message for the far end. Throws when the far end's
     /// queue would overflow, which WinQuake treats as a fatal error.
     public mutating func sendReliable(_ bytes: [UInt8], from end: End) throws(ChannelOverflow) {
-        guard (queuedBytes[end.far] ?? 0) + bytes.count + Self.messageOverhead <= HexenProtocol.maximumMessage else {
+        guard (queuedBytes[end.far] ?? 0) + bytes.count + Self.messageOverhead <= HexenProtocol.maximumNetworkMessage
+        else {
             throw ChannelOverflow()
         }
         enqueue(ChannelMessage(isReliable: true, bytes: bytes), to: end.far)
@@ -69,7 +70,7 @@ public struct LoopbackChannel: Sendable {
     @discardableResult
     public mutating func sendUnreliable(_ bytes: [UInt8], from end: End) -> Bool {
         // WinQuake counts the type byte and the length but not the alignment here.
-        guard (queuedBytes[end.far] ?? 0) + bytes.count + 3 <= HexenProtocol.maximumMessage else { return false }
+        guard (queuedBytes[end.far] ?? 0) + bytes.count + 3 <= HexenProtocol.maximumNetworkMessage else { return false }
         enqueue(ChannelMessage(isReliable: false, bytes: bytes), to: end.far)
         return true
     }

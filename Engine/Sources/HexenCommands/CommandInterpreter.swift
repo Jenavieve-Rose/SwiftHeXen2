@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Execution order follows id Software's WinQuake cmd.c (Cbuf_Execute, Cmd_ExecuteString), cvar.c and keys.c.
+// Execution order follows Raven Software's HeXen II CMD.C (Cbuf_Execute, Cmd_ExecuteString, Cmd_AddCommand), CVAR.C
+// and KEYS.C, which keep WinQuake's.
 import HexenFoundation
 
 /// Runs console text: built-in commands, registered commands, aliases and variable assignments.
 ///
-/// A line's first word is looked up as WinQuake does: commands first (built-in, then registered),
+/// A line's first word is looked up as `Cmd_ExecuteString` does: commands first (built-in, then registered),
 /// then aliases, then variables. Registered commands, such as `+forward` or `map`, are handed to
-/// the caller. Output is the console text WinQuake would print, newlines included.
+/// the caller. Output is the console text HeXen II would print, newlines included.
 public struct CommandInterpreter: Sendable {
     /// Alias and script expansions in one call before expansion is treated as runaway recursion.
-    /// WinQuake has no limit and hangs on `alias loop loop`.
+    /// HeXen II, like WinQuake, has no limit and hangs on `alias loop loop`.
     public static let expansionLimit = 4096
     /// `Cmd_Alias_f` rejects alias names of `MAX_ALIAS_NAME` (32) bytes or more.
     public static let maximumAliasNameLength = 31
@@ -26,21 +27,28 @@ public struct CommandInterpreter: Sendable {
     public var launchArguments: [String] = []
     public var scripts: any ScriptSource
 
-    /// Newest first, as WinQuake links each new alias at the head of its list.
+    /// Newest first, as `Cmd_Alias_f` links each new alias at the head of its list.
     var aliases: [Alias] = []
     var buffer = CommandBuffer()
     /// Lower-cased names of commands the caller handles.
     private var registeredCommands: Set<String> = []
+    /// Every command, built-ins included, oldest first, as `Cmd_AddCommand` registered it. `list` prints it.
+    private(set) var commandsInRegistrationOrder: [String] = []
+    private var listedCommands: Set<String> = []
     private var expansionCount = 0
 
+    /// Creates an interpreter with `Cmd_Init`'s commands, then `commands` in order (HeXen II's catalogue
+    /// unless the caller gives another list).
     public init(
         variables: ConsoleVariables = ConsoleVariables(),
         bindings: KeyBindings = KeyBindings(),
-        scripts: any ScriptSource = NoScripts()
+        scripts: any ScriptSource = NoScripts(),
+        commands: [String] = Self.hexenCommandCatalogue
     ) {
         self.variables = variables
         self.bindings = bindings
         self.scripts = scripts
+        for name in Self.commandsRegisteredFirst + commands { registerCommand(name) }
     }
 
     /// Adds console text after what is pending. Returns `false` when it does not fit in the buffer.
@@ -55,18 +63,17 @@ public struct CommandInterpreter: Sendable {
         buffer.prepend(text)
     }
 
-    /// Makes a command name reach the caller. Like `Cmd_AddCommand`, it refuses a name that is
-    /// already a variable or a command.
+    /// Registers a command, as `Cmd_AddCommand` does: it refuses a name that is already a variable or a
+    /// command. A built-in's name only takes its place in `list`; any other name reaches the caller.
     @discardableResult
     public mutating func registerCommand(_ name: String) -> Bool {
         let key = name.lowercased()
-        guard !variables.isRegistered(name), !Self.builtInNames.contains(key), !registeredCommands.contains(key)
-        else { return false }
-        registeredCommands.insert(key)
+        guard !variables.isRegistered(name), !listedCommands.contains(key) else { return false }
+        listedCommands.insert(key)
+        commandsInRegistrationOrder.append(name)
+        if !Self.builtInNames.contains(key) { registeredCommands.insert(key) }
         return true
     }
-
-    var registeredCommandNames: Set<String> { registeredCommands }
 
     public func isCommandRegistered(_ name: String) -> Bool {
         registeredCommands.contains(name.lowercased())
@@ -79,7 +86,7 @@ public struct CommandInterpreter: Sendable {
     /// `Cvar_RegisterVariable`. Returns `false` when the name is taken.
     @discardableResult
     public mutating func registerVariable(_ variable: ConsoleVariable) -> Bool {
-        guard !registeredCommands.contains(variable.name.lowercased()) else { return false }
+        guard !listedCommands.contains(variable.name.lowercased()) else { return false }
         return variables.register(variable)
     }
 
@@ -132,7 +139,7 @@ public struct CommandInterpreter: Sendable {
         }
     }
 
-    /// The contents WinQuake writes to `config.cfg`: key bindings, then archived variables.
+    /// What `Host_WriteConfiguration` writes before `+mlook`: key bindings, then archived variables.
     public var archivedConfiguration: String {
         (bindings.archivedLines + variables.archivedAssignments).map { $0 + "\n" }.joined()
     }
@@ -145,7 +152,7 @@ public struct CommandInterpreter: Sendable {
 
     /// Inserts text ahead of the pending lines, as `Cbuf_InsertText` does for aliases, `exec` and `stuffcmds`.
     ///
-    /// WinQuake drops text that cannot fit with an overflow message, and stops with a fatal error when
+    /// HeXen II drops text that cannot fit with an overflow message, and stops with a fatal error when
     /// the pending text no longer fits after it. Here both cases drop the inserted text with the message.
     mutating func insert(_ text: String, output: inout String) {
         expansionCount += 1

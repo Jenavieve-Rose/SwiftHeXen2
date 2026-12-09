@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Frame flow follows id Software's WinQuake host.c (_Host_Frame), keys.c (Key_Event) and cl_input.c.
+// Frame flow follows Raven Software's HeXen II HOST.C (_Host_Frame and its ticks), KEYS.C (Key_Event) and
+// CL_INPUT.C.
 import HexenClient
 import HexenCommands
 import HexenFoundation
@@ -8,9 +9,9 @@ import HexenFoundation
 /// commands, executes console text, tracks held buttons, and reports what each frame did.
 ///
 /// The host has no knowledge of the server, client or renderer. The caller runs those from
-/// the stage handler passed to `advance`, which sees the stages in WinQuake's order.
+/// the stage handler passed to `advance`, which sees the stages in HeXen II's order.
 public struct GameHost: Sendable {
-    /// Game time when the first frame starts. WinQuake starts `host_time` at 1.
+    /// Game time when the first frame starts. `Host_Init` starts `host_time` at 1.
     public static let startTime = 1.0
 
     /// The console. The host registers the `+button` and `-button` commands on it.
@@ -29,6 +30,7 @@ public struct GameHost: Sendable {
     private var lastWallTime: Double?
     private var pendingEvents: [InputEvent] = []
     private var keyboard = KeyboardState()
+    private var configurationSaveRequests: [String] = []
     var screen = HostScreen()
 
     public init(interpreter: CommandInterpreter = CommandInterpreter()) {
@@ -37,11 +39,24 @@ public struct GameHost: Sendable {
         self.interpreter = interpreter
     }
 
-    /// Queues `exec quake.rc` ahead of everything else, the way WinQuake starts a game.
+    /// Queues `exec hexen.rc` ahead of everything else, the way `Host_Init` starts the game (HOST.C).
     public mutating func start(scripts: any ScriptSource, launchArguments: [String] = []) {
         interpreter.scripts = scripts
         interpreter.launchArguments = launchArguments
-        interpreter.enqueueFirst("exec quake.rc\n")
+        interpreter.enqueueFirst("exec hexen.rc\n")
+    }
+
+    /// `Host_WriteConfiguration`: bindings, archived variables, and `+mlook` while mouse look is held, so
+    /// it stays held on the next start.
+    public var configuration: String {
+        interpreter.archivedConfiguration + (buttons[.mouseLook].isHeld ? "+mlook\n" : "")
+    }
+
+    /// The file names `saveconfig` asked for since the last call, oldest first. The caller writes
+    /// `configuration` to each.
+    public mutating func takeConfigurationSaveRequests() -> [String] {
+        defer { configurationSaveRequests = [] }
+        return configurationSaveRequests
     }
 
     public mutating func enqueue(_ event: InputEvent) {
@@ -51,7 +66,7 @@ public struct GameHost: Sendable {
     /// Releases every key that is down as the window loses focus, so no movement sticks on return.
     ///
     /// Queued input is dropped, and each key that is down sends the commands its release would.
-    /// WinQuake's `Key_ClearStates` forgot the keys without releasing their buttons.
+    /// HeXen II's `Key_ClearStates`, like WinQuake's, forgot the keys without releasing their buttons.
     public mutating func loseFocus() {
         pendingEvents.removeAll()
         for command in keyboard.releaseAll(bindings: interpreter.bindings) {
@@ -83,7 +98,7 @@ public struct GameHost: Sendable {
         }
     }
 
-    /// Opens the main menu, as WinQuake's start-up does when there is no demo to play.
+    /// Opens the main menu, as `hexen.rc`'s `menu_main` does.
     public mutating func openMainMenu() {
         _ = screen.run(ConsoleCommand(name: "menu_main"), context: MenuContext())
     }
@@ -120,56 +135,66 @@ public struct GameHost: Sendable {
 
     /// Adds elapsed wall time and runs a host frame if the clock accepts it, with `runner`
     /// running the commands the host does not know as the console reaches them and each stage
-    /// in turn.
+    /// in turn: the stages before the ticks once, the tick stages once per tick, then the screen.
     @discardableResult
     public mutating func advance(by delta: Float, running runner: inout some HostFrameRunner) -> HostFrame? {
-        let durationOverride = interpreter.variables.number(.hostFrameRate)
-        guard clock.advance(by: delta, isTimedemo: isTimedemo, frameDurationOverride: durationOverride) else {
-            return nil
-        }
+        let variables = interpreter.variables
+        guard
+            clock.advance(
+                by: delta, isTimedemo: isTimedemo, frameDurationOverride: variables.number(.hostFrameRate),
+                isAdaptive: variables.number(.adaptiveTick) != 0)
+        else { return nil }
 
-        var pointerMotion = SIMD2<Double>.zero
-        var forwardedCommands: [ConsoleCommand] = []
-        var consoleOutput = ""
-        let stages = role.stages
-
-        for stage in stages {
-            switch stage {
-            case .input:
-                pointerMotion = processPendingEvents(output: &consoleOutput, context: runner.menuContext)
-                for command in screen.updateTimers(realTime: clock.realTime) { interpreter.enqueue(command) }
-            case .commands:
-                consoleOutput += runCommands(forwardingTo: &runner, forwarded: &forwardedCommands)
-            case .server:
-                gameTime += clock.frameDuration
-            case .sendClientCommand where !role.runsLocalServer:
-                gameTime += clock.frameDuration
-            default:
-                break
-            }
-            perform(stage, running: &runner, pointerMotion: pointerMotion)
+        var work = FrameWork()
+        for stage in role.stagesBeforeTicks { run(stage, duration: clock.filteredDuration, &work, &runner) }
+        clock.planTicks(isAdaptive: interpreter.variables.number(.adaptiveTick) != 0)
+        for _ in 0..<clock.tickCount {
+            for stage in role.tickStages { run(stage, duration: clock.tickDuration, &work, &runner) }
         }
+        for stage in HostRole.stagesAfterTicks { run(stage, duration: clock.frameDuration, &work, &runner) }
 
         let frame = HostFrame(
-            number: (latestFrame?.number ?? 0) + 1,
-            time: gameTime,
-            duration: clock.frameDuration,
-            pointerMotion: pointerMotion,
-            buttons: buttons,
-            forwardedCommands: forwardedCommands,
-            consoleOutput: consoleOutput,
-            stages: stages
-        )
+            number: (latestFrame?.number ?? 0) + 1, time: gameTime, duration: clock.frameDuration,
+            tickDuration: clock.tickDuration, tickCount: clock.tickCount, pointerMotion: work.pointerMotion,
+            buttons: buttons, forwardedCommands: work.forwardedCommands, consoleOutput: work.consoleOutput,
+            stages: role.stages(tickCount: clock.tickCount))
         latestFrame = frame
         return frame
     }
 
+    /// What a frame's stages gather for its `HostFrame`.
+    private struct FrameWork {
+        var pointerMotion = SIMD2<Double>.zero
+        var forwardedCommands: [ConsoleCommand] = []
+        var consoleOutput = ""
+    }
+
+    /// Runs one stage: the host's own part, then the runner's. `duration` is `host_frametime` at that point.
+    private mutating func run(
+        _ stage: HostStage, duration: Double, _ work: inout FrameWork, _ runner: inout some HostFrameRunner
+    ) {
+        switch stage {
+        case .input:
+            work.pointerMotion = processPendingEvents(output: &work.consoleOutput, context: runner.menuContext)
+            for command in screen.updateTimers(realTime: clock.realTime) { interpreter.enqueue(command) }
+        case .commands:
+            work.consoleOutput += runCommands(forwardingTo: &runner, forwarded: &work.forwardedCommands)
+        case .server:
+            gameTime += duration  // `host_time += host_frametime`, once per tick.
+        case .sendClientCommand where !role.runsLocalServer:
+            gameTime += duration
+        default:
+            break
+        }
+        perform(stage, duration: duration, running: &runner, pointerMotion: work.pointerMotion)
+    }
+
     /// Hands one stage the buttons, variables and input, then takes back what it changed.
     private mutating func perform(
-        _ stage: HostStage, running runner: inout some HostFrameRunner, pointerMotion: SIMD2<Double>
+        _ stage: HostStage, duration: Double, running runner: inout some HostFrameRunner,
+        pointerMotion: SIMD2<Double>
     ) {
-        var controls = HostControls(
-            buttons: buttons, variables: interpreter.variables, frameDuration: clock.frameDuration)
+        var controls = HostControls(buttons: buttons, variables: interpreter.variables, frameDuration: duration)
         controls.keyDestination = screen.destination
         controls.pointerMotion = pointerMotion
         controls.realTime = clock.realTime
@@ -186,13 +211,18 @@ public struct GameHost: Sendable {
     ) -> String {
         var buttons = self.buttons
         var screen = self.screen
+        var saveRequests = configurationSaveRequests
         defer {
             self.buttons = buttons
             self.screen = screen
+            configurationSaveRequests = saveRequests
         }
         let menuContext = runner.menuContext
         return interpreter.executeWithContext { command, context in
-            if let output = Self.runButtonCommand(command, on: &buttons) { return output }
+            if command.name.lowercased() == "saveconfig" { return Self.saveConfiguration(command, to: &saveRequests) }
+            if let output = Self.runButtonCommand(command, on: &buttons, keyDestination: screen.destination) {
+                return output
+            }
             if let output = screen.run(command, context: menuContext) { return output }
             forwarded.append(command)
             return runner.run(command, context: &context)
@@ -246,30 +276,5 @@ public struct GameHost: Sendable {
         case .mouseWheelUp: return "impulse 12\n"
         default: return nil
         }
-    }
-
-    /// Registers `+button` and `-button` for every action, once per interpreter.
-    private static func registerButtonCommands(on interpreter: inout CommandInterpreter) {
-        guard !interpreter.isCommandRegistered("+" + ButtonAction.forward.commandName) else { return }
-        for name in HostScreen.commands { interpreter.registerCommand(name) }
-        for action in ButtonAction.allCases {
-            interpreter.registerCommand("+" + action.commandName)
-            interpreter.registerCommand("-" + action.commandName)
-        }
-    }
-
-    /// Runs `+button` or `-button` and returns its console text, or `nil` for any other command.
-    /// The first argument is the key number; without one the console itself is the key.
-    private static func runButtonCommand(_ command: ConsoleCommand, on buttons: inout ButtonStates) -> String? {
-        guard let prefix = command.name.first, prefix == "+" || prefix == "-",
-            let action = ButtonAction(commandName: String(command.name.dropFirst()))
-        else { return nil }
-        let argument = command.arguments.first ?? ""
-        let key = argument.isEmpty ? nil : HexenNumber.leadingInteger(of: argument)
-        if prefix == "+" {
-            return buttons[action].press(byKey: key ?? KeyboardState.consoleKey)
-        }
-        buttons[action].release(byKey: key)
-        return ""
     }
 }

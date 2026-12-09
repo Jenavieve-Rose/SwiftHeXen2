@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Commands and their messages follow id Software's WinQuake cmd.c and keys.c.
+// Commands and their messages follow Raven Software's HeXen II CMD.C (Cmd_List_f, ListCommands) and KEYS.C,
+// which keep WinQuake's.
 import HexenFoundation
 
 extension CommandInterpreter {
-    /// Commands WinQuake's `Cmd_Init` and `Key_Init` register. `cmd`, which forwards text to the
-    /// server, arrives with the client.
+    /// Commands `Cmd_Init` and `Key_Init` register that the interpreter runs itself. `cmd`, which
+    /// forwards text to the server, is the caller's.
     static let builtInNames: Set<String> = [
-        "stuffcmds", "exec", "echo", "alias", "wait", "bind", "unbind", "unbindall",
+        "stuffcmds", "exec", "echo", "alias", "wait", "list", "bind", "unbind", "unbindall",
     ]
 
     /// Runs a built-in command, or returns `nil` when the name is not one.
@@ -42,10 +43,18 @@ extension CommandInterpreter {
             unbind(key)
         case "unbindall":
             unbindAll()
+        case "list":
+            output += commandNames(startingWith: arguments.first ?? "").map { $0 + "\n" }.joined()
         default:
             return nil
         }
         return .continue
+    }
+
+    /// `ListCommands`: names that start with the prefix, ignoring case, newest first.
+    func commandNames(startingWith prefix: String) -> [String] {
+        let prefix = prefix.lowercased()
+        return commandsInRegistrationOrder.reversed().filter { $0.lowercased().hasPrefix(prefix) }
     }
 
     private mutating func defineAlias(_ arguments: [String], output: inout String) {

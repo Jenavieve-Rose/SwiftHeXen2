@@ -20,41 +20,14 @@ extension LocalGame {
         "port", "status",
     ]
 
-    /// Registers the game's commands and the variables the client and server read.
+    /// Registers the game's commands, the server's variables and the Mac drivers' variables. The engine's own
+    /// catalogue is already registered by `ConsoleVariables`.
     static func register(on interpreter: inout CommandInterpreter) {
         for name in gameCommands + forwardedCommands { interpreter.registerCommand(name) }
         for variable in ServerVariable.allCases {
             interpreter.registerVariable(ConsoleVariable(variable.rawValue, defaultValue: variable.defaultValue))
         }
-        let clientVariables: [(String, String, Bool)] = [
-            ("_cl_name", "player", true), ("_cl_color", "0", true), ("cl_upspeed", "200", false),
-            ("cl_forwardspeed", "200", true), ("cl_backspeed", "200", true), ("cl_sidespeed", "350", false),
-            ("cl_movespeedkey", "2.0", false), ("cl_yawspeed", "140", false), ("cl_pitchspeed", "150", false),
-            ("cl_anglespeedkey", "1.5", false), ("v_centermove", "0.15", false), ("v_centerspeed", "500", false),
-            ("fraglimit", "0", false), ("timelimit", "0", false), ("noexit", "0", false),
-            ("samelevel", "0", false), ("temp1", "0", false), ("registered", "1", false),
-            ("viewsize", "100", true), ("gamma", "1", true), ("m_pitch", "0.022", true), ("m_yaw", "0.022", true),
-            ("m_forward", "1", true), ("m_side", "0.8", true), ("lookspring", "0", true), ("lookstrafe", "0", true),
-            ("scr_conspeed", "300", false), ("con_notifytime", "3", false),
-            ("crosshair", "1", true), ("cl_crossx", "0", false), ("cl_crossy", "0", false),
-            // An unbound mouse wheel picks weapons: down the next (impulse 10), up the previous (impulse 12).
-            ("cl_wheelweapons", "1", true),
-            ("hostname", "UNNAMED", false),
-            // vid_win.c: the mode in use (-1 until one is chosen) and the one to start in.
-            ("vid_mode", "-1", false), ("_vid_default_mode_win", "\(VideoMode.defaultMode)", true),
-            ("vid_integerscale", "0", true), ("vid_fullscreen", "0", false),
-            // The Metal renderer's display: fill the window, render rows (0 native, -1 the 2D layer's own),
-            // HUD style (0 classic, 1 translucent, 2 modern), HUD scale (0 auto) and the bar's opacity.
-            ("vid_fill", "0", true), ("r_resolution", "0", true), ("scr_hudstyle", "0", true),
-            ("scr_hudscale", "0", true), ("scr_sbaralpha", "0.75", true),
-            // The software renderer's 2D scale: 1 is WinQuake's pixel for pixel, 0 the largest whole number.
-            ("sw_hudscale", "1", true),
-            // The window's drawable in pixels, kept current by the app for the video menu.
-            ("vid_width", "0", false), ("vid_height", "0", false),
-        ]
-        for (name, value, isArchived) in clientVariables {
-            interpreter.registerVariable(ConsoleVariable(name, defaultValue: value, isArchived: isArchived))
-        }
+        for variable in ConsoleVariable.macDriverVariables { interpreter.registerVariable(variable) }
     }
 
     mutating func run(_ command: ConsoleCommand, context: inout CommandContext) -> String {

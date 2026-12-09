@@ -42,6 +42,10 @@ char *strlwr(char *text);
 double Ref_Time(void);
 int Ref_Rand(void);
 #define rand Ref_Rand
+// Raven's engine reads every number with the C library's atof. The shipped game linked Visual C++ 5's,
+// which reads decimals only: no hexadecimal (C99) and no inf or nan. Design doc D-12.
+double Ref_Atof(const char *text);
+#define atof Ref_Atof
 void Ref_SetPalette(const unsigned char *rgb);
 
 // A system global that only the v1.12 program has; see REF_PROGRAM_V111 in build.py.
@@ -49,5 +53,13 @@ void Ref_SetPlayerClassGlobal(float playerClass);
 
 // Capture hooks, called from the engine through patches/30-capture-hooks.patch.
 void Ref_SpawnComplete(void);
+void Ref_HostStep(double frameDuration);
+
+// Console text, as Con_Printf formats it.
+void Ref_ConsolePrint(const char *text);
+
+// The host capture mode (capture_host.c).
+void Ref_RegisterHostCommands(void);
+void Ref_HostCapture(void);
 
 #endif

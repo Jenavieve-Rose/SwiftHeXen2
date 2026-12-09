@@ -6,10 +6,13 @@ import HexenFoundation
 
 /// Where a game's scripts come from and where its settings are saved.
 ///
-/// The game directory is treated as read-only. `config.cfg` is saved to a per-game folder in
-/// Application Support and read back from there first, so the retail files are never modified.
+/// The game directory is treated as read-only. `config.cfg`, and any file `saveconfig` writes, is saved
+/// to a per-game folder in Application Support, and every script is looked for there first, so the
+/// retail files are never modified.
 public struct GameProfile: ScriptSource {
-    public static let startupScript = "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\nstuffcmds\n"
+    /// The retail `hexen.rc`, for a host without game data.
+    public static let startupScript =
+        "developer 0\nexec default.cfg\nexec config.cfg\nexec autoexec.cfg\nmenu_main\nstuffcmds\n"
     /// Keeps the host usable before any game data has been chosen.
     /// Starts with `unbindall`, as the retail `default.cfg` does.
     public static let fallbackBindings =
@@ -40,20 +43,25 @@ public struct GameProfile: ScriptSource {
         return Self.builtInScript(named: name)
     }
 
-    /// Writes the interpreter's archived bindings and variables to `config.cfg` atomically.
-    public func saveConfiguration(of interpreter: CommandInterpreter) throws {
-        try FileManager.default.createDirectory(at: settingsDirectory, withIntermediateDirectories: true)
-        let file = settingsDirectory.appending(path: Self.configurationFileName)
-        try Data(interpreter.archivedConfiguration.utf8).write(to: file, options: .atomic)
+    /// Writes the host's configuration to `config.cfg`, or the file `saveconfig` named, atomically.
+    public func saveConfiguration(of host: GameHost, named name: String = configurationFileName) throws {
+        guard Self.isSafeRelativePath(name), !name.contains("..") else { throw UnsafeFileName(name: name) }
+        let file = settingsDirectory.appending(path: name)
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(host.configuration.utf8).write(to: file, options: .atomic)
+    }
+
+    /// A configuration name that could leave the settings folder.
+    public struct UnsafeFileName: Error, Equatable {
+        public let name: String
+        public init(name: String) { self.name = name }
     }
 
     // MARK: Lookup
 
     private func searchDirectories(for name: String) -> [URL] {
-        var directories: [URL] = []
-        if name == Self.configurationFileName { directories.append(settingsDirectory) }
-        if gameFiles == nil { directories.append(gameDirectory) }
-        return directories
+        gameFiles == nil ? [settingsDirectory, gameDirectory] : [settingsDirectory]
     }
 
     private static func readScript(named name: String, in directory: URL) -> String? {
@@ -65,14 +73,14 @@ public struct GameProfile: ScriptSource {
 
     private static func builtInScript(named name: String) -> String? {
         switch name {
-        case "quake.rc": startupScript
+        case "hexen.rc": startupScript
         case "default.cfg": fallbackBindings
         case configurationFileName, "autoexec.cfg": ""
         default: nil
         }
     }
 
-    /// Quake reads scripts as C strings, so text ends at the first NUL byte.
+    /// HeXen II reads scripts as C strings, so text ends at the first NUL byte.
     static func scriptText(from data: Data) -> String {
         String(decoding: data.prefix { $0 != 0 }, as: UTF8.self)
     }

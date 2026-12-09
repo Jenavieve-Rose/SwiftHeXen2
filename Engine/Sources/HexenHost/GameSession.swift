@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake host.c (_Host_Frame, Host_ServerFrame): one process running
+// Follows Raven Software's HeXen II HOST.C (_Host_Frame, Host_ServerFrame): one process running
 // the host, a local server and its client, joined by the loopback driver.
 import HexenAssets
 import HexenClient
@@ -12,7 +12,7 @@ import HexenVM
 /// A single-player game: the host loop with a Swift server and client in one process.
 ///
 /// `map e1m1` on the console starts a level; from then on each host frame sends the client's
-/// move, runs a server frame and reads the server's messages, in WinQuake's order.
+/// move, runs a server frame and reads the server's messages, in HeXen II's order.
 public struct GameSession: Sendable {
     public private(set) var host: GameHost
     var game: LocalGame
@@ -177,12 +177,22 @@ public struct GameSession: Sendable {
 }
 
 extension GameSession {
-    /// Queues `exec quake.rc` and the launch command line, as WinQuake starts.
+    /// Queues `exec hexen.rc` and the launch command line, as HeXen II starts.
     public mutating func start(scripts: any ScriptSource, launchArguments: [String] = []) {
         host.start(scripts: scripts, launchArguments: launchArguments)
     }
 
-    /// Opens the main menu, as WinQuake's start-up does once its demos are skipped.
+    /// The file names `saveconfig` asked for since the last call; the caller writes the host's configuration.
+    public mutating func takeConfigurationSaveRequests() -> [String] {
+        host.takeConfigurationSaveRequests()
+    }
+
+    /// Console text from outside the frame, such as a configuration file that could not be written.
+    public mutating func appendConsoleOutput(_ text: String) {
+        game.consoleOutput += text
+    }
+
+    /// Opens the main menu, as `hexen.rc`'s `menu_main` does.
     public mutating func openMainMenu() {
         host.openMainMenu()
     }

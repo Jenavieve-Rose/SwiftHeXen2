@@ -69,12 +69,12 @@ struct CommandTextTests {
 
     @Test("Variables keep registration order and archive newest first, like cvar.c's list")
     func variableOrder() {
-        var variables = ConsoleVariables()
+        var variables = ConsoleVariables(registering: [.sensitivity, .soundVolume, .musicVolume])
         let registered = variables.register(ConsoleVariable("crosshair", defaultValue: "0", isArchived: true))
         let duplicate = variables.register(ConsoleVariable("crosshair", defaultValue: "1"))
         #expect(registered && !duplicate)
         variables.set(.sensitivity, to: "0x10")
-        #expect(variables.number(.sensitivity) == 16)
+        #expect(variables.number(.sensitivity) == 0, "atof reads no hexadecimal (D-12)")
         #expect(
             variables.archivedAssignments == [
                 "crosshair \"0\"", "bgmvolume \"1\"", "volume \"0.7\"", "sensitivity \"0x10\"",

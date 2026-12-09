@@ -21,6 +21,15 @@ struct DemoRecordingTests {
         #expect(recording.recordsRead == 2)
     }
 
+    @Test("T1.4: a record may hold up to MAX_MSGLEN, HeXen II's 20,000 bytes")
+    func largestRecord() throws {
+        let datagram = (0..<HexenProtocol.maximumReliableMessage).map { UInt8(truncatingIfNeeded: $0) }
+        var demo = DemoBuilder()
+        demo.record(datagram)
+        var recording = try DemoRecording(data: demo.data, name: "large.dem")
+        #expect(try recording.nextRecord()?.datagram == datagram)
+    }
+
     @Test("A zero-length record ends playback, as WinQuake's zero-byte read does")
     func zeroLengthEnds() throws {
         var demo = DemoBuilder()
@@ -35,7 +44,7 @@ struct DemoRecordingTests {
         arguments: [
             (Data([4, 0]), 3, "record 1"),
             (record(length: -1), 3, "record 1"),
-            (record(length: 8001), 3, "record 1"),
+            (record(length: 20_001), 3, "record 1"),
             (record(length: 4, payload: [1]), 3, "record 1"),
             (record(length: 1, payload: [1], yaw: .nan), 11, "record 1"),
         ] as [(Data, Int, String)])

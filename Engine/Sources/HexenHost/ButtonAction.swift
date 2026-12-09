@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Buttons and their semantics follow id Software's WinQuake cl_input.c (kbutton_t, KeyDown, KeyUp).
+// Buttons and their semantics follow Raven Software's HeXen II CL_INPUT.C (kbutton_t, KeyDown, KeyUp,
+// IN_CrouchDown, IN_infoPlaqueDown), which keeps WinQuake's.
 import HexenFoundation
 
 /// A held control such as moving forward, started by `+forward` and ended by `-forward`.
@@ -8,6 +9,8 @@ import HexenFoundation
 public enum ButtonAction: Int, Sendable, CaseIterable {
     case moveUp, moveDown, turnLeft, turnRight, forward, back, lookUp, lookDown
     case strafe, moveLeft, moveRight, speed, attack, use, jump, keyboardLook, mouseLook
+    /// HeXen II's: held to crouch (bit 4 of the move's buttons), and held to show the objectives plaque.
+    case crouch, informationPlaque
 
     /// The command name without its `+` or `-`.
     public var commandName: String {
@@ -29,7 +32,15 @@ public enum ButtonAction: Int, Sendable, CaseIterable {
         case .jump: "jump"
         case .keyboardLook: "klook"
         case .mouseLook: "mlook"
+        case .crouch: "crouch"
+        case .informationPlaque: "infoplaque"
         }
+    }
+
+    /// `IN_CrouchDown` and `IN_infoPlaqueDown` act only while keys go to the game; typed at the
+    /// console, or released from a menu, they do nothing.
+    public var actsOnlyInGame: Bool {
+        self == .crouch || self == .informationPlaque
     }
 
     public init?(commandName: String) {
@@ -58,7 +69,7 @@ public struct ButtonState: Sendable, Equatable {
 
     public var isHeld: Bool { phases.contains(.held) }
 
-    /// `KeyDown`. Returns the console text WinQuake prints, if any.
+    /// `KeyDown`. Returns the console text HeXen II prints, if any.
     mutating func press(byKey key: Int) -> String {
         guard !isHolding(key) else { return "" }
         if keys[0] == nil {
@@ -95,7 +106,7 @@ public struct ButtonState: Sendable, Equatable {
         Self.slot(keys[0], matches: key) || Self.slot(keys[1], matches: key)
     }
 
-    /// WinQuake stores 0 in an empty slot, and `atoi` reads a key argument such as `abc` as 0,
+    /// CL_INPUT.C stores 0 in an empty slot, and `atoi` reads a key argument such as `abc` as 0,
     /// so key 0 matches an empty slot.
     private static func slot(_ slot: Int?, matches key: Int) -> Bool {
         slot == key || (slot == nil && key == 0)
@@ -108,7 +119,7 @@ public struct ButtonState: Sendable, Equatable {
 
 /// The state of every button, indexed by action.
 public struct ButtonStates: Sendable, Equatable {
-    private var states = [17 of ButtonState](repeating: ButtonState())
+    private var states = [19 of ButtonState](repeating: ButtonState())
 
     public init() {}
 

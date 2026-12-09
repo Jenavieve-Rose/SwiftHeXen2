@@ -10,7 +10,7 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 0 closed](https://img.shields.io/badge/roadmap-phase%200%20of%2011%20closed-d4a017)](#roadmap)
+[![Phase 1 closed](https://img.shields.io/badge/roadmap-phase%201%20of%2011%20closed-d4a017)](#roadmap)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/b/b1/HexenIIbox.jpg" alt="Hexen II (1997) box art" height="330">
 
@@ -42,7 +42,7 @@ SwiftHeXen2 is a port of ***HeXen II*** (the v1.12 engine of the *Portal of Prae
 
 Raven's C source, released under the GPL on 10 November 2000, is the **behavioural oracle**. Every phase proves parity against a scalar C build of that source, byte for byte where it can and within a stated tolerance where floating point allows.
 
-**Where it stands today: Phase 0 of 11 is closed.** The tree holds SwiftQuake's engine under HeXen II names. It builds, lints and passes its tests, and the C reference starts HeXen II's levels. But the Swift code still behaves like *Quake*: **nothing here plays HeXen II yet.** The [roadmap](#roadmap) says what changes that, and in which order.
+**Where it stands today: Phase 1 of 11 is closed.** The console, its commands and variables, the key actions and the host clock now behave exactly like *HeXen II*'s, checked line for line against traces of Raven's own engine. The rest of the tree is still SwiftQuake's engine under HeXen II names and still behaves like *Quake*: **nothing here plays HeXen II yet.** The [roadmap](#roadmap) says what changes that, and in which order.
 
 It is not a wrapper around the C code and not a line-by-line translation. Each type is rewritten so that its name, its stored properties and its method names say what it does before you open a single method body:
 
@@ -61,7 +61,7 @@ You bring your own copy of *HeXen II*. **No game data is ever bundled or committ
 
 ## Goals
 
-1. Play the single-player campaign, the three demos and version 5 hub saves with retail `data1` and its unmodified `progs.dat`, as each of the four classes.
+1. Play the single-player campaign, protocol 19 demos and version 5 hub saves with retail `data1` and its unmodified `progs.dat`, as each of the four classes.
 2. Provide the console, the menus, the status bar with its inventory, the plaques, and MIDI or CD-track music.
 3. Play co-op and deathmatch over UDP with classic *HeXen II* peers, in both directions.
 4. Run the *Portal of Praevus* mission pack through the `portals` game folder, with its fifth class.
@@ -76,7 +76,7 @@ You bring your own copy of *HeXen II*. **No game data is ever bundled or committ
 
 The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green. A test that cannot pass until a later phase is disabled, never deleted, and listed in the document's deferred-test ledger until that phase re-runs it.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 17 of 17 rows ticked. Phases 1 to 10 have none ticked yet, out of 17, 24, 18, 22, 23, 18, 16, 20, 14 and 14 rows." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phases 0 and 1 have all 17 of 17 rows ticked. Phases 2 to 10 have none ticked yet, out of 24, 18, 22, 23, 18, 16, 20, 14 and 14 rows." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -96,16 +96,16 @@ flowchart LR
     P8 --> P10
     P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
-    class P0 done
+    class P0,P1 done
 ```
 
 | Phase | Its exit gate |
 | --- | --- |
 | 0 · Foundation and seed | A clean checkout runs `Scripts/verify.sh` green, and `Scripts/parity.sh` reproduces the header CRC rule ✅ |
-| 1 · Core runtime | The console, commands and host clock match the C traces with no game data |
+| 1 · Core runtime | The console, commands and host clock match the C traces with no game data ✅ |
 | 2 · Game data | 42 BSPs, 367 MDLs, 50 SPRs, 431 WAVs, 297 LMPs and 16 MIDI headers decode with no errors |
 | 3 · HexenC VM | `hexentool spawn --map demo1` matches the C trace for all four classes |
-| 4 · Client and demos | All three retail demos match C at every message boundary |
+| 4 · Client and demos | Three demos recorded by the C reference match C at every message boundary |
 | 5 · Software renderer | Nine retail checkpoint frames match the C reference exactly |
 | 6 · Server and playable map | Both engines leave Blackmarsh and enter `demo2` in the same state |
 | 7 · Metal renderer | Swap renderers during live `demo1` and capture a frame that replays in Xcode |
@@ -187,14 +187,14 @@ How the C reference is built, what is patched and how to add a capture mode are 
 
 | After | You can |
 | --- | --- |
-| Phase 4 | Watch the three retail demos play back in the client |
+| Phase 4 | Watch demos recorded by the C reference play back in the client |
 | Phase 5 | See them drawn by the 320 × 200 software renderer |
 | Phase 6 | Start Blackmarsh as any class, fight, and leave for Barbican |
 | Phase 8 | Pick data and a class in the launcher, travel a hub, save, quit and resume, with sound and music |
 | Phase 9 | Play co-op and deathmatch with classic *HeXen II* peers over UDP |
 | Phase 10 | Play *Portal of Praevus* as the Demoness |
 
-This section is rewritten as each of those phases closes.
+Since Phase 1 the console is already *HeXen II*'s: its commands (`list`, `saveconfig`, `+crouch`, `+infoplaque`), its variables and its start-up through `hexen.rc`. This section is rewritten as each of the phases above closes.
 
 ## How the engine works
 
@@ -271,6 +271,16 @@ sequenceDiagram
     R-->>D: pixels (software 320 × 200 or Metal)
 ```
 
+### The console and the clock
+
+Phase 1 made the runtime *HeXen II*'s. Three things changed that a player would notice, and each is checked against a trace of Raven's engine, captured by the reference's `host` mode:
+
+- **The clock ticks at 20 Hz.** `HostClock` still allows at most 72 frames a second, but the game now advances in ticks of 0.05 s (`HX_FRAME_TIME`). With `sys_adaptive` on, a long frame runs several ticks; a remainder shorter than a tick is not simulated but carried into the next frame, and a stall of over a second counts as one tick. `GameHost` runs the server, the client's read and the client effects once per tick. Fifteen frames of the C clock, adaptive and not, match to the last bit.
+- **The console knows *HeXen II*'s names.** All 170 variables the engine registers are typed Swift values with C's defaults and flags, such as `ConsoleVariable.adaptiveTick` for `sys_adaptive`. Every command exists in the order C registers it, so `list` prints what the original prints. Numbers are read as the shipped game's `atof` read them, which, unlike *Quake*'s own reader, takes no hexadecimal.
+- **New actions and start-up.** `+crouch` and `+infoplaque` act only while keys go to the game. Start-up runs `hexen.rc`; `config.cfg` keeps mouse look held across launches, and `saveconfig` writes another configuration file, always into Application Support, never the game folder.
+
+The message limits rose too: a reliable message or demo record may hold 20,000 bytes, and the transport buffer 16,384.
+
 ### The C reference
 
 Phase 0's real product is the oracle every later phase is measured against: Raven's own engine, built from the source release as a headless arm64 program. [`Reference/build.py`](Reference/build.py) copies the C files into a temporary folder, applies three small patches, and compiles them scalar (`id386` off) with `-ffp-contract=off`, so fused multiply-add cannot hide floating-point differences. Null drivers stand in for the window, sound, music and network. Time is injected and `rand()` is a seeded copy of Visual C++'s generator, so a run repeats exactly.
@@ -307,7 +317,7 @@ Both variants then run `map <name>` through the first server frame of five pinne
 <sub>Then and now. Left: the Intel Pentium that the engine's hand-tuned x86 assembly targeted (Konstantin Lanzet, CC BY-SA 3.0). Right: an Apple M1, SwiftHeXen2's minimum (Sonic8400, CC BY-SA 4.0).</sub>
 </p>
 
-Each later phase adds its section here as it closes: the console, game data, HexenC, the client and demos, the software renderer, the server, the Metal renderer, the player's side, networking and the mission pack.
+Each later phase adds its section here as it closes: game data, HexenC, the client and demos, the software renderer, the server, the Metal renderer, the player's side, networking and the mission pack.
 
 ## History of the engine
 
@@ -326,6 +336,7 @@ timeline
     2024 : Swift 6 introduces data-race safety
     2026 : SwiftQuake closes all eleven phases
          : SwiftHeXen2 forks it. Phase 0 closed - the C reference starts the game's levels
+         : Phase 1 closed - the console and the 20 Hz clock match Raven's engine
 ```
 
 **1994–95: the Serpent Riders.** Raven Software of Madison, Wisconsin built *Heretic* and then *Hexen* on id Software's *Doom* engine. *Hexen* brought three character classes and **hubs**: groups of connected levels where a switch thrown in one opens a door in another.
@@ -352,11 +363,11 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: HeXen II C and headers 95,748; x86 assembly 19,854; SwiftHeXen2 so far 29,877" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: HeXen II C and headers 95,748; x86 assembly 19,854; SwiftHeXen2 so far 30,286" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 
-<p align="center"><img src="Docs/images/chart-tests.svg" alt="Bar chart of Swift Testing functions per test target, with the number parked in each: 315 functions in all, 72 parked" width="760"></p>
+<p align="center"><img src="Docs/images/chart-tests.svg" alt="Bar chart of Swift Testing functions per test target, with the number parked in each: 327 functions in all, 72 parked" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-retail.svg" alt="Bar chart of what the retail packs hold: 431 sounds, 367 alias models, 297 pictures, 50 sprites, 42 maps, 16 MIDI files" width="760"></p>
 
@@ -367,8 +378,12 @@ All five charts on this page are generated from the repository by [`Docs/images/
 | Fact | Value | Checked by |
 | --- | ---: | --- |
 | Retail packs | `pak0`, `pak1` and `pak3` match their SHA-256 digests; a wrong pack is rejected | T0.2 |
-| Seeded suites | 315 test functions: 243 pass, 72 are parked for a later phase, 0 fail | T0.3 |
+| Test suites | 327 test functions: 255 pass, 72 are parked for a later phase, 0 fail | `Scripts/verify.sh` |
 | Header CRC rule | 26905 for the source header, 38488 regenerated from `progs.dat` and `progs2.dat` | T0.4 |
+| Host clock | 15 frames of the C clock trace, adaptive ticks included, match exactly | T1.1 |
+| Console | 25 frames of console output, buttons and variables match the C trace line for line | T1.2 |
+| Catalogue | 170 variables and 146 commands, in C's order, with C's defaults and flags | A1.1 |
+| Message limits | 20,000-byte reliable messages and demo records, a 16,384-byte transport buffer, 1,024-byte datagrams | T1.4 |
 | Blackmarsh (`demo1`), first server frame in C | 285 edicts, 331 models, 216 sounds, a 4,657-byte sign-on | `Scripts/parity.sh` |
 | `keep1` as the Demoness, first server frame in C | 306 edicts, 268 models, 183 sounds | `Scripts/parity.sh` |
 
@@ -380,7 +395,6 @@ Measured already, and pinned by a test when their phase lands:
 | `demo1.bsp` | 4,802 faces, 1,473 leaves, 100 models, 670 entities | 2 |
 | `progs.dat` | v6, CRC 38488, 61,718 statements, 1,634 functions | 3 |
 | Mission pack `progs.dat` | v6, CRC 26905, 83,034 statements, 2,043 functions | 10 |
-| Demos (protocol 19) | `demo1` 2,504 records, `demo2` 2,381, `demo3` 6,463 | 4 |
 
 ## Repository layout
 

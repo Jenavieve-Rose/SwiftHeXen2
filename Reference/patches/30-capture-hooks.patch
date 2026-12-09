@@ -9,3 +9,23 @@ SPDX-License-Identifier: GPL-2.0-or-later
  }
  
  /*
+--- a/host.c
++++ b/host.c
+@@ -796,6 +796,7 @@
+ 
+ 		R_UpdateParticles ();
+ 		CL_UpdateEffects ();
++		Ref_HostStep(host_frametime);	// reference: one sub-step done
+ 
+ 		if (!sys_adaptive.value) break;
+ 
+--- a/console.c
++++ b/console.c
+@@ -373,6 +373,7 @@
+ 	va_start (argptr,fmt);
+ 	vsprintf (msg,fmt,argptr);
+ 	va_end (argptr);
++	Ref_ConsolePrint (msg);	// reference: the console trace
+ 	
+ // also echo to debugging console
+ 	Sys_Printf ("%s", msg);	// also echo to debugging console

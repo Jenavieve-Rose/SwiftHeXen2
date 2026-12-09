@@ -93,8 +93,12 @@ public enum HexenProtocol {
     public static let version: Int32 = 15
     /// `MAX_DATAGRAM`: the largest unreliable message.
     public static let maximumDatagram = 1024
-    /// `NET_MAXMESSAGE`: the largest reliable message.
-    public static let maximumMessage = 8192
+    /// `NET_MAXMESSAGE` (`NET.H`): the largest message the transport carries, and the size of a
+    /// loopback queue. Quake's was 8,192.
+    public static let maximumNetworkMessage = 16_384
+    /// `MAX_MSGLEN` (`Quakedef.h`): the reliable text a server may queue for one client, and the
+    /// largest demo record. Raised from Quake's 8,000 for the mission pack's `tibet2`.
+    public static let maximumReliableMessage = 20_000
     /// `DEFAULT_VIEWHEIGHT`.
     public static let defaultViewHeight: Float = 22
     /// `DEFAULT_SOUND_PACKET_VOLUME` and `DEFAULT_SOUND_PACKET_ATTENUATION`.

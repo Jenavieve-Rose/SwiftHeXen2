@@ -40,7 +40,7 @@ public enum ScriptedPlay {
         init(_ description: String) { self.description = description }
     }
 
-    /// A session at the start of a retail game: `quake.rc` runs, then `+map e1m1`. Only the
+    /// A session at the start of a retail game: `hexen.rc` runs, then `+map e1m1`. Only the
     /// scripts inside the pack files run, as in the C reference's run folder, so a player's own
     /// `config.cfg` (always run, say) cannot change the result.
     public static func retailSession(assets: GameAssets) throws -> GameSession {

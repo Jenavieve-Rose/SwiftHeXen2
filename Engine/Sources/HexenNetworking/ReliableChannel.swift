@@ -64,7 +64,7 @@ public struct ReliableChannel: Sendable {
     /// `Datagram_SendMessage`: starts a reliable message. Call only when `canSendReliable` is true.
     public mutating func sendReliable(_ message: [UInt8], at time: Double) throws(ChannelError) {
         guard canSend else { throw .busy }
-        guard !message.isEmpty, message.count <= HexenProtocol.maximumMessage else { throw .badLength }
+        guard !message.isEmpty, message.count <= HexenProtocol.maximumNetworkMessage else { throw .badLength }
         unacknowledged = message
         canSend = false
         sendFragment(sequence: nextSequence(), at: time)
@@ -144,7 +144,7 @@ public struct ReliableChannel: Sendable {
 public enum ChannelError: Error, Sendable, Equatable {
     /// The last reliable message is not yet acknowledged.
     case busy
-    /// Empty, or longer than a reliable (8,192 bytes) or unreliable (1,024 bytes) message may be.
+    /// Empty, or longer than a reliable (16,384 bytes) or unreliable (1,024 bytes) message may be.
     case badLength
     /// The connection has been closed.
     case closed

@@ -6,9 +6,9 @@
 /// The longest prefix that reads as a decimal number is found here, then converted by Swift's own parser,
 /// which never consults the locale and rounds correctly, as `strtod` and `strtof` do.
 public enum CLocaleNumbers {
-    /// `atof`: the longest leading number, or 0.
-    public static func double(_ text: String) -> Double {
-        numberPrefix(of: text).flatMap { Double($0) } ?? 0
+    /// `atof`: the longest leading number, or 0. Visual C++ 5's `atof` reads no `inf` or `nan`.
+    public static func double(_ text: String, allowsSpecialValues: Bool = true) -> Double {
+        numberPrefix(of: text, allowsSpecialValues: allowsSpecialValues).flatMap { Double($0) } ?? 0
     }
 
     /// `fscanf ("%f")` and `strtof` into a float.
@@ -18,7 +18,7 @@ public enum CLocaleNumbers {
 
     /// Leading white space skipped, then `[sign] digits [. digits] [e [sign] digits]`, or `inf`/`nan`;
     /// `nil` when no digit is found.
-    static func numberPrefix(of text: String) -> String? {
+    static func numberPrefix(of text: String, allowsSpecialValues: Bool = true) -> String? {
         let bytes = Array(text.utf8)
         var index = 0
         func skip(while predicate: (UInt8) -> Bool) -> Int {
@@ -31,7 +31,7 @@ public enum CLocaleNumbers {
         let start = index
         if index < bytes.count, bytes[index] == UInt8(ascii: "+") || bytes[index] == UInt8(ascii: "-") { index += 1 }
         let word = String(decoding: bytes[index...].prefix(3), as: UTF8.self).lowercased()
-        if word == "inf" || word == "nan" {
+        if allowsSpecialValues, word == "inf" || word == "nan" {
             return String(decoding: bytes[start..<index], as: UTF8.self) + word
         }
         var digits = skip(while: isDigit)

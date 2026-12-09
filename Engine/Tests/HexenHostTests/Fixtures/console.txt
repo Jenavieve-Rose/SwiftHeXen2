@@ -30,26 +30,26 @@ value bgmvolume 1
 "sensitivity" is "3"
 -- frame 4
 value host_framerate 0
-value sensitivity 31
-value volume -5.5
+value sensitivity 0
+value volume -0.5
 value bgmvolume 0
 "sensitivity" is "+4"
 Unknown command "Sensitivity"
 -- frame 5
-value host_framerate 0
-value sensitivity 0
-value volume 12.5
-value bgmvolume -0
+value host_framerate 1
+value sensitivity 4
+value volume 12500
+value bgmvolume 0
 -- frame 6
-value host_framerate 12.3000002
-value sensitivity 4089
-value volume -65
-value bgmvolume 55
+value host_framerate 1.20000005
+value sensitivity 0
+value volume 0
+value bgmvolume 0
 -- frame 7
 value host_framerate 0
 value sensitivity 0.25
 value volume 0
-value bgmvolume -16
+value bgmvolume -0
 "space" = "+jump"
 "nosuchkey" isn't a valid key
 "q" is not bound
@@ -62,32 +62,32 @@ unbind <key> : remove commands from a key
 value host_framerate 0
 value sensitivity 0.25
 value volume 0
-value bgmvolume -16
+value bgmvolume -0
 -- frame 9
 button forward 3 119 0
 value host_framerate 0
 value sensitivity 0.25
 value volume 0
-value bgmvolume -16
+value bgmvolume -0
 Three keys down for a button!
 -- frame 10
 button forward 3 119 128
 value host_framerate 0
 value sensitivity 0.25
 value volume 0
-value bgmvolume -16
+value bgmvolume -0
 -- frame 11
 button forward 3 0 128
 value host_framerate 0
 value sensitivity 0.25
 value volume 0
-value bgmvolume -16
+value bgmvolume -0
 -- frame 12
 button forward 4 0 0
 value host_framerate 0
 value sensitivity 0.25
 value volume 0
-value bgmvolume -16
+value bgmvolume -0
 MOUSE1 is unbound, hit F4 to set.
 bs 
 bs 
@@ -99,7 +99,7 @@ button use 6 0 0
 value host_framerate 0
 value sensitivity 0.25
 value volume 0
-value bgmvolume -16
+value bgmvolume -0
 Unknown command "+notabutton"
 Unknown command "nosuchcommand"
 -- frame 14
@@ -108,52 +108,123 @@ button use 6 0 0
 value host_framerate 0
 value sensitivity 0.25
 value volume 0
-value bgmvolume -16
-execing reftrace.cfg
-from reftrace 
-inner 
+value bgmvolume -0
 -- frame 15
 button forward 7 -1 0
 button use 6 0 0
 value host_framerate 0
 value sensitivity 0.25
 value volume 0
-value bgmvolume -16
+value bgmvolume -0
+-- frame 16
+button forward 7 -1 0
+button use 6 0 0
+button crouch 3 99 0
+button infoplaque 3 105 0
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -0
+-- frame 17
+button forward 7 -1 0
+button use 6 0 0
+button crouch 3 0 50
+button infoplaque 3 105 0
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -0
+-- frame 18
+button forward 7 -1 0
+button use 6 0 0
+button crouch 6 0 0
+button infoplaque 6 0 0
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -0
+-- frame 19
+button forward 7 -1 0
+button use 6 0 0
+button crouch 7 -1 0
+button infoplaque 7 -1 0
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -0
++mlook
++moveright
++moveleft
++movedown
++moveup
+invoff
+invuse
+invright
+invleft
+-- frame 20
+button forward 7 -1 0
+button use 6 0 0
+button crouch 4 0 0
+button infoplaque 4 0 0
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -0
+execing reftrace.cfg
+from reftrace 
+inner 
+-- frame 21
+button forward 7 -1 0
+button use 6 0 0
+button crouch 4 0 0
+button infoplaque 4 0 0
+value host_framerate 0
+value sensitivity 0.25
+value volume 0
+value bgmvolume -0
 inner after 
 couldn't exec missing.cfg
 exec <filename> : execute a script file
 after exec 
--- frame 16
+-- frame 22
 button forward 7 -1 0
 button use 6 0 0
+button crouch 4 0 0
+button infoplaque 4 0 0
 value host_framerate 0
 value sensitivity 0.25
 value volume 0
-value bgmvolume -16
+value bgmvolume -0
 launched 
 "x" = ""
 Unknown command "jump"
 stuffcmds : execute command line parameters
--- frame 17
+-- frame 23
 button forward 7 -1 0
 button use 6 0 0
+button crouch 4 0 0
+button infoplaque 4 0 0
 value host_framerate 0
-value sensitivity 16
+value sensitivity 0
 value volume 0
-value bgmvolume -16
+value bgmvolume -0
 big 
--- frame 18
+-- frame 24
 button forward 7 -1 0
 button use 6 0 0
+button crouch 4 0 0
+button infoplaque 4 0 0
 value host_framerate 0
-value sensitivity 16
+value sensitivity 0
 value volume 0
-value bgmvolume -16
+value bgmvolume -0
 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39 w40 w41 w42 w43 w44 w45 w46 w47 w48 w49 w50 w51 w52 w53 w54 w55 w56 w57 w58 w59 w60 w61 w62 w63 w64 w65 w66 w67 w68 w69 w70 w71 w72 w73 w74 w75 w76 w77 w78 w79 
--- frame 19
+-- frame 25
 button forward 7 -1 0
 button use 6 0 0
+button crouch 4 0 0
+button infoplaque 4 0 0
 value host_framerate 0
-value sensitivity 16
+value sensitivity 0
 value volume 0
-value bgmvolume -16
+value bgmvolume -0

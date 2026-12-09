@@ -22,6 +22,32 @@ int Ref_Rand(void) {
     return (random_state >> 16) & 32767;
 }
 
+// Visual C++ 5's atof: leading white space, a sign, digits with an optional point, an optional
+// exponent. The prefix is handed to strtod, which rounds the same way in the C locale.
+double Ref_Atof(const char *text) {
+    char number[512];
+    const char *start, *end;
+    int digits = 0;
+    while (*text == ' ' || (*text >= '\t' && *text <= '\r')) ++text;
+    start = end = text;
+    if (*end == '+' || *end == '-') ++end;
+    while (*end >= '0' && *end <= '9') ++end, ++digits;
+    if (*end == '.') for (++end; *end >= '0' && *end <= '9'; ++end) ++digits;
+    if (!digits) return 0;
+    if (*end == 'e' || *end == 'E') {
+        const char *exponent = end + 1;
+        if (*exponent == '+' || *exponent == '-') ++exponent;
+        if (*exponent >= '0' && *exponent <= '9') {
+            while (*exponent >= '0' && *exponent <= '9') ++exponent;
+            end = exponent;
+        }
+    }
+    if (end - start >= (int)sizeof(number)) return 0;
+    memcpy(number, start, end - start);
+    number[end - start] = 0;
+    return strtod(number, NULL);
+}
+
 // The injected wall clock. The engine waits on it in loops (NET_Connect searches for servers for 1.5
 // seconds before it connects, even to the local server), so each read moves it on a little: the
 // loops end, and a run still reads the clock the same number of times, so it stays repeatable.
@@ -112,9 +138,12 @@ int main(int argc, char **argv) {
     COM_InitArgv(argc, argv);
     parms.argc = com_argc;
     parms.argv = com_argv;
+    // Cmd_AddCommand refuses new commands once the host is initialised.
+    if (!strcmp(mode, "host")) Ref_RegisterHostCommands();
     Host_Init(&parms);
 
     if (!strcmp(mode, "first-frame")) first_frame();
-    else Sys_Error("Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame");
+    else if (!strcmp(mode, "host")) Ref_HostCapture();
+    else Sys_Error("Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame, host");
     return 0;
 }

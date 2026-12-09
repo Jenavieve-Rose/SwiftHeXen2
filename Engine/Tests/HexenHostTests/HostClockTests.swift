@@ -7,64 +7,85 @@ import Testing
 
 @Suite("Host clock")
 struct HostClockTests {
-    /// One call to `Host_FilterTime` as recorded from the C engine.
+    /// One call to `_Host_Frame` as recorded from the C engine by `Reference/capture_host.c`: the inputs, then
+    /// `realtime`, `oldrealtime`, `host_frametime` after the ticks, `host_time`, the tick count and a tick's time.
     private struct TraceRow {
         let delta: Float
         let isTimedemo: Bool
         let frameDurationOverride: Float
+        let isAdaptive: Bool
         let accepted: Bool
         let realTime: Double
+        let accountedRealTime: Double
         let frameDuration: Double
+        let hostTime: Double
+        let tickCount: Int
+        let tickDuration: Double
 
         init?(_ line: Substring) {
-            let columns = line.split(separator: "\t")
-            guard columns.count == 7,
-                let delta = Float(columns[1]),
-                let frameDurationOverride = Float(columns[3]),
-                let realTime = Double(columns[5]),
-                let frameDuration = Double(columns[6])
+            let columns = line.split(separator: "\t").map(String.init)
+            guard columns.count == 12, let delta = Float(columns[1]), let override = Float(columns[3]),
+                let realTime = Double(columns[6]), let accounted = Double(columns[7]),
+                let frameDuration = Double(columns[8]), let hostTime = Double(columns[9]),
+                let tickCount = Int(columns[10]), let tickDuration = Double(columns[11])
             else { return nil }
-            self.delta = delta
-            self.isTimedemo = columns[2] == "1"
-            self.frameDurationOverride = frameDurationOverride
-            self.accepted = columns[4] == "1"
-            self.realTime = realTime
-            self.frameDuration = frameDuration
+            (self.delta, self.frameDurationOverride, self.realTime) = (delta, override, realTime)
+            (isTimedemo, isAdaptive, accepted) = (columns[2] == "1", columns[4] == "1", columns[5] == "1")
+            (accountedRealTime, self.frameDuration, self.hostTime) = (accounted, frameDuration, hostTime)
+            (self.tickCount, self.tickDuration) = (tickCount, tickDuration)
         }
     }
 
-    @Test("Every call matches the C engine's Host_FilterTime trace", .tags(.parity))
-    func matchesCTrace() throws {
+    private static func traceRows() throws -> [TraceRow] {
         let url = try #require(
             Bundle.module.url(forResource: "host-time", withExtension: "tsv", subdirectory: "Fixtures"))
-        let rows = try String(contentsOf: url, encoding: .utf8).split(separator: "\n").dropFirst().map {
+        return try String(contentsOf: url, encoding: .utf8).split(separator: "\n").dropFirst().map {
             try #require(TraceRow($0))
-        }
-        #expect(rows.count == 7, "The fixture records seven calls")
-
-        var clock = HostClock()
-        for (step, row) in rows.enumerated() {
-            let accepted = clock.advance(
-                by: row.delta,
-                isTimedemo: row.isTimedemo,
-                frameDurationOverride: row.frameDurationOverride
-            )
-            #expect(accepted == row.accepted, "step \(step)")
-            #expect(clock.realTime == row.realTime, "step \(step)")
-            #expect(clock.frameDuration == row.frameDuration, "step \(step)")
         }
     }
 
-    @Test("Frames are capped at 72 per second and clamped to 100 ms")
+    @Test("T1.1: every frame matches the C engine's clock trace, adaptive ticks included", .tags(.parity))
+    func matchesCTrace() throws {
+        let rows = try Self.traceRows()
+        #expect(rows.count == 15, "The fixture records fifteen calls")
+        var clock = HostClock()
+        var hostTime = GameHost.startTime
+        for (step, row) in rows.enumerated() {
+            let accepted = clock.advance(
+                by: row.delta, isTimedemo: row.isTimedemo, frameDurationOverride: row.frameDurationOverride,
+                isAdaptive: row.isAdaptive)
+            #expect(accepted == row.accepted, "step \(step)")
+            #expect(clock.realTime == row.realTime, "step \(step)")
+            guard accepted else { continue }
+            clock.planTicks(isAdaptive: row.isAdaptive)
+            for _ in 0..<clock.tickCount { hostTime += clock.tickDuration }
+            #expect(clock.accountedRealTime == row.accountedRealTime, "step \(step)")
+            #expect(clock.frameDuration == row.frameDuration, "step \(step)")
+            #expect(clock.tickCount == row.tickCount && clock.tickDuration == row.tickDuration, "step \(step)")
+            #expect(hostTime == row.hostTime, "step \(step)")
+        }
+    }
+
+    @Test("Frames are capped at 72 per second, and a long frame is cut into 0.05 s ticks")
     func rateLimits() {
         var clock = HostClock()
         let acceptedAfter10ms = clock.advance(by: 0.01)
         let acceptedAfter20ms = clock.advance(by: 0.01)
-        let acceptedAfterStall = clock.advance(by: 5)
         #expect(!acceptedAfter10ms, "10 ms is shorter than one 72 Hz frame")
         #expect(acceptedAfter20ms)
+
+        let acceptedAfterStall = clock.advance(by: 5)
+        clock.planTicks(isAdaptive: true)
         #expect(acceptedAfterStall)
-        #expect(clock.frameDuration == 0.1)
+        #expect(clock.tickCount == 1 && clock.tickDuration == 0.05, "Over a second counts as one tick")
+
+        _ = clock.advance(by: 0.13)
+        clock.planTicks(isAdaptive: true)
+        #expect(clock.tickCount == 2 && abs(clock.frameDuration - 0.1) < 1e-6, "0.03 s carries to the next frame")
+
+        _ = clock.advance(by: 0.13, isAdaptive: false)
+        clock.planTicks(isAdaptive: false)
+        #expect(clock.tickCount == 1 && clock.frameDuration == 0.05, "Without sys_adaptive a frame is one tick")
     }
 
     @Test("Negative and nonfinite deltas are ignored", arguments: [Float(-1), .nan, .infinity])
@@ -148,7 +169,7 @@ struct GameHostTests {
         #expect(slow.frames.map(\.pointerMotion).reduce(.zero, +) == [2.5, 3])
     }
 
-    @Test("Stages run in WinQuake's order for each role")
+    @Test("Stages run in HeXen II's order for each role, the tick stages once per tick")
     func stageOrder() throws {
         var host = GameHost()
         var observed: [HostStage] = []
@@ -156,16 +177,22 @@ struct GameHostTests {
         let local = try #require(frame)
         #expect(
             local.stages == [
-                .input, .commands, .networkPoll, .sendClientCommand, .consoleInput, .server, .readServer, .screen,
-                .audio,
+                .input, .commands, .networkPoll, .sendClientCommand, .consoleInput, .server, .readServer,
+                .clientEffects, .screen, .audio,
             ])
         #expect(observed == local.stages)
+
+        let long = try host.requireFrame(after: 0.12)
+        #expect(long.tickCount == 2)
+        #expect(long.stages.filter { $0 == .server }.count == 2)
+        #expect(long.stages.filter { $0 == .clientEffects }.count == 2)
 
         host.role.runsLocalServer = false
         let remote = try host.requireFrame(after: 0.02)
         #expect(
             remote.stages == [
-                .input, .commands, .networkPoll, .consoleInput, .sendClientCommand, .readServer, .screen, .audio,
+                .input, .commands, .networkPoll, .consoleInput, .sendClientCommand, .readServer, .clientEffects,
+                .screen, .audio,
             ])
 
         host.role.isConnected = false
@@ -190,16 +217,28 @@ struct GameHostTests {
         #expect(abs(frame.duration - 0.05) < 1e-6)
     }
 
-    @Test("Losing focus releases held buttons and a long sleep is not simulated")
+    @Test("sys_adaptive typed this frame decides this frame's ticks, as _Host_Frame reads it after Cbuf_Execute")
+    func adaptiveChangedByCommands() throws {
+        var host = GameHost()
+        _ = try host.requireFrame(after: 0.02)
+        host.interpreter.enqueue("sys_adaptive 0\n")
+        let frame = try host.requireFrame(after: 0.12)
+        #expect(frame.tickCount == 1 && abs(frame.duration - 0.12) < 1e-6, "Filtered with sys_adaptive still 1")
+        #expect(abs(frame.time - (GameHost.startTime + 0.02 + 0.12)) < 1e-6, "One tick of the whole frame")
+    }
+
+    @Test("T1.5: losing focus releases held buttons, crouch included, and a long sleep is not simulated")
     func focusLossAndSleep() throws {
         var host = GameHost()
-        host.interpreter.enqueue("bind w +forward\n")
+        let crouchKey = try #require(Key(name: "c"))
+        host.interpreter.enqueue("bind w +forward\nbind c +crouch\n")
         let first = host.advance(toWallTime: 10)
         #expect(first == nil, "The first wall time only starts the clock")
         _ = try host.requireFrame(atWallTime: 10.02)
         host.enqueue(.key(.press(HostReplay.w)))
+        host.enqueue(.key(.press(crouchKey)))
         let pressedFrame = try host.requireFrame(atWallTime: 10.04)
-        #expect(pressedFrame.heldActions == [.forward])
+        #expect(pressedFrame.heldActions == [.forward, .crouch])
 
         host.enqueue(.pointerMotion([40, 40]))
         host.loseFocus()
@@ -210,6 +249,7 @@ struct GameHostTests {
         let resumed = try host.requireFrame(atWallTime: 1000.02)
         #expect(resumed.heldActions.isEmpty)
         #expect(resumed.buttons[.forward].phases == [.pressedSinceRead, .releasedSinceRead])
+        #expect(resumed.buttons[.crouch].phases == [.pressedSinceRead, .releasedSinceRead])
         #expect(abs(resumed.duration - 0.02) < 0.00001)
         #expect(resumed.pointerMotion == .zero)
         #expect(resumed.forwardedCommands.isEmpty)
@@ -217,6 +257,27 @@ struct GameHostTests {
         host.enqueue(.key(.release(HostReplay.w)))
         let stale = try host.requireFrame(atWallTime: 1000.04)
         #expect(stale.buttons[.forward] == resumed.buttons[.forward], "The late key-up finds nothing to release")
+    }
+
+    @Test("T1.5: crouch and the information plaque act only while keys go to the game (CL_INPUT.C)")
+    func gameOnlyActions() throws {
+        var host = GameHost()
+        host.openConsole()
+        host.interpreter.enqueue("+crouch\n+infoplaque\n+forward\n")
+        let atConsoleFrame = host.advance(by: 0.1)
+        let atConsole = try #require(atConsoleFrame)
+        #expect(atConsole.heldActions == [.forward], "Typed at the console, only the WinQuake button acts")
+
+        var inGame = GameHost()
+        inGame.interpreter.enqueue("+crouch\n+infoplaque\n")
+        let heldFrame = inGame.advance(by: 0.1)
+        let held = try #require(heldFrame)
+        #expect(held.heldActions == [.crouch, .informationPlaque])
+        inGame.openConsole()
+        inGame.interpreter.enqueue("-crouch\n")
+        let stillHeldFrame = inGame.advance(by: 0.1)
+        let stillHeld = try #require(stillHeldFrame)
+        #expect(stillHeld.heldActions.contains(.crouch), "-crouch from the console does not release it")
     }
 
     @Test("Key auto-repeat runs a binding once")

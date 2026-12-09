@@ -74,6 +74,7 @@ final class GameController {
         lastTimestamp = timestamp
         for event in gamepad.poll() { session.enqueue(.key(event)) }
         let frame = session.advance(by: Float(elapsed))
+        for name in session.takeConfigurationSaveRequests() { saveConfiguration(named: name) }
         if session.isQuitRequested {
             quit()
             return
@@ -233,9 +234,14 @@ final class GameController {
         output.restart()
     }
 
-    /// Host_WriteConfiguration: bindings and archived variables go to this game's `config.cfg`.
-    func saveConfiguration() {
-        try? profile.saveConfiguration(of: session.host.interpreter)
+    /// Host_WriteConfiguration: bindings, archived variables and a held `+mlook` go to this game's
+    /// `config.cfg`, or to the file `saveconfig` named. A file that cannot be written is reported as C does.
+    func saveConfiguration(named name: String = GameProfile.configurationFileName) {
+        do {
+            try profile.saveConfiguration(of: session.host, named: name)
+        } catch {
+            session.appendConsoleOutput("Couldn't write \(name).\n")
+        }
     }
 
     /// `Host_Shutdown`: the configuration is written, a server tells its players it is going, the

@@ -67,7 +67,7 @@ struct CommandInterpreterTests {
 
     @Test("Commands cannot be registered twice or over a variable or built-in")
     func registration() {
-        var interpreter = CommandInterpreter()
+        var interpreter = CommandInterpreter(commands: [])
         let results = ["map", "MAP", "sensitivity", "echo"].map { interpreter.registerCommand($0) }
         #expect(results == [true, false, false, false])
     }
@@ -98,7 +98,8 @@ struct CommandInterpreterTests {
 
     @Test("config.cfg holds bindings then archived variables, and reloads to the same state")
     func configurationRoundTrip() {
-        var interpreter = CommandInterpreter()
+        let variables = ConsoleVariables(registering: [.hostFrameRate, .sensitivity, .soundVolume, .musicVolume])
+        var interpreter = CommandInterpreter(variables: variables)
         interpreter.enqueue("bind w +forward\nbind mouse1 +attack\nbind \";\" \"echo semi\"\nvolume 0.5\n")
         interpreter.enqueue("sensitivity \"4 5\"\nhost_framerate 0.1\nbind q x\nunbind q\n")
         _ = Self.runFrame(&interpreter)
@@ -114,7 +115,7 @@ struct CommandInterpreterTests {
 
                 """)
 
-        var reloaded = CommandInterpreter(scripts: Scripts(files: ["config.cfg": saved]))
+        var reloaded = CommandInterpreter(variables: variables, scripts: Scripts(files: ["config.cfg": saved]))
         reloaded.enqueue("exec config.cfg\n")
         #expect(Self.runFrame(&reloaded).output == "execing config.cfg\n")
         #expect(reloaded.bindings == interpreter.bindings.withoutEmptyBindings)

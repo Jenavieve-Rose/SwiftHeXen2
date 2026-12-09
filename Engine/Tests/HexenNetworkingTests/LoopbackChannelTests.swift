@@ -46,7 +46,7 @@ struct LoopbackChannelTests {
     func overflow() {
         var channel = LoopbackChannel.connect()
         // Each message takes its length plus four, rounded up to four: this one fills the queue.
-        channel.sendUnreliable([UInt8](repeating: 0, count: HexenProtocol.maximumMessage - 4), from: .server)
+        channel.sendUnreliable([UInt8](repeating: 0, count: HexenProtocol.maximumNetworkMessage - 4), from: .server)
         let acceptedWhenFull = channel.sendUnreliable([1], from: .server)
         var overflowed = false
         do {

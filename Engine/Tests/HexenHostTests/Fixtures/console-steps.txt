@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Console steps replayed by Reference/capture.c (host mode) and by the Swift console trace test.
+# Console steps replayed by Reference/capture_host.c (host mode) and by the Swift console trace test.
 #   text <line>        queue console text, as Cbuf_AddText does
-#   key <number> up|down   a key event with a WinQuake key number
+#   key <number> up|down   a key event with a HeXen II key number
 #   args <words>       the launch command line that stuffcmds reads
 #   frame              run one host frame of commands
 # Within a frame, text steps come before key steps: the Swift host reads key events at the start
@@ -92,6 +92,27 @@ text +jump abc
 text -jump 5
 text +notabutton
 text nosuchcommand with args
+frame
+text bind c +crouch
+text bind i +infoplaque
+text bind 2 +crouch
+frame
+key 99 down
+key 105 down
+frame
+key 50 down
+key 99 up
+frame
+key 50 up
+key 105 up
+frame
+text +crouch
+text +infoplaque
+frame
+text -crouch
+text -infoplaque
+text list +m
+text list INV
 frame
 text exec reftrace.cfg
 text exec missing.cfg
