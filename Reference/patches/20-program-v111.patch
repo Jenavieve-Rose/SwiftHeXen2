@@ -1,0 +1,43 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/host_cmd.c
++++ b/host_cmd.c
+@@ -755,7 +755,7 @@
+ 	Cvar_SetValue ("_cl_playerclass", ent->v.playerclass);//this better be the same as above...
+ 
+ 	// this may be rudundant with the setting in PR_LoadProgs, but not sure so its here too
+-	pr_global_struct->cl_playerclass = ent->v.playerclass;
++	Ref_SetPlayerClassGlobal(ent->v.playerclass);
+ 
+ 	svs.clients->playerclass = ent->v.playerclass;
+ 
+@@ -1242,7 +1242,7 @@
+ 		// when classes changes after map load, update cl_playerclass, cl_playerclass should 
+ 		// probably only be used in worldspawn, though
+ 		if(pr_global_struct)
+-			pr_global_struct->cl_playerclass = newClass;
++			Ref_SetPlayerClassGlobal(newClass);
+ 
+ 		if (cls.state == ca_connected)
+ 			Cmd_ForwardToServer ();
+--- a/pr_edict.c
++++ b/pr_edict.c
+@@ -1266,7 +1266,7 @@
+ 			((int *)pr_globals)[i] = LittleLong (((int *)pr_globals)[i]);
+ 	}
+ 	// set the cl_playerclass value after pr_global_struct has been created
+-	pr_global_struct->cl_playerclass = cl_playerclass.value;
++	Ref_SetPlayerClassGlobal(cl_playerclass.value);
+ }
+ 
+ 
+@@ -1276,6 +1276,10 @@
+ 	char NewLineChar;
+ 
+ 	pr_global_info_strings = (char *)COM_LoadHunkFile ("infolist.txt");
++#ifdef REF_PROGRAM_V111	// reference: the original game has no objectives, so no infolist.txt
++	if (!pr_global_info_strings)
++		return;
++#endif
+ 	if (!pr_global_info_strings)
+ 		Sys_Error ("PR_LoadInfoStrings: couldn't load infolist.txt");
+ 

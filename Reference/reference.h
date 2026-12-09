@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Included before every file of the reference build. Developer-only: no engine state is shared with Swift.
+//
+// Raven's source was written for 32-bit Windows and Visual C++ 5. This header gives it the same
+// ground to stand on under clang for arm64, so the engine's own files need few patches.
+#ifndef REFERENCE_H
+#define REFERENCE_H
+
+// Every system header the engine or the harness uses.
+#include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <fnmatch.h>
+#include <math.h>
+#include <setjmp.h>
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <time.h>
+#include <unistd.h>
+
+// Visual C++ spellings. Its inline functions are private to each file; GNU C89's are not.
+#define _inline static __inline__
+#define __inline static __inline__
+#define __cdecl
+#define stricmp strcasecmp
+#define strcmpi strcasecmp
+#define strnicmp strncasecmp
+#define _strnicmp strncasecmp
+#define DebugBreak() abort()
+char *strlwr(char *text);
+
+// The harness's injected clock, seeded random generator and palette record (capture.c).
+double Ref_Time(void);
+int Ref_Rand(void);
+#define rand Ref_Rand
+void Ref_SetPalette(const unsigned char *rgb);
+
+// A system global that only the v1.12 program has; see REF_PROGRAM_V111 in build.py.
+void Ref_SetPlayerClassGlobal(float playerClass);
+
+// Capture hooks, called from the engine through patches/30-capture-hooks.patch.
+void Ref_SpawnComplete(void);
+
+#endif

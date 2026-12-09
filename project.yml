@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# XcodeGen spec: the source of truth for SwiftHeXen2.xcodeproj (design doc D-6).
+# Regenerate with `xcodegen generate`; the generated project is committed.
+name: SwiftHeXen2
+options:
+  bundleIdPrefix: org.swifthexen2
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+packages:
+  SwiftHeXen2Engine:
+    path: Engine
+settings:
+  base:
+    # Apple Silicon only, Swift 6 with strict concurrency, warnings as errors (design doc 5.1, 6.3).
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: NO
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY: YES
+    SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
+    SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES: YES
+    SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    # Players build from source; no Developer ID signing (design doc D-6).
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: 1
+targets:
+  SwiftHeXen2:
+    type: application
+    platform: macOS
+    sources:
+      - App
+      # The GPL and the source notice travel with every built app (design doc chunk 10.5).
+      - path: COPYING
+        buildPhase: resources
+      - path: NOTICE
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.swifthexen2.SwiftHeXen2
+        GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.games
+        INFOPLIST_KEY_NSHumanReadableCopyright: "Based on HeXen II by Raven Software. GPL-2.0-or-later; see COPYING and NOTICE."
+        INFOPLIST_KEY_MetalCaptureEnabled: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        # The player's data folder is arbitrary, so the App Sandbox is off (design doc D-6).
+        ENABLE_APP_SANDBOX: NO
+    dependencies:
+      - package: SwiftHeXen2Engine
+        product: HexenFoundation
+      - package: SwiftHeXen2Engine
+        product: HexenCommands
+      - package: SwiftHeXen2Engine
+        product: HexenAssets
+      - package: SwiftHeXen2Engine
+        product: HexenClient
+      - package: SwiftHeXen2Engine
+        product: HexenHost
+      - package: SwiftHeXen2Engine
+        product: HexenSoftwareRenderer
+      - package: SwiftHeXen2Engine
+        product: HexenMetalRenderer
+  SwiftHeXen2Tests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [AppTests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.swifthexen2.SwiftHeXen2Tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: SwiftHeXen2
+      - package: SwiftHeXen2Engine
+        product: HexenTestSupport
+      - package: SwiftHeXen2Engine
+        product: HexenCommands
+      - package: SwiftHeXen2Engine
+        product: HexenHost
+      - package: SwiftHeXen2Engine
+        product: HexenMetalRenderer
+      - package: SwiftHeXen2Engine
+        product: HexenClient
+      - package: SwiftHeXen2Engine
+        product: HexenServer
+      - package: SwiftHeXen2Engine
+        product: HexenSoftwareRenderer
+      - package: SwiftHeXen2Engine
+        product: HexenAssets
+schemes:
+  SwiftHeXen2:
+    build:
+      targets:
+        SwiftHeXen2: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: false
+      # The live-switch test records a GPU capture; Metal allows that outside Xcode only with this set.
+      environmentVariables:
+        MTL_CAPTURE_ENABLED: "1"
+      targets:
+        - SwiftHeXen2Tests
+        - package: SwiftHeXen2Engine/HexenTestSupportTests
+        - package: SwiftHeXen2Engine/HexenFoundationTests
+        - package: SwiftHeXen2Engine/HexenCommandsTests
+        - package: SwiftHeXen2Engine/HexenHostTests
+        - package: SwiftHeXen2Engine/HexenAssetsTests
+        - package: SwiftHeXen2Engine/HexenVMTests
+        - package: SwiftHeXen2Engine/HexenClientTests
+        - package: SwiftHeXen2Engine/HexenSoftwareRendererTests
+        - package: SwiftHeXen2Engine/HexenMetalRendererTests
+        - package: SwiftHeXen2Engine/HexenServerTests
+        - package: SwiftHeXen2Engine/HexenNetworkingTests
+    archive:
+      config: Release

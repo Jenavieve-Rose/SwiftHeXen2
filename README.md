@@ -1,0 +1,423 @@
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<div align="center">
+
+# SwiftHeXen2
+
+**Raven Software's *HeXen II* (engine v1.12), being rebuilt in Swift 6 for Apple Silicon Macs on the foundation of [SwiftQuake](https://github.com/Jenavieve-Rose/SwiftQuake).**
+
+[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](https://swift.org)
+[![macOS 26+](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white)](https://www.apple.com/macos/)
+[![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
+[![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
+[![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
+[![Phase 0 closed](https://img.shields.io/badge/roadmap-phase%200%20of%2011%20closed-d4a017)](#roadmap)
+
+<img src="https://upload.wikimedia.org/wikipedia/en/b/b1/HexenIIbox.jpg" alt="Hexen II (1997) box art" height="330">
+
+<sub>*Hexen II* box art (Raven Software / id Software, 1997), via Wikipedia. See [image credits](#image-credits).</sub>
+
+</div>
+
+---
+
+## Contents
+
+- [What SwiftHeXen2 is](#what-swifthexen2-is)
+- [Goals](#goals)
+- [Roadmap](#roadmap)
+- [Building](#building)
+- [Playing](#playing)
+- [How the engine works](#how-the-engine-works)
+- [History of the engine](#history-of-the-engine)
+- [The project in numbers](#the-project-in-numbers)
+- [Repository layout](#repository-layout)
+- [Image credits](#image-credits)
+- [Licence](#licence)
+
+---
+
+## What SwiftHeXen2 is
+
+SwiftHeXen2 is a port of ***HeXen II*** (the v1.12 engine of the *Portal of Praevus* source release, protocol 19) to Swift 6. *HeXen II* is a heavily extended *Quake* engine, and SwiftQuake already is that *Quake* engine in modern Swift with parity proven against C. So this port does not start from nothing: it **forks SwiftQuake and adapts it**, module by module, phase by phase.
+
+Raven's C source, released under the GPL on 10 November 2000, is the **behavioural oracle**. Every phase proves parity against a scalar C build of that source, byte for byte where it can and within a stated tolerance where floating point allows.
+
+**Where it stands today: Phase 0 of 11 is closed.** The tree holds SwiftQuake's engine under HeXen II names. It builds, lints and passes its tests, and the C reference starts HeXen II's levels. But the Swift code still behaves like *Quake*: **nothing here plays HeXen II yet.** The [roadmap](#roadmap) says what changes that, and in which order.
+
+It is not a wrapper around the C code and not a line-by-line translation. Each type is rewritten so that its name, its stored properties and its method names say what it does before you open a single method body:
+
+| HeXen II in C | SwiftHeXen2 |
+| --- | --- |
+| `-1` and `0` sentinels | Optionals: `lightmapOffset: Int?` |
+| A negative child index means "leaf" | `enum BSPChild { case node(Int), leaf(Int) }` |
+| `#define` bit flags (`U_*`, `SC1_*`, `DRF_*`, `EF_*`) | `OptionSet` types: `UpdateFlags`, `StatusChanges`, `DrawFlags`, `ModelFlags` |
+| Three settings packed into one `drawflags` integer | A struct of enums, decoded once: `LightMode`, `ScaleAxes`, `ScaleOrigin` |
+| Integer codes (`svc_*`, `CE_*`, class 1–5) | Enums with raw values: `ServerMessage`, `ClientEffectKind`, `PlayerClass` |
+| System variables at fixed struct offsets (`progdefs.h`) | `SystemGlobals` and `SystemFields`, resolved by name when a program loads |
+| `memcpy` struct reads and pointer arithmetic | A bounds-checked `BinaryReader` with typed reads |
+| `Sys_Error` and `longjmp` | Typed throws that name the file, section and byte offset |
+
+You bring your own copy of *HeXen II*. **No game data is ever bundled or committed.** You point SwiftHeXen2 at your `data1` folder, which it only ever reads.
+
+## Goals
+
+1. Play the single-player campaign, the three demos and version 5 hub saves with retail `data1` and its unmodified `progs.dat`, as each of the four classes.
+2. Provide the console, the menus, the status bar with its inventory, the plaques, and MIDI or CD-track music.
+3. Play co-op and deathmatch over UDP with classic *HeXen II* peers, in both directions.
+4. Run the *Portal of Praevus* mission pack through the `portals` game folder, with its fifth class.
+5. Ship **two renderers that can be swapped mid-game**: a faithful 320 × 200 software renderer and a native Metal 4 renderer.
+6. Give every phase a test suite and a code audit, and close a phase only when every test passes.
+
+**The contract:** macOS 26 or later, arm64 only (M1 or newer), Swift 6 language mode with strict concurrency and warnings as errors, and Apple frameworks only. The shipping app contains no C, C++ or Objective-C.
+
+**Not in 1.0:** HexenWorld, protocol 18 (v1.11 network peers), other Apple platforms, and signed or notarized downloads. Players build the app from source.
+
+## Roadmap
+
+The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green. A test that cannot pass until a later phase is disabled, never deleted, and listed in the document's deferred-test ledger until that phase re-runs it.
+
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phase 0 has 17 of 17 rows ticked. Phases 1 to 10 have none ticked yet, out of 17, 24, 18, 22, 23, 18, 16, 20, 14 and 14 rows." width="760"></p>
+
+```mermaid
+flowchart LR
+    P0["0 · Foundation and seed"] --> P1["1 · Core runtime"] --> P2["2 · Game data"]
+    P2 --> P3["3 · HexenC VM"]
+    P2 --> P4["4 · Client & demos"]
+    P4 --> P5["5 · Software renderer"]
+    P3 --> P6["6 · Server & playable map"]
+    P4 --> P6
+    P4 --> P7["7 · Metal renderer"]
+    P5 --> P7
+    P5 --> P8["8 · Player experience"]
+    P6 --> P8
+    P6 --> P9["9 · Networking"]
+    P8 --> P9
+    P7 --> P10["10 · Mission pack & release"]
+    P8 --> P10
+    P9 --> P10
+    classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
+    class P0 done
+```
+
+| Phase | Its exit gate |
+| --- | --- |
+| 0 · Foundation and seed | A clean checkout runs `Scripts/verify.sh` green, and `Scripts/parity.sh` reproduces the header CRC rule ✅ |
+| 1 · Core runtime | The console, commands and host clock match the C traces with no game data |
+| 2 · Game data | 42 BSPs, 367 MDLs, 50 SPRs, 431 WAVs, 297 LMPs and 16 MIDI headers decode with no errors |
+| 3 · HexenC VM | `hexentool spawn --map demo1` matches the C trace for all four classes |
+| 4 · Client and demos | All three retail demos match C at every message boundary |
+| 5 · Software renderer | Nine retail checkpoint frames match the C reference exactly |
+| 6 · Server and playable map | Both engines leave Blackmarsh and enter `demo2` in the same state |
+| 7 · Metal renderer | Swap renderers during live `demo1` and capture a frame that replays in Xcode |
+| 8 · Player experience | From the launcher: new game, hub travel, save, quit, relaunch, load, in both renderers |
+| 9 · Networking | Swift and C peers join each other's games over UDP, both ways, and survive a map change |
+| 10 · Mission pack and release | Every map reaches its checkpoints in both renderers; a clean clone builds and passes every test |
+
+## Building
+
+### You need
+
+- An Apple Silicon Mac (M1 or newer) on **macOS 26** or later
+- **Xcode 26** or later (Swift 6.4+)
+- Your own copy of *HeXen II*, patched to v1.11: `pak0.pak` and `pak1.pak`, with the loose `progs.dat`, `progs2.dat`, `strings.txt` and `hexen.rc`
+- Optional: *Portal of Praevus*, as a `portals` folder with `pak3.pak`
+- Only to change `project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
+- Only for the C parity harness: Python 3 and Raven's source release in `../hexen2`
+
+### Build and run
+
+```bash
+git clone https://github.com/Jenavieve-Rose/SwiftHeXen2.git
+```
+
+```bash
+cd SwiftHeXen2 && open SwiftHeXen2.xcodeproj
+```
+
+Press **⌘R**. The Xcode project is committed, so XcodeGen is not needed to build.
+
+From the command line instead:
+
+```bash
+xcodebuild -project SwiftHeXen2.xcodeproj -scheme SwiftHeXen2 -configuration Release -destination 'platform=macOS,arch=arm64' -derivedDataPath build build
+```
+
+### Test
+
+Put the game data where the tests find it: set `SWIFTHEXEN2_DATA` to your `data1` folder, or place it in `GameData/data1` beside the checkout. The mission pack is the `portals` folder next to `data1`. Without data, retail-data tests are skipped, never silently passed.
+
+```text
+HeXen2_Mac/
+├── GameData/
+│   ├── data1/           pak0.pak, pak1.pak, progs.dat, progs2.dat, strings.txt (never committed)
+│   └── Portals/         pak3.pak, progs.dat, strings.txt, infolist.txt (never committed)
+├── hexen2/H2MP/code/    Raven's GPL source (parity harness only)
+└── SwiftHeXen2/         this repository
+```
+
+Run the full gate (lint, project check, Debug and Release builds, all tests):
+
+```bash
+Scripts/verify.sh
+```
+
+Or only the engine package tests:
+
+```bash
+MTL_CAPTURE_ENABLED=1 swift test --package-path Engine
+```
+
+Check the C reference (it builds Raven's source headless for arm64 and replays the pinned captures):
+
+```bash
+Scripts/parity.sh
+```
+
+After editing `project.yml`, regenerate and commit the project (`verify.sh` fails if it is stale):
+
+```bash
+xcodegen generate
+```
+
+How the C reference is built, what is patched and how to add a capture mode are in [Reference/README.md](Reference/README.md).
+
+## Playing
+
+**Not yet.** The app builds and launches, but it is still SwiftQuake's app under a new name: its launcher asks for a *Quake* `id1` folder, and the engine behind it reads *Quake*'s formats and speaks protocol 15. *HeXen II* becomes playable in stages:
+
+| After | You can |
+| --- | --- |
+| Phase 4 | Watch the three retail demos play back in the client |
+| Phase 5 | See them drawn by the 320 × 200 software renderer |
+| Phase 6 | Start Blackmarsh as any class, fight, and leave for Barbican |
+| Phase 8 | Pick data and a class in the launcher, travel a hub, save, quit and resume, with sound and music |
+| Phase 9 | Play co-op and deathmatch with classic *HeXen II* peers over UDP |
+| Phase 10 | Play *Portal of Praevus* as the Demoness |
+
+This section is rewritten as each of those phases closes.
+
+## How the engine works
+
+### Architecture
+
+SwiftHeXen2 is one Swift package of ten engine modules plus two executables. The layers never depend upward, and the renderers and audio only ever read an immutable snapshot of the frame. The modules exist today as SwiftQuake's code under these names; the labels below say what each becomes.
+
+```mermaid
+flowchart TB
+    subgraph APPS["Apps"]
+        APP["SwiftHeXen2 app<br/>SwiftUI shell · AppKit game view · display-linked frame loop"]
+        TOOL["hexentool<br/>headless inspection, replay and capture"]
+    end
+    subgraph RENDER["Rendering"]
+        SW["HexenSoftwareRenderer<br/>edges · spans · surface cache<br/>tint-table translucency · indexed 320 × 200"]
+        MTL["HexenMetalRenderer<br/>BSP triangles · lightmaps · MSL<br/>frames in flight on unified memory"]
+    end
+    subgraph GAME["Game"]
+        HOST["HexenHost<br/>clock · adaptive 20 Hz tick · hub saves"]
+        CL["HexenClient<br/>protocol 19 · demos · effects · mixer"]
+        SV["HexenServer<br/>physics · six hulls · spawn · hub travel"]
+        NET["HexenNetworking<br/>datagrams · acks · loopback & UDP"]
+    end
+    subgraph RUNTIME["Runtime"]
+        VM["HexenVM<br/>progs.dat v6 · 105 opcodes · edicts<br/>a program per map"]
+        CMD["HexenCommands<br/>tokenizer · buffer · cvars · bindings"]
+    end
+    subgraph DATA["Data"]
+        AST["HexenAssets<br/>PAK · BSP29 · MDL · SPR · WAD2 · WAV<br/>tint and text tables"]
+        FND["HexenFoundation<br/>BinaryReader · message codec · errors"]
+    end
+    APPS --> RENDER --> GAME --> RUNTIME --> DATA
+```
+
+### What HeXen II adds to Quake
+
+Raven licensed the *Quake* engine and rebuilt much of it around classes, inventories and hubs. These differences are the port's work list: each phase opens with a **difference chunk** that diffs its C files against *WinQuake*'s and ports every change.
+
+| | *Quake* (SwiftQuake) | *HeXen II* (SwiftHeXen2) |
+| --- | --- | --- |
+| Player | One marine | Four classes (Paladin, Crusader, Necromancer, Assassin), a fifth in the mission pack, with levels and experience |
+| Levels | A sequence of maps | Hubs: connected maps that keep their state while you travel between them |
+| Game logic | QuakeC, 66 opcodes, 79 builtin slots | HexenC, 105 opcodes, builtins to slot 106, and a second program for ten of the maps |
+| Game program | One system-variable layout (CRC 5927) | Two: the original game (CRC 38488) and the mission pack (CRC 26905) |
+| Network protocol | 15 | 19, with delta-compressed entity updates and 60 server-driven client effects |
+| Server tick | Every host frame | 20 Hz, interpolated by the client |
+| Collision | Three hulls per map | Eight hull slots per map model, six sizes in use |
+| Rendering | Opaque world and models | Translucent water, surfaces, models and sprites through tint tables; scaled and absolutely lit models |
+| Models | MDL version 6 | Version 6 and the mission pack's version 50 |
+| Saves | One text file | A folder per slot with a file for every map visited in the hub |
+| Music | CD tracks | MIDI by name, or CD tracks |
+| Text | In the program | `strings.txt`, `infolist.txt` and `puzzles.txt`, indexed by number |
+
+### One host frame
+
+*HeXen II* keeps *Quake*'s design: a client–server game **even in single player**, with your keyboard driving a client that talks to a server in the same process over a loopback channel. It is what makes demos, saves and multiplayer fall out of one code path. What changes is the clock. The server no longer runs every frame; it ticks twenty times a second, and the client interpolates between ticks.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant D as Display link
+    participant H as HexenHost
+    participant C as HexenCommands
+    participant S as HexenServer + HexenVM
+    participant L as Client (HexenClient)
+    participant R as Renderer
+    D->>H: tick (wall-clock delta)
+    H->>H: HostClock filters the delta (≥ 1/72 s)
+    H->>C: run the command buffer (aliases, binds, wait)
+    H->>S: zero or more 20 Hz server ticks:<br/>physics, thinks, touches
+    S-->>L: protocol 19 messages (loopback or UDP)
+    L->>L: parse, interpolate between ticks,<br/>update view, effects and player status
+    L->>R: RenderFrame (immutable, Sendable snapshot)
+    R-->>D: pixels (software 320 × 200 or Metal)
+```
+
+### The C reference
+
+Phase 0's real product is the oracle every later phase is measured against: Raven's own engine, built from the source release as a headless arm64 program. [`Reference/build.py`](Reference/build.py) copies the C files into a temporary folder, applies three small patches, and compiles them scalar (`id386` off) with `-ffp-contract=off`, so fused multiply-add cannot hide floating-point differences. Null drivers stand in for the window, sound, music and network. Time is injected and `rand()` is a seeded copy of Visual C++'s generator, so a run repeats exactly.
+
+**Two variants from one source.** The source release is the v1.12 mission-pack engine, and it refuses the original game's program: the two programs declare slightly different system globals, and the engine checks a CRC of the header that lays them out. So the reference is built twice. `v112` is the engine as released. `v111` is the same engine compiled against a header regenerated from the original `progs.dat`.
+
+What makes the regenerated header trustworthy is the **header CRC rule**, which `Scripts/parity.sh` checks:
+
+1. The text of Raven's `progdefs.h` hashes to 26905, the CRC its last line claims.
+2. The header regenerated from the original `progs.dat` and `progs2.dat` hashes to 38488, the CRC stored in those programs.
+3. The header regenerated from the mission pack's `progs.dat` is Raven's `progdefs.h`, byte for byte.
+
+Both variants then run `map <name>` through the first server frame of five pinned cases. Blackmarsh (`demo1`) spawns 285 edicts and precaches 331 models and 216 sounds; the mission pack's `keep1`, entered as the Demoness, spawns 306 edicts.
+
+**What the source release does not have in C.** *Quake* shipped a C fallback for every assembly routine. *HeXen II* did not: what Raven added to the software renderer exists only as x86 assembly, about 10,900 lines in ten files. That is every alias-model routine in five draw modes, translucent world surfaces, translucent water and translucent sprites. The reference stubs those 28 routines today, and nothing reaches them before the first server frame. Phase 5 translates them to scalar C, routine for routine from Raven's assembly alone, so the reference stays Raven's code plus this harness and nothing else.
+
+### Apple Silicon specifics
+
+| Concern | Approach |
+| --- | --- |
+| Architecture | arm64 only. The x86 assembly (`*.asm`) is replaced by the Swift form of the `#if !id386` C paths and, where *HeXen II* has no C path, of our scalar translation of the assembly |
+| Byte order | Every read goes through `BinaryReader`, so the code never depends on host byte order |
+| Floating point | No x87 80-bit intermediates. The C reference is built with `-ffp-contract=off`, so fused multiply-add cannot hide differences |
+| Pointer width | The 1997 source assumes 32-bit pointers and a 32-bit `long`. The reference's arm64 patch fixes the places that matter; the Swift port has no pointers to get wrong |
+| Memory | Metal buffers use `.storageModeShared`: the software renderer writes straight into a shared texture |
+| Audio | The original 11,025 Hz mixer paints into a ring that an `AVAudioSourceNode` reads; the render callback never waits for the game |
+| Music | `AVMIDIPlayer` plays the game's `midi/*.mid` with the system sound bank; CD tracks play from files when present |
+| Networking | Network.framework UDP on port 26900 |
+
+<p align="center">
+<img src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/KL_Intel_Pentium_P54C_200.jpg/960px-KL_Intel_Pentium_P54C_200.jpg" alt="Intel Pentium P54C 200 MHz processor" height="260">
+&nbsp;&nbsp;
+<img src="https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Mac_Mini_M1_chip.jpg/960px-Mac_Mini_M1_chip.jpg" alt="Apple M1 chip on a Mac mini logic board" height="260"><br>
+<sub>Then and now. Left: the Intel Pentium that the engine's hand-tuned x86 assembly targeted (Konstantin Lanzet, CC BY-SA 3.0). Right: an Apple M1, SwiftHeXen2's minimum (Sonic8400, CC BY-SA 4.0).</sub>
+</p>
+
+Each later phase adds its section here as it closes: the console, game data, HexenC, the client and demos, the software renderer, the server, the Metal renderer, the player's side, networking and the mission pack.
+
+## History of the engine
+
+```mermaid
+timeline
+    title From the Serpent Riders to Apple Silicon
+    1994 : Heretic, Raven's fantasy shooter on the Doom engine
+    1995 : Hexen adds classes and hubs
+    1996 : Quake ships on id Software's first true 3D engine
+    1997 : Hexen II, on a heavily modified Quake engine (September)
+    1998 : Portal of Praevus mission pack
+         : HexenWorld and the Siege mod
+    2000 : Raven releases the Hexen II source under the GPL (10 November)
+    2000s : Source ports keep the game running, Hammer of Thyrion among them
+    2020 : Apple M1 brings Apple Silicon to the Mac
+    2024 : Swift 6 introduces data-race safety
+    2026 : SwiftQuake closes all eleven phases
+         : SwiftHeXen2 forks it. Phase 0 closed - the C reference starts the game's levels
+```
+
+**1994–95: the Serpent Riders.** Raven Software of Madison, Wisconsin built *Heretic* and then *Hexen* on id Software's *Doom* engine. *Hexen* brought three character classes and **hubs**: groups of connected levels where a switch thrown in one opens a door in another.
+
+**1997: a third dimension.** For *Hexen II*, Raven licensed the *Quake* engine and extended almost every part of it. Brian Raffel directed; Rick Johnson, who later signed the source release as lead programmer, and Ben Gokey programmed it. It shipped in September 1997 with four classes, experience levels, an inventory of artifacts, breakable scenery and translucent water, and it sent the player across four themed continents to reach Eidolon, the last Serpent Rider.
+
+<p align="center">
+<img src="https://upload.wikimedia.org/wikipedia/commons/thumb/d/d6/20220821_Raven_Software.jpg/960px-20220821_Raven_Software.jpg" alt="Raven Software's building in 2022" height="230">
+&nbsp;
+<img src="https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/Brian_Raffel%2C_2009.jpg/960px-Brian_Raffel%2C_2009.jpg" alt="Brian Raffel in 2009" height="230"><br>
+<sub>Raven Software in 2022 (ArthurPants, CC0) · Brian Raffel, Raven's co-founder and <em>Hexen II</em>'s director, in 2009 (Jordan McBride, CC BY-SA 3.0).</sub>
+</p>
+
+**1998: one more class.** The mission pack *Portal of Praevus* added a fifth continent, a fifth class (the Demoness), objectives, rain and snow. Its engine, version 1.12, is the one this port follows. The same year Raven released *HexenWorld*, built on *QuakeWorld*'s networking, and the *Siege* mod for it.
+
+**2000: the source goes free.** On 10 November 2000 Raven released the *Hexen II* and *HexenWorld* source under the GNU GPL. That release is the `hexen2/` folder this project reads from, and it is why SwiftHeXen2 is GPL as well. Community ports have kept the game running on modern systems ever since.
+
+<p align="center">
+<img src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/63/Quake_-_family_tree.svg/960px-Quake_-_family_tree.svg.png" alt="The Quake engine family tree" width="420"><br>
+<sub>The <em>Quake</em> engine family tree, with <em>Hexen II</em> among its first branches. Tei and Bayo, CC BY 2.0.</sub>
+</p>
+
+**Today: Swift on Apple Silicon.** SwiftHeXen2 treats the 2000 release as a specification, as SwiftQuake treated id's. The aim is the engine's behaviour exactly, down to the palette index, in modern Swift that the compiler checks for data races.
+
+## The project in numbers
+
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: HeXen II C and headers 95,748; x86 assembly 19,854; SwiftHeXen2 so far 29,877" width="760"></p>
+
+<p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
+
+<p align="center"><img src="Docs/images/chart-tests.svg" alt="Bar chart of Swift Testing functions per test target, with the number parked in each: 315 functions in all, 72 parked" width="760"></p>
+
+<p align="center"><img src="Docs/images/chart-retail.svg" alt="Bar chart of what the retail packs hold: 431 sounds, 367 alias models, 297 pictures, 50 sprites, 42 maps, 16 MIDI files" width="760"></p>
+
+All five charts on this page are generated from the repository by [`Docs/images/make_images.py`](Docs/images/make_images.py), and they follow GitHub's light or dark theme.
+
+### Facts the tests pin
+
+| Fact | Value | Checked by |
+| --- | ---: | --- |
+| Retail packs | `pak0`, `pak1` and `pak3` match their SHA-256 digests; a wrong pack is rejected | T0.2 |
+| Seeded suites | 315 test functions: 243 pass, 72 are parked for a later phase, 0 fail | T0.3 |
+| Header CRC rule | 26905 for the source header, 38488 regenerated from `progs.dat` and `progs2.dat` | T0.4 |
+| Blackmarsh (`demo1`), first server frame in C | 285 edicts, 331 models, 216 sounds, a 4,657-byte sign-on | `Scripts/parity.sh` |
+| `keep1` as the Demoness, first server frame in C | 306 edicts, 268 models, 183 sounds | `Scripts/parity.sh` |
+
+Measured already, and pinned by a test when their phase lands:
+
+| Fact | Value | Phase |
+| --- | ---: | --- |
+| `pak0` / `pak1` / `pak3` entries | 696 / 523 / 245 | 2, 10 |
+| `demo1.bsp` | 4,802 faces, 1,473 leaves, 100 models, 670 entities | 2 |
+| `progs.dat` | v6, CRC 38488, 61,718 statements, 1,634 functions | 3 |
+| Mission pack `progs.dat` | v6, CRC 26905, 83,034 statements, 2,043 functions | 10 |
+| Demos (protocol 19) | `demo1` 2,504 records, `demo2` 2,381, `demo3` 6,463 | 4 |
+
+## Repository layout
+
+```text
+SwiftHeXen2/
+├── project.yml              XcodeGen spec (the source of truth for the Xcode project)
+├── SwiftHeXen2.xcodeproj    generated and committed; its SwiftHeXen2 scheme runs app and engine tests
+├── App/                     the SwiftUI app
+├── AppTests/                Swift Testing suites for the app
+├── Engine/                  the Swift package: Sources/<Module>, Tests/<Module>Tests
+│   └── Sources/hexentool/   the headless command-line tool
+├── Reference/               the scalar C reference: build and run scripts, null drivers, patches, pinned captures
+├── Scripts/                 verify.sh (the phase gate), parity.sh (the C reference check)
+├── NOTICE                   GPL notice, source location and trademark note (shipped in the app with COPYING)
+└── Docs/                    design-doc snapshot, seed record, per-phase audit records, README images
+```
+
+[`Docs/SEED.md`](Docs/SEED.md) records the SwiftQuake commit this tree was seeded from, the rename rules, and what is still *Quake*. None of Raven's files are copied into this repository: the reference reads them from the source release beside it.
+
+Engineering standards (from the [design document](Docs/DesignDoc.html)): Swift 6 mode everywhere; `ExistentialAny`, `MemberImportVisibility`, `InferIsolatedConformances` and `NonisolatedNonsendingByDefault` enabled; warnings are errors; `swift format lint --strict` is clean; no force unwraps, `try!` or `fatalError` outside tests; files stay under about 300 lines and functions under about 40; every file carries an SPDX header.
+
+## Image credits
+
+Images are linked from Wikipedia and Wikimedia Commons, not copied into the repository. Each belongs to its author under the licence shown.
+
+| Image | Author | Licence | Source |
+| --- | --- | --- | --- |
+| *Hexen II* box art | Raven Software / id Software | Non-free (fair use on Wikipedia) | [File:HexenIIbox.jpg](https://en.wikipedia.org/wiki/File:HexenIIbox.jpg) |
+| Intel Pentium P54C 200 | Konstantin Lanzet | CC BY-SA 3.0 | [Commons](https://commons.wikimedia.org/wiki/File:KL_Intel_Pentium_P54C_200.jpg) |
+| Apple M1 chip | Sonic8400 | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Mac_Mini_M1_chip.jpg) |
+| Raven Software, 2022 | ArthurPants | CC0 | [Commons](https://commons.wikimedia.org/wiki/File:20220821_Raven_Software.jpg) |
+| Brian Raffel, 2009 | Jordan McBride | CC BY-SA 3.0 | [Commons](https://commons.wikimedia.org/wiki/File:Brian_Raffel,_2009.jpg) |
+| *Quake* engine family tree | Tei, Bayo | CC BY 2.0 | [Commons](https://commons.wikimedia.org/wiki/File:Quake_-_family_tree.svg) |
+| Charts | SwiftHeXen2 (generated from this repository) | GPL-2.0-or-later | [`Docs/images`](Docs/images) |
+
+*HeXen II* is a trademark of its owners. SwiftHeXen2 is an independent project and is not affiliated with or endorsed by Raven Software, id Software, Activision, Bethesda or ZeniMax.
+
+## Licence
+
+SwiftHeXen2 is free software under the **GNU General Public License, version 2 or later**. Raven's *HeXen II* source and id's *Quake* source, which it is derived from through SwiftQuake, were both released under the GPL. See [COPYING](COPYING) and [NOTICE](NOTICE). You need your own copy of *HeXen II* to play.

@@ -1,0 +1,12 @@
+map	rider1a
+program_crc	38488
+player_class	1
+skill	1
+host_frames	1
+spawn_time	1.2
+server_time	1.3
+edicts	104
+models	208
+sounds	179
+signon_bytes	1097
+random_calls	7

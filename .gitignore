@@ -1,0 +1,42 @@
+# Build output
+.build/
+.swiftpm/
+DerivedData/
+build/
+*.xcresult
+xcuserdata/
+*.xcuserstate
+
+# Retail game data is never committed (design doc, audit S9)
+*.pak
+*.PAK
+*.dem
+*.sav
+*.bsp
+*.mdl
+*.spr
+*.lmp
+*.wad
+*.gip
+*.mid
+progs.dat
+progs2.dat
+strings.txt
+data1/
+portals/
+Portals/
+GameData/
+
+# Pinned synthetic fixtures (not retail data) stay tracked
+!Engine/Tests/**/Fixtures/**
+!AppTests/**/Fixtures/**
+
+# Parity captures from the C reference
+Reference/build/
+Reference/captures/
+
+# macOS
+.DS_Store
+
+# Python bytecode from the reference scripts
+__pycache__/

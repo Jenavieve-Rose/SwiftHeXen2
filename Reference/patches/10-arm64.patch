@@ -1,0 +1,138 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/common.h
++++ b/common.h
+@@ -44,7 +44,7 @@
+ // (type *)STRUCT_FROM_LINK(link_t *link, type, member)
+ // ent = STRUCT_FROM_LINK(link,entity_t,order)
+ // FIXME: remove this mess!
+-#define	STRUCT_FROM_LINK(l,t,m) ((t *)((byte *)l - (int)&(((t *)0)->m)))
++#define	STRUCT_FROM_LINK(l,t,m) ((t *)((byte *)l - offsetof(t, m)))
+ 
+ //============================================================================
+ 
+--- a/d_edge.c
++++ b/d_edge.c
+@@ -189,7 +189,7 @@
+ 			d_zistepv = s->d_zistepv;
+ 			d_ziorigin = s->d_ziorigin;
+ 
+-			D_DrawSolidSurface (s, (int)s->data & 0xFF);
++			D_DrawSolidSurface (s, (int)((uintptr_t)s->data & 0xFF));
+ 			D_DrawZSpans (s->spans);
+ 		}
+ 	}
+--- a/d_polyse.c
++++ b/d_polyse.c
+@@ -135,6 +135,7 @@
+ D_PolysetDrawFinalVerts
+ ================
+ */
++#if 0	// reference: Quake's signature. HeXen II's own routine exists only in d_polysa.asm.
+ void D_PolysetDrawFinalVerts (finalvert_t *fv, int numverts)
+ {
+ 	int		i, z;
+@@ -163,6 +164,8 @@
+ }
+ 
+ 
++#endif
++
+ /*
+ ================
+ D_DrawSubdiv
+--- a/d_surf.c
++++ b/d_surf.c
+@@ -123,8 +123,8 @@
+ 	if ((size <= 0) || (size > 0x10000))
+ 		Sys_Error ("D_SCAlloc: bad cache size %d\n", size);
+ 	
+-	size = (int)&((surfcache_t *)0)->data[size];
+-	size = (size + 3) & ~3;
++	size += offsetof(surfcache_t, data);
++	size = (size + sizeof(void *) - 1) & ~(sizeof(void *) - 1);
+ 	if (size > sc_size)
+ 		Sys_Error ("D_SCAlloc: %i > cache size",size);
+ 
+--- a/mathlib.h
++++ b/mathlib.h
+@@ -124,6 +124,6 @@
+ 
+ _inline float fastfabs(float _X)
+ {
+-	*((long*)&_X) &= 0x7fffffff;
++	*((int*)&_X) &= 0x7fffffff;	// reference: a float is 32 bits; long is 64 on arm64
+ 	return (_X);
+ }
+--- a/menu.c
++++ b/menu.c
+@@ -3,9 +3,7 @@
+  */
+ 
+ #include "quakedef.h"
+-#ifdef _WIN32
+-#include "winquake.h"
+-#endif
++#include "winquake.h"	// reference: M_Menu_Options_f reads modestate on every platform
+ 
+ extern	float introTime;
+ extern	cvar_t	crosshair;
+--- a/model.h
++++ b/model.h
+@@ -382,6 +382,7 @@
+ void	Mod_Init (void);
+ void	Mod_ClearAll (void);
+ model_t *Mod_ForName (char *name, qboolean crash);
++model_t *Mod_FindName (char *name);	// reference: Cl_parse.c calls it undeclared, which truncates the pointer
+ void	*Mod_Extradata (model_t *mod);	// handles caching
+ void	Mod_TouchModel (char *name);
+ 
+--- a/pr_cmds.c
++++ b/pr_cmds.c
+@@ -3218,7 +3218,7 @@
+ 	unsigned int check;
+ 	unsigned int index, mode, i;
+ 	char *newmessage;
+-	long *use;
++	UINT *use;	// reference: info_mask and info_mask2 are UINT; long is 64 bits on arm64
+ 	int	ofs = 0;
+ 
+ 	index = G_FLOAT(OFS_PARM0);
+--- a/snd_dma.c
++++ b/snd_dma.c
+@@ -235,7 +235,9 @@
+ 
+ void S_Shutdown(void)
+ {
++#ifdef _WIN32	// reference: the DirectSound library handle exists only in SND_WIN.C
+ extern 	HINSTANCE hInstDS;	//from snd_win
++#endif
+ 
+ 	if (!sound_started)
+ 		return;
+@@ -250,11 +252,13 @@
+ 	{
+ 		SNDDMA_Shutdown();
+ 	}
++#ifdef _WIN32
+ 	if (hInstDS)
+ 	{
+ 		FreeLibrary(hInstDS);
+ 		hInstDS=NULL;
+ 	}
++#endif
+ }
+ 
+ 
+--- a/world.h
++++ b/world.h
+@@ -24,7 +24,10 @@
+ #define	MOVE_WATER		3
+ #define	MOVE_PHASE		4
+ 
++// reference: chase.c calls this undeclared, which passes its float fractions as integers
++qboolean SV_RecursiveHullCheck (hull_t *hull, int num, float p1f, float p2f, vec3_t p1, vec3_t p2, trace_t *trace);
+ 
++
+ void SV_ClearWorld (void);
+ // called after the world model has been loaded, before linking any entities
+ 

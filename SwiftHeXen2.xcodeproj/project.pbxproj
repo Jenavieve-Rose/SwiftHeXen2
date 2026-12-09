@@ -1,0 +1,648 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		04F1FB14F3C50F4BBA85FCB4 /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D64EBD778EBC6C918847FB69 /* GameView.swift */; };
+		070917DE4E0C11288C10C504 /* GameDataLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54A2C133C828519DABC7F043 /* GameDataLibraryTests.swift */; };
+		08C170FB7788C88D6609B468 /* SwiftHeXen2App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A22E50B45F45238D6542F88 /* SwiftHeXen2App.swift */; };
+		2A2015204C4D10526F8B60E7 /* HexenSoftwareRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = DF97C647232510B5088E2275 /* HexenSoftwareRenderer */; };
+		2B17D9010858D5DD9BEFDB13 /* LaunchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E182542A4DF625775BCC4BDA /* LaunchView.swift */; };
+		397D83E8065AA45A0406858A /* HexenHost in Frameworks */ = {isa = PBXBuildFile; productRef = 9E4DECDC5B4B0BC7C7354F1D /* HexenHost */; };
+		3BBD82A961225A6C1F852D37 /* HexenCommands in Frameworks */ = {isa = PBXBuildFile; productRef = 5995E440E0B90F7111112BB8 /* HexenCommands */; };
+		5E867D9E76CCA69A9991EABC /* GameController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF023FECE3A9297A567EC4EA /* GameController.swift */; };
+		6FF6859D6C4BA8C97191A483 /* LaunchSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30544572DE8E72BBB52CCCCB /* LaunchSettingsTests.swift */; };
+		739295EA279035BEE7BA0504 /* HexenAssets in Frameworks */ = {isa = PBXBuildFile; productRef = 4BD4BE6C793B6ED96CE60116 /* HexenAssets */; };
+		7613126D1D22CB42500A37C8 /* HexenCommands in Frameworks */ = {isa = PBXBuildFile; productRef = B883D626256ECD5022AE0C87 /* HexenCommands */; };
+		77642837F5876A9FE77244C6 /* HexenClient in Frameworks */ = {isa = PBXBuildFile; productRef = 4A327CA5D34EE435121D569E /* HexenClient */; };
+		7C8CDCF97AFAC2D048B8131D /* GameWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CF2C891C860F1289CCF7562 /* GameWindowView.swift */; };
+		7D76C20340C4FBDDC414A7EF /* AudioOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578E159B5A65D5BFF4FD5C7D /* AudioOutput.swift */; };
+		8E19EDDEAEA3D45855051264 /* HexenMetalRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = A6D6F4F51BC2998016F3282D /* HexenMetalRenderer */; };
+		8E4573644D63928948486C29 /* MusicPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61EA2E801B24B4C8C027F762 /* MusicPlayer.swift */; };
+		90B9378502604B3697986084 /* HexenSoftwareRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = 1634EEA2BC6DE6F4116D0098 /* HexenSoftwareRenderer */; };
+		A045511145D49DF887DC3667 /* HexenFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = DD377EF5F533061682CDD010 /* HexenFoundation */; };
+		A317E2AA6080DD9E8FB81D88 /* KeyMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEF8597265855AA94AE0BD3A /* KeyMapping.swift */; };
+		A36467D1BD60348ED468516D /* MusicPlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42F6A0C13E18593B174762B1 /* MusicPlayerTests.swift */; };
+		A443C44A03D4BD56D90C8285 /* GameLoopTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80F76ACEEE8B171489CDADCA /* GameLoopTests.swift */; };
+		AA6D3403529D38811A88A598 /* GameDataLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9010BB1D52984548D3F1D3B2 /* GameDataLibrary.swift */; };
+		ABCD380E59CE045C23B3F54D /* HexenServer in Frameworks */ = {isa = PBXBuildFile; productRef = FFBF9F640BEB07337A757403 /* HexenServer */; };
+		B1040792890F2E6947320E19 /* HexenClient in Frameworks */ = {isa = PBXBuildFile; productRef = C08AE80610266D832F788C0E /* HexenClient */; };
+		BB96362FABF74C76A1EBDB18 /* LaunchSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764A7F4F10731E9265771FB6 /* LaunchSettings.swift */; };
+		D15DE1D44FA6F0957128DD5B /* ControllerInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24AFBF14B23F186AD453F990 /* ControllerInput.swift */; };
+		D3FE58CE63F5A8B6D74BE07C /* HexenAssets in Frameworks */ = {isa = PBXBuildFile; productRef = D3FE68B22A14DC0D538AD28D /* HexenAssets */; };
+		D43C90B4D7329CCE8C9059E7 /* HexenMetalRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = B196F4AF8BA67A5F563BB4A3 /* HexenMetalRenderer */; };
+		DA84F411A9F3383B85971066 /* COPYING in Resources */ = {isa = PBXBuildFile; fileRef = 7245306C368569049C24C08F /* COPYING */; };
+		E30D08762918EF7E27A40AA1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CBE4398666219D3B530426C7 /* Assets.xcassets */; };
+		E5F832E52A747CAE1EE9B7FD /* HexenTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A2861B552F4BA0691EC000B2 /* HexenTestSupport */; };
+		EC24955D4D8F760539F77AA5 /* HexenHost in Frameworks */ = {isa = PBXBuildFile; productRef = 9AE1DE77A72698526E824F70 /* HexenHost */; };
+		F087F30B11148A15760A6BEC /* NOTICE in Resources */ = {isa = PBXBuildFile; fileRef = DAD26BD5F67687C75F2BBC01 /* NOTICE */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		3C3AA94CECEA850B867F442A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 75809BCD7A01E8797DEB4D7C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 718DE731A360E01B8CA6F4F0;
+			remoteInfo = SwiftHeXen2;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		24AFBF14B23F186AD453F990 /* ControllerInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerInput.swift; sourceTree = "<group>"; };
+		30544572DE8E72BBB52CCCCB /* LaunchSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchSettingsTests.swift; sourceTree = "<group>"; };
+		42F6A0C13E18593B174762B1 /* MusicPlayerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPlayerTests.swift; sourceTree = "<group>"; };
+		4CF2C891C860F1289CCF7562 /* GameWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameWindowView.swift; sourceTree = "<group>"; };
+		54A2C133C828519DABC7F043 /* GameDataLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameDataLibraryTests.swift; sourceTree = "<group>"; };
+		578E159B5A65D5BFF4FD5C7D /* AudioOutput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioOutput.swift; sourceTree = "<group>"; };
+		60A6150262C5178F9957339C /* SwiftHeXen2.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftHeXen2.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		61EA2E801B24B4C8C027F762 /* MusicPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPlayer.swift; sourceTree = "<group>"; };
+		7245306C368569049C24C08F /* COPYING */ = {isa = PBXFileReference; path = COPYING; sourceTree = "<group>"; };
+		764A7F4F10731E9265771FB6 /* LaunchSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchSettings.swift; sourceTree = "<group>"; };
+		80F76ACEEE8B171489CDADCA /* GameLoopTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameLoopTests.swift; sourceTree = "<group>"; };
+		9010BB1D52984548D3F1D3B2 /* GameDataLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameDataLibrary.swift; sourceTree = "<group>"; };
+		9A22E50B45F45238D6542F88 /* SwiftHeXen2App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftHeXen2App.swift; sourceTree = "<group>"; };
+		9E1328A0B38909992286D72E /* Engine */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Engine; path = Engine; sourceTree = SOURCE_ROOT; };
+		BBCC708A4FAE6FD5CF68A95A /* SwiftHeXen2Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SwiftHeXen2Tests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BEF8597265855AA94AE0BD3A /* KeyMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyMapping.swift; sourceTree = "<group>"; };
+		BF023FECE3A9297A567EC4EA /* GameController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameController.swift; sourceTree = "<group>"; };
+		CBE4398666219D3B530426C7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D64EBD778EBC6C918847FB69 /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
+		DAD26BD5F67687C75F2BBC01 /* NOTICE */ = {isa = PBXFileReference; path = NOTICE; sourceTree = "<group>"; };
+		E182542A4DF625775BCC4BDA /* LaunchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		26DCEA6DD2D951B0CDAAF0A9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A045511145D49DF887DC3667 /* HexenFoundation in Frameworks */,
+				7613126D1D22CB42500A37C8 /* HexenCommands in Frameworks */,
+				739295EA279035BEE7BA0504 /* HexenAssets in Frameworks */,
+				B1040792890F2E6947320E19 /* HexenClient in Frameworks */,
+				397D83E8065AA45A0406858A /* HexenHost in Frameworks */,
+				90B9378502604B3697986084 /* HexenSoftwareRenderer in Frameworks */,
+				8E19EDDEAEA3D45855051264 /* HexenMetalRenderer in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A9418EB8823EB9A4CD8E5901 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E5F832E52A747CAE1EE9B7FD /* HexenTestSupport in Frameworks */,
+				3BBD82A961225A6C1F852D37 /* HexenCommands in Frameworks */,
+				EC24955D4D8F760539F77AA5 /* HexenHost in Frameworks */,
+				D43C90B4D7329CCE8C9059E7 /* HexenMetalRenderer in Frameworks */,
+				77642837F5876A9FE77244C6 /* HexenClient in Frameworks */,
+				ABCD380E59CE045C23B3F54D /* HexenServer in Frameworks */,
+				2A2015204C4D10526F8B60E7 /* HexenSoftwareRenderer in Frameworks */,
+				D3FE58CE63F5A8B6D74BE07C /* HexenAssets in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		27C05BD321762A1D95563BC9 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				CBE4398666219D3B530426C7 /* Assets.xcassets */,
+				578E159B5A65D5BFF4FD5C7D /* AudioOutput.swift */,
+				24AFBF14B23F186AD453F990 /* ControllerInput.swift */,
+				BF023FECE3A9297A567EC4EA /* GameController.swift */,
+				9010BB1D52984548D3F1D3B2 /* GameDataLibrary.swift */,
+				D64EBD778EBC6C918847FB69 /* GameView.swift */,
+				4CF2C891C860F1289CCF7562 /* GameWindowView.swift */,
+				BEF8597265855AA94AE0BD3A /* KeyMapping.swift */,
+				764A7F4F10731E9265771FB6 /* LaunchSettings.swift */,
+				E182542A4DF625775BCC4BDA /* LaunchView.swift */,
+				61EA2E801B24B4C8C027F762 /* MusicPlayer.swift */,
+				9A22E50B45F45238D6542F88 /* SwiftHeXen2App.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		629156649AF72DA760B6606B = {
+			isa = PBXGroup;
+			children = (
+				27C05BD321762A1D95563BC9 /* App */,
+				C9CE830115410EEC3951CAC2 /* AppTests */,
+				8718AAE2AF89E4B46737B0E3 /* Packages */,
+				7245306C368569049C24C08F /* COPYING */,
+				DAD26BD5F67687C75F2BBC01 /* NOTICE */,
+				91D183A9B19AE53C050DBDA7 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		8718AAE2AF89E4B46737B0E3 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				9E1328A0B38909992286D72E /* Engine */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		91D183A9B19AE53C050DBDA7 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				60A6150262C5178F9957339C /* SwiftHeXen2.app */,
+				BBCC708A4FAE6FD5CF68A95A /* SwiftHeXen2Tests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C9CE830115410EEC3951CAC2 /* AppTests */ = {
+			isa = PBXGroup;
+			children = (
+				54A2C133C828519DABC7F043 /* GameDataLibraryTests.swift */,
+				80F76ACEEE8B171489CDADCA /* GameLoopTests.swift */,
+				30544572DE8E72BBB52CCCCB /* LaunchSettingsTests.swift */,
+				42F6A0C13E18593B174762B1 /* MusicPlayerTests.swift */,
+			);
+			path = AppTests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		718DE731A360E01B8CA6F4F0 /* SwiftHeXen2 */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5997FB47F37A522195CE5BBA /* Build configuration list for PBXNativeTarget "SwiftHeXen2" */;
+			buildPhases = (
+				C583BBE8E72A9DBE87DD9DC7 /* Sources */,
+				FD497FF8452EF42591E23392 /* Resources */,
+				26DCEA6DD2D951B0CDAAF0A9 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SwiftHeXen2;
+			packageProductDependencies = (
+				DD377EF5F533061682CDD010 /* HexenFoundation */,
+				B883D626256ECD5022AE0C87 /* HexenCommands */,
+				4BD4BE6C793B6ED96CE60116 /* HexenAssets */,
+				C08AE80610266D832F788C0E /* HexenClient */,
+				9E4DECDC5B4B0BC7C7354F1D /* HexenHost */,
+				1634EEA2BC6DE6F4116D0098 /* HexenSoftwareRenderer */,
+				A6D6F4F51BC2998016F3282D /* HexenMetalRenderer */,
+			);
+			productName = SwiftHeXen2;
+			productReference = 60A6150262C5178F9957339C /* SwiftHeXen2.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F6F4B28252601D34583C53E4 /* SwiftHeXen2Tests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D2993C367EAFAA5AC0B524DF /* Build configuration list for PBXNativeTarget "SwiftHeXen2Tests" */;
+			buildPhases = (
+				E0357862DA617B9EE369AE91 /* Sources */,
+				A9418EB8823EB9A4CD8E5901 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A15231C229CA470D172C26DB /* PBXTargetDependency */,
+			);
+			name = SwiftHeXen2Tests;
+			packageProductDependencies = (
+				A2861B552F4BA0691EC000B2 /* HexenTestSupport */,
+				5995E440E0B90F7111112BB8 /* HexenCommands */,
+				9AE1DE77A72698526E824F70 /* HexenHost */,
+				B196F4AF8BA67A5F563BB4A3 /* HexenMetalRenderer */,
+				4A327CA5D34EE435121D569E /* HexenClient */,
+				FFBF9F640BEB07337A757403 /* HexenServer */,
+				DF97C647232510B5088E2275 /* HexenSoftwareRenderer */,
+				D3FE68B22A14DC0D538AD28D /* HexenAssets */,
+			);
+			productName = SwiftHeXen2Tests;
+			productReference = BBCC708A4FAE6FD5CF68A95A /* SwiftHeXen2Tests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		75809BCD7A01E8797DEB4D7C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					718DE731A360E01B8CA6F4F0 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+					F6F4B28252601D34583C53E4 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = A5CF6A4ED5161C19AC6013C3 /* Build configuration list for PBXProject "SwiftHeXen2" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 629156649AF72DA760B6606B;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				D59A61C41DBACC1F5647E105 /* XCLocalSwiftPackageReference "Engine" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 91D183A9B19AE53C050DBDA7 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				718DE731A360E01B8CA6F4F0 /* SwiftHeXen2 */,
+				F6F4B28252601D34583C53E4 /* SwiftHeXen2Tests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		FD497FF8452EF42591E23392 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E30D08762918EF7E27A40AA1 /* Assets.xcassets in Resources */,
+				DA84F411A9F3383B85971066 /* COPYING in Resources */,
+				F087F30B11148A15760A6BEC /* NOTICE in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C583BBE8E72A9DBE87DD9DC7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7D76C20340C4FBDDC414A7EF /* AudioOutput.swift in Sources */,
+				D15DE1D44FA6F0957128DD5B /* ControllerInput.swift in Sources */,
+				5E867D9E76CCA69A9991EABC /* GameController.swift in Sources */,
+				AA6D3403529D38811A88A598 /* GameDataLibrary.swift in Sources */,
+				04F1FB14F3C50F4BBA85FCB4 /* GameView.swift in Sources */,
+				7C8CDCF97AFAC2D048B8131D /* GameWindowView.swift in Sources */,
+				A317E2AA6080DD9E8FB81D88 /* KeyMapping.swift in Sources */,
+				BB96362FABF74C76A1EBDB18 /* LaunchSettings.swift in Sources */,
+				2B17D9010858D5DD9BEFDB13 /* LaunchView.swift in Sources */,
+				8E4573644D63928948486C29 /* MusicPlayer.swift in Sources */,
+				08C170FB7788C88D6609B468 /* SwiftHeXen2App.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E0357862DA617B9EE369AE91 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				070917DE4E0C11288C10C504 /* GameDataLibraryTests.swift in Sources */,
+				A443C44A03D4BD56D90C8285 /* GameLoopTests.swift in Sources */,
+				6FF6859D6C4BA8C97191A483 /* LaunchSettingsTests.swift in Sources */,
+				A36467D1BD60348ED468516D /* MusicPlayerTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A15231C229CA470D172C26DB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 718DE731A360E01B8CA6F4F0 /* SwiftHeXen2 */;
+			targetProxy = 3C3AA94CECEA850B867F442A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		2D3D01AE55A2B10B4A8E6638 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.swifthexen2.SwiftHeXen2Tests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SwiftHeXen2.app/Contents/MacOS/SwiftHeXen2";
+			};
+			name = Debug;
+		};
+		60A2AA2D04BB8057FA0F52C2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES;
+				SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		6B740254B1DB9FD22AC89AA2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
+				INFOPLIST_KEY_MetalCaptureEnabled = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Based on HeXen II by Raven Software. GPL-2.0-or-later; see COPYING and NOTICE.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.swifthexen2.SwiftHeXen2;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		A9EBCC7E68CDB07B3AE1E0AE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES;
+				SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		BB3E05AE2780A54091AC1871 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
+				INFOPLIST_KEY_MetalCaptureEnabled = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Based on HeXen II by Raven Software. GPL-2.0-or-later; see COPYING and NOTICE.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.swifthexen2.SwiftHeXen2;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		F9B8AD11BDD83138347FE3DA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.swifthexen2.SwiftHeXen2Tests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SwiftHeXen2.app/Contents/MacOS/SwiftHeXen2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5997FB47F37A522195CE5BBA /* Build configuration list for PBXNativeTarget "SwiftHeXen2" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BB3E05AE2780A54091AC1871 /* Debug */,
+				6B740254B1DB9FD22AC89AA2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A5CF6A4ED5161C19AC6013C3 /* Build configuration list for PBXProject "SwiftHeXen2" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				60A2AA2D04BB8057FA0F52C2 /* Debug */,
+				A9EBCC7E68CDB07B3AE1E0AE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D2993C367EAFAA5AC0B524DF /* Build configuration list for PBXNativeTarget "SwiftHeXen2Tests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2D3D01AE55A2B10B4A8E6638 /* Debug */,
+				F9B8AD11BDD83138347FE3DA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		D59A61C41DBACC1F5647E105 /* XCLocalSwiftPackageReference "Engine" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Engine;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1634EEA2BC6DE6F4116D0098 /* HexenSoftwareRenderer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenSoftwareRenderer;
+		};
+		4A327CA5D34EE435121D569E /* HexenClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenClient;
+		};
+		4BD4BE6C793B6ED96CE60116 /* HexenAssets */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenAssets;
+		};
+		5995E440E0B90F7111112BB8 /* HexenCommands */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenCommands;
+		};
+		9AE1DE77A72698526E824F70 /* HexenHost */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenHost;
+		};
+		9E4DECDC5B4B0BC7C7354F1D /* HexenHost */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenHost;
+		};
+		A2861B552F4BA0691EC000B2 /* HexenTestSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenTestSupport;
+		};
+		A6D6F4F51BC2998016F3282D /* HexenMetalRenderer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenMetalRenderer;
+		};
+		B196F4AF8BA67A5F563BB4A3 /* HexenMetalRenderer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenMetalRenderer;
+		};
+		B883D626256ECD5022AE0C87 /* HexenCommands */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenCommands;
+		};
+		C08AE80610266D832F788C0E /* HexenClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenClient;
+		};
+		D3FE68B22A14DC0D538AD28D /* HexenAssets */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenAssets;
+		};
+		DD377EF5F533061682CDD010 /* HexenFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenFoundation;
+		};
+		DF97C647232510B5088E2275 /* HexenSoftwareRenderer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenSoftwareRenderer;
+		};
+		FFBF9F640BEB07337A757403 /* HexenServer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HexenServer;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 75809BCD7A01E8797DEB4D7C /* Project object */;
+}
