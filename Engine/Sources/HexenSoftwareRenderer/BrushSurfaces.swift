@@ -16,6 +16,12 @@ package struct SurfaceFlags: OptionSet, Sendable {
     package static let tiled = SurfaceFlags(rawValue: 1 << 3)
     /// The background behind every face, drawn in the clear colour.
     package static let background = SurfaceFlags(rawValue: 1 << 4)
+    /// Drawn in the second, translucent edge pass, blended over what is behind it (`SURF_TRANSLUCENT`).
+    package static let translucent = SurfaceFlags(rawValue: 1 << 5)
+    /// A `*BLACK` vis-breaker: filled with colour 0 (`SURF_DRAWBLACK`).
+    package static let drawBlack = SurfaceFlags(rawValue: 1 << 6)
+    /// Water that is translucent while translucent water is on (`*rtex078`); see `SurfaceFlags.loaded`.
+    package static let translucentWater = SurfaceFlags(rawValue: 1 << 7)
 }
 
 /// A texture ready to light, with its place in an animation cycle (`texture_t`).
@@ -100,10 +106,8 @@ package struct BrushSurfaces: Sendable {
             let extents = map.surfaceExtents[index]
             var minimum = SIMD2<Int32>(truncatingIfNeeded: extents.textureMinimum)
             var size = SIMD2<Int32>(truncatingIfNeeded: extents.size)
-            if texture?.isSky == true {
-                flags.formUnion([.sky, .tiled])
-            } else if texture?.isTurbulent == true {
-                flags.formUnion([.turbulent, .tiled])
+            flags.formUnion(SurfaceFlags.loaded(textureNamed: texture?.name ?? ""))
+            if flags.contains(.turbulent) {
                 minimum = SIMD2(repeating: Self.turbulentMinimum)
                 size = SIMD2(repeating: Self.turbulentExtent)
             }

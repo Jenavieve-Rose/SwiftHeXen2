@@ -48,7 +48,7 @@ extension LocalGame {
         case "sizeup", "sizedown":  // SCR_SizeUp_f and SCR_SizeDown_f.
             let size = HexenNumber.value(of: context.variables.value(named: "viewsize") ?? "100")
             let step: Float = command.name.lowercased() == "sizeup" ? 10 : -10
-            _ = context.variables.set("viewsize", to: String(format: "%g", Double(min(max(size + step, 30), 120))))
+            _ = context.variables.set("viewsize", to: String(format: "%g", Double(min(max(size + step, 30), 110))))
         case "startdemos", "stopdemo":
             break  // The start-up demo loop is not played; the main menu opens instead.
         case "load": return load(command, variables: &context.variables)

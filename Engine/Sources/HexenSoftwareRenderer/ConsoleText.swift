@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The console's scrollback follows id Software's WinQuake console.c (Con_CheckResize, Con_Linefeed, Con_Print,
-// Con_DrawNotify, Con_DrawConsole): a ring of fixed-width lines with word wrap and coloured text.
+// The console's scrollback follows Raven's HeXen II CONSOLE.C (Con_CheckResize, Con_Linefeed, Con_Print,
+// Con_DrawNotify, Con_DrawConsole): a ring of fixed-width lines of glyph numbers with word wrap and coloured
+// text.
 import HexenAssets
 import HexenClient
 
@@ -10,13 +11,17 @@ public struct ConsoleText: Sendable {
     static let capacity = 16384
     /// `NUM_CON_TIMES`: how many recent lines can show at the top of the view.
     static let notifyLineCount = 4
-    /// Text starting with byte 1 or 2 is drawn in the alternate (high-bit) character set.
+    /// Text starting with byte 1 or 2 is drawn in the second half of the 512 glyphs.
     static let colouredMarkers: Set<UInt8> = [1, 2]
+    /// The glyph number HeXen II adds for coloured text (`mask = 256`; Quake added 128).
+    static let colouredOffset: UInt16 = 256
+    static let space = UInt16(UInt8(ascii: " "))
 
     /// `con_linewidth`: the screen's width in characters less two of margin.
     public private(set) var lineWidth = (ViewProjection.screenWidth >> 3) - 2
     private(set) var lineCount: Int
-    private(set) var text: [UInt8]
+    /// Glyph numbers, as CONSOLE.C keeps `short`s.
+    private(set) var text: [UInt16]
     /// The line being written (`con_current`), counting up without wrapping.
     private(set) var currentLine: Int
     private var column = 0
@@ -26,7 +31,7 @@ public struct ConsoleText: Sendable {
 
     public init() {
         lineCount = Self.capacity / lineWidth
-        text = Array(repeating: UInt8(ascii: " "), count: Self.capacity)
+        text = Array(repeating: Self.space, count: Self.capacity)
         currentLine = lineCount - 1
     }
 
@@ -40,7 +45,7 @@ public struct ConsoleText: Sendable {
         let old = text
         lineWidth = width
         lineCount = Self.capacity / width
-        text = Array(repeating: UInt8(ascii: " "), count: Self.capacity)
+        text = Array(repeating: Self.space, count: Self.capacity)
         let current = currentLine
         for line in 0..<min(oldCount, lineCount) {
             let source = ((current - line + oldCount) % oldCount) * oldWidth
@@ -52,12 +57,13 @@ public struct ConsoleText: Sendable {
         column = 0
     }
 
-    /// Con_Print: appends text, wrapping words that would cross the right edge.
+    /// Con_Print: appends text, wrapping words that would cross the right edge. A byte is read as a signed
+    /// `char`: 128 and up wrap a word as a space does and keep glyph `byte + 256` with or without colour.
     public mutating func print(_ message: some Collection<UInt8>, time: Double) {
         var characters = message[...]
-        var mask: UInt8 = 0
+        var mask: UInt16 = 0
         if let first = characters.first, Self.colouredMarkers.contains(first) {
-            mask = 128
+            mask = Self.colouredOffset
             characters = characters.dropFirst()
         }
         while let character = characters.first {
@@ -79,7 +85,8 @@ public struct ConsoleText: Sendable {
                 column = 0
                 returnsToLineStart = true
             default:
-                text[(currentLine % lineCount) * lineWidth + column] = character | mask
+                let glyph = character < 128 ? UInt16(character) : UInt16(character) + Self.colouredOffset
+                text[(currentLine % lineCount) * lineWidth + column] = glyph | mask
                 column += 1
                 if column >= lineWidth { column = 0 }
             }
@@ -91,12 +98,12 @@ public struct ConsoleText: Sendable {
         column = 0
         currentLine += 1
         let start = (currentLine % lineCount) * lineWidth
-        text.replaceSubrange(start..<(start + lineWidth), with: repeatElement(UInt8(ascii: " "), count: lineWidth))
+        text.replaceSubrange(start..<(start + lineWidth), with: repeatElement(Self.space, count: lineWidth))
         if currentLine >= 0 { lineTimes[currentLine % Self.notifyLineCount] = time }
     }
 
     /// The characters of line `number`, counting as `currentLine` does.
-    func line(_ number: Int) -> ArraySlice<UInt8> {
+    func line(_ number: Int) -> ArraySlice<UInt16> {
         let start = (max(number, 0) % lineCount) * lineWidth
         return text[start..<(start + lineWidth)]
     }
@@ -114,8 +121,8 @@ extension IndexedFramebuffer {
         var y = lines - 16 - (rows << 3)
         if rows > 0 {
             for number in (console.currentLine - rows + 1)..<(console.currentLine + 1) {
-                for (offset, character) in console.line(number - input.consoleBackscroll).enumerated() {
-                    drawCharacter(character, x: (offset + 1) << 3, y: y, sheet: sheet)
+                for (offset, glyph) in console.line(number - input.consoleBackscroll).enumerated() {
+                    drawGlyph(Int(glyph), x: (offset + 1) << 3, y: y, sheet: sheet)
                 }
                 y += 8
             }
@@ -147,8 +154,8 @@ extension IndexedFramebuffer {
             guard number >= 0 else { continue }
             let started = console.lineTimes[number % ConsoleText.notifyLineCount]
             guard started != 0, Float(time - started) <= Float(notifyTime) else { continue }
-            for (offset, character) in console.line(number).enumerated() {
-                drawCharacter(character, x: (offset + 1) << 3, y: y, sheet: sheet)
+            for (offset, glyph) in console.line(number).enumerated() {
+                drawGlyph(Int(glyph), x: (offset + 1) << 3, y: y, sheet: sheet)
             }
             y += 8
         }

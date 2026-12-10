@@ -6,13 +6,19 @@ The source is copied (never built in place) with lower-case file names and Unix 
 patched for arm64 and the capture hooks, and compiled with -ffp-contract=off so fused
 multiply-add cannot hide floating-point differences (design doc R1). The Windows drivers and the
 MASM assembly are left out: platform/ supplies null drivers, and `id386` is off, so the engine's
-own C paths stand in for the assembly.
+own C paths stand in for the assembly. The routines HeXen II has only in assembly are compiled from our
+scalar translation in translated/ (design doc D-10).
 
 Two variants are built from the one source (design doc 3.2):
 
     v112  the engine as released, for the mission pack's program (CRC 26905)
     v111  the same engine compiled against the system-variable header regenerated from the original
           game's program (CRC 38488), which is the only thing the two programs disagree on
+
+`relatives=True` builds a third program, `hexen2-reference-<variant>-relatives`, for verify_translations.py:
+the same objects plus d_polyse.c's and d_part.c's C forms of the routines translated/ replaces, compiled a
+second time with -DREF_C_RELATIVES and every symbol those files define renamed `Cref_<name>`, and the checks
+in relatives/, whose own main() replaces capture.c's. The two ordinary programs are built as before.
 """
 import argparse
 import concurrent.futures
@@ -38,6 +44,10 @@ zone""".split()
 # WINQUAKE.H is replaced by shim/winquake.h; the engine includes it by name, so it must not be copied.
 REPLACED_HEADERS = {'winquake.h'}
 VARIANTS = ('v111', 'v112')
+RELATIVES = HERE / 'relatives'
+# The files whose C forms of translated routines compile only with -DREF_C_RELATIVES (patches/60, patches/70).
+RELATIVE_SOURCES = ('d_polyse', 'd_part')
+RENAMED_PREFIX = 'Cref_'
 SOURCE_PROGRAM_CRC = 26905
 
 
@@ -67,33 +77,62 @@ def install_program_header(source, variant, program):
     return ['-DREF_PROGRAM_V111']
 
 
-def build(destination, variant, program=None, extra_flags=()):
-    """Builds `hexen2-reference-<variant>` into `destination` and returns its path."""
+def defined_symbols(object_file):
+    """The external symbols `object_file` defines (code, data and common), without the leading underscore."""
+    listing = subprocess.check_output(['xcrun', 'nm', '-g', object_file], text=True)
+    fields = (line.split() for line in listing.splitlines())
+    return sorted(field[-1][1:] for field in fields if len(field) == 3 and field[1] != 'U')
+
+
+def build(destination, variant, program=None, extra_flags=(), relatives=False):
+    """Builds `hexen2-reference-<variant>` (or its `-relatives` program) into `destination` and returns its path."""
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination) as work:
         work = Path(work)
         source = export_source(work)
         flags = [*FLAGS, *install_program_header(source, variant, program), *extra_flags]
+        flags += ['-I', HERE / 'translated']
         compiler = subprocess.check_output(['xcrun', '--find', 'clang'], text=True).strip()
         files = [source / (name + '.c') for name in ENGINE_SOURCES]
-        files += sorted((HERE / 'platform').glob('*.c')) + sorted(HERE.glob('*.c'))
+        files += sorted((HERE / 'platform').glob('*.c')) + sorted((HERE / 'translated').glob('*.c'))
+        files += sorted(HERE.glob('*.c'))
 
-        def compile_file(file):
-            target = work / (file.stem + '.o')
-            result = subprocess.run([compiler, *flags, '-include', HERE / 'reference.h', '-I', HERE / 'shim',
-                                     '-I', source, '-c', file, '-o', target], capture_output=True, text=True)
+        def compile_file(file, more_flags=(), name=None):
+            target = work / ((name or file.stem) + '.o')
+            result = subprocess.run([compiler, *flags, *more_flags, '-include', HERE / 'reference.h', '-I',
+                                     HERE / 'shim', '-I', source, '-c', file, '-o', target],
+                                    capture_output=True, text=True)
             if result.returncode:
                 raise SystemExit(f'{file.name}:\n{result.stderr}')
             sys.stderr.write(result.stderr)
             return target
 
+        def compile_any(file):
+            if relatives and file.name == 'capture.c':
+                return compile_file(file, ('-Dmain=Ref_CaptureMain',))
+            return compile_file(file)
+
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-            objects = list(pool.map(compile_file, files))
-        binary = work / f'hexen2-reference-{variant}'
+            objects = list(pool.map(compile_any, files))
+            if relatives:
+                objects += list(pool.map(lambda name: compile_relative(compile_file, work, source / (name + '.c')),
+                                         RELATIVE_SOURCES))
+                objects += list(pool.map(lambda file: compile_file(file, ('-I', RELATIVES)),
+                                         sorted(RELATIVES.glob('*.c'))))
+        suffix = '-relatives' if relatives else ''
+        binary = work / f'hexen2-reference-{variant}{suffix}'
         link_flags = [flag for flag in flags if flag not in ('-x', 'c')]
         subprocess.run([compiler, *link_flags, *objects, '-o', binary], check=True)
         binary.replace(destination / binary.name)
     return destination / binary.name
+
+
+def compile_relative(compile_file, work, file):
+    """Compiles `file` with -DREF_C_RELATIVES twice: once to list what it defines, then with each name renamed."""
+    probe = compile_file(file, ('-DREF_C_RELATIVES',), f'{file.stem}.probe')
+    renames = work / f'{file.stem}.renames.h'
+    renames.write_text(''.join(f'#define {name} {RENAMED_PREFIX}{name}\n' for name in defined_symbols(probe)))
+    return compile_file(file, ('-DREF_C_RELATIVES', '-include', renames), f'{file.stem}.relative')
 
 
 if __name__ == '__main__':
@@ -101,5 +140,6 @@ if __name__ == '__main__':
     parser.add_argument('variant', choices=VARIANTS)
     parser.add_argument('--program', type=Path, help='progs.dat to regenerate the v111 header from')
     parser.add_argument('--destination', type=Path, default=HERE / 'build')
+    parser.add_argument('--relatives', action='store_true', help='build the translation comparison program')
     arguments = parser.parse_args()
-    print(build(arguments.destination.resolve(), arguments.variant, arguments.program))
+    print(build(arguments.destination.resolve(), arguments.variant, arguments.program, relatives=arguments.relatives))

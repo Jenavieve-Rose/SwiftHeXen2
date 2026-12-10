@@ -47,7 +47,9 @@ struct StatusBar {
 
     /// Sbar_Draw.
     func draw(into screen: inout IndexedFramebuffer) {
-        if lines > 0, screenWidth > 320, drawsBackgrounds, let backTile = pictures.wadPicture("backtile") {
+        if lines > 0, screenWidth > 320, drawsBackgrounds,
+            let backTile = pictures.loadedPicture(at: MenuPictures.backgroundTile)
+        {
             screen.tile(backTile, x: 0, y: screenHeight - lines, width: screenWidth, height: lines)
         }
         if lines > 24 {
@@ -127,14 +129,7 @@ struct StatusBar {
         case .rogue: drawRoguePoweredWeapon(into: &screen)
         case nil: break
         }
-        for index in 0..<4 {
-            let count = String(
-                format: "%3i", Int32(truncatingIfNeeded: hud.stats.values[ClientStat.shells.rawValue + index]))
-            for (position, digit) in count.utf8.prefix(3).enumerated() where digit != UInt8(ascii: " ") {
-                let glyph = UInt8(truncatingIfNeeded: 18 + Int(digit) - Int(UInt8(ascii: "0")))
-                drawCharacter(glyph, x: (6 * index + 1 + position) * 8 - 2, y: -24, into: &screen)
-            }
-        }
+        drawAmmoCounts(into: &screen)
         let itemNames = ["sb_key1", "sb_key2", "sb_invis", "sb_invuln", "sb_suit", "sb_quad"]
         for (index, name) in itemNames.enumerated() where items & (1 << UInt32(InventoryBit.firstItem + index)) != 0 {
             // MED: *Hipnotic* draws its keys on the bar instead.
@@ -150,6 +145,18 @@ struct StatusBar {
         guard hud.missionPack != .rogue else { return }  // PGM: *Rogue*'s items take the sigils' place.
         for index in 0..<4 where items & (1 << UInt32(InventoryBit.firstSigil + index)) != 0 {
             drawPicture("sb_sigil\(index + 1)", x: 320 - 32 + index * 8, y: -16, into: &screen)
+        }
+    }
+
+    // The four ammo counts over the inventory, in the small yellow digits.
+    private func drawAmmoCounts(into screen: inout IndexedFramebuffer) {
+        for index in 0..<4 {
+            let count = String(
+                format: "%3i", Int32(truncatingIfNeeded: hud.stats.values[ClientStat.shells.rawValue + index]))
+            for (position, digit) in count.utf8.prefix(3).enumerated() where digit != UInt8(ascii: " ") {
+                let glyph = UInt8(truncatingIfNeeded: 18 + Int(digit) - Int(UInt8(ascii: "0")))
+                drawCharacter(glyph, x: (6 * index + 1 + position) * 8 - 2, y: -24, into: &screen)
+            }
         }
     }
 

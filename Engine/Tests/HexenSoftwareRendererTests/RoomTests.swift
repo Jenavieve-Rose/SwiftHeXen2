@@ -9,7 +9,7 @@ import Testing
 /// The pinned images `Reference/capture.c` makes in its room mode, drawn again by the Swift renderer.
 @Suite("Generated room")
 struct RoomTests {
-    @Test("The room fixture matches WinQuake in all 64,000 indices")
+    @Test("T5.4: the room fixture matches HeXen II's reference in all 64,000 indices")
     func roomMatchesReference() throws {
         let fixture = try RendererFixture()
         let frame = try #require(try fixture.firstFrame())

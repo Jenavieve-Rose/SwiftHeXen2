@@ -4,12 +4,12 @@ import Testing
 
 @testable import HexenSoftwareRenderer
 
-/// The lit-surface cache stays within WinQuake's 600 KB and forgets every surface when a new level loads.
+/// The lit-surface cache stays within HeXen II's 768 KB and forgets every surface when a new level loads.
 @Suite("Surface cache")
 struct SurfaceCacheTests {
     private static func surface(bytes: Int, frame: Int) -> CachedSurface {
         CachedSurface(
-            textureIndex: 0, lightAdjust: .init(repeating: 0), hasDynamicLight: false, width: 16,
+            textureIndex: 0, lightAdjust: .init(repeating: 0), absoluteLight: 0, hasDynamicLight: false, width: 16,
             pixels: [UInt8](repeating: 1, count: bytes), lastUsedFrame: frame)
     }
 
@@ -31,11 +31,13 @@ struct SurfaceCacheTests {
         #expect(cache.entries[Self.key(39)] != nil, "the newest surface was evicted")
 
         // Reusing a surface makes it the most recent, so the next eviction takes another.
-        let reused = cache.reusable(Self.key(31), textureIndex: 0, lightAdjust: .init(repeating: 0), frame: 100)
+        let oldest = 40 - SurfaceCache.byteBudget / size
+        let reused = cache.reusable(
+            Self.key(oldest), textureIndex: 0, lightAdjust: .init(repeating: 0), absoluteLight: 0, frame: 100)
         #expect(reused != nil)
         cache.store(Self.surface(bytes: size, frame: 101), for: Self.key(40))
-        #expect(cache.entries[Self.key(31)] != nil)
-        #expect(cache.entries[Self.key(32)] == nil)
+        #expect(cache.entries[Self.key(oldest)] != nil)
+        #expect(cache.entries[Self.key(oldest + 1)] == nil)
     }
 
     @Test("Replacing a surface does not count its bytes twice")

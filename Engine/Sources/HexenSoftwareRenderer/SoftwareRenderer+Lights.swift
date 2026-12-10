@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Dynamic and sampled light follow id Software's WinQuake r_light.c (R_PushDlights, R_MarkLights
-// RecursiveLightPoint, R_LightPoint).
+// Dynamic and sampled light follow Raven's HeXen II R_LIGHT.C (R_PushDlights, R_MarkLights, RecursiveLightPoint,
+// R_LightPoint).
 import HexenAssets
 import HexenClient
 import HexenFoundation
@@ -19,17 +19,19 @@ extension SoftwareRenderer {
         }
     }
 
-    // R_MarkLights: faces on every node whose plane the light's sphere crosses.
+    // R_MarkLights: faces on every node whose plane the light's sphere crosses. A darkening light (negative
+    // radius) reaches as far as a bright one.
     private func markLight(_ light: DynamicLight, bit: UInt64, child: BSPChild, map: BSPMap) {
         guard case .node(let index) = child else { return }
         let node = map.nodes[index]
         let plane = map.planes[node.planeIndex]
         let distance = CMath.dot(light.origin, plane.normal) - plane.distance
-        if distance > light.radius {
+        let reach = abs(light.radius)
+        if distance > reach {
             markLight(light, bit: bit, child: node.front, map: map)
             return
         }
-        if distance < -light.radius {
+        if distance < -reach {
             markLight(light, bit: bit, child: node.back, map: map)
             return
         }

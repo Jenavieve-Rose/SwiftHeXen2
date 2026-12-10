@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Lightmaps follow id Software's WinQuake r_surf.c (R_BuildLightMap, R_AddDynamicLights) and d_surf.c
+// Lightmaps follow Raven's HeXen II R_SURF.C (R_BuildLightMap, R_AddDynamicLights) and D_SURF.C
 // (D_CacheSurface).
 import HexenAssets
 import HexenClient
@@ -20,7 +20,9 @@ extension SoftwareRenderer {
     }
 
     /// D_CacheSurface: the face lit at a mip level, from the cache when nothing about it has changed.
-    func cachedSurface(_ face: FaceReference, mipLevel: Int, entityFrame: Int) -> CachedSurface? {
+    func cachedSurface(_ face: FaceReference, mipLevel: Int, entityFrame: Int, lighting: SurfaceLighting)
+        -> CachedSurface?
+    {
         guard let brush = world?.brushes[face.brush] else { return nil }
         let surface = brush.tables.surfaces[face.surface]
         let textureIndex = brush.tables.animatedTexture(surface.textureIndex, time: time, entityFrame: entityFrame)
@@ -28,19 +30,22 @@ extension SoftwareRenderer {
         let isLitNow = face.brush == 0 && world?.surfaceLightFrame[face.surface] == frameCount
         let key = SurfaceCacheKey(face: face, mipLevel: mipLevel)
         if !isLitNow,
-            let cached = surfaceCache.reusable(key, textureIndex: textureIndex, lightAdjust: adjust, frame: frameCount)
+            let cached = surfaceCache.reusable(
+                key, textureIndex: textureIndex, lightAdjust: adjust, absoluteLight: lighting.absoluteLight,
+                frame: frameCount)
         {
             return cached
         }
         let lightWidth = Int(surface.extents.x >> 4) + 1
         let lights = buildLightMap(
-            surface, face: face, map: brush.map, adjust: adjust, includesDynamic: isLitNow)
+            surface, face: face, map: brush.map, adjust: adjust, includesDynamic: isLitNow, lighting: lighting)
         let size = SIMD2(Int(surface.extents.x) >> mipLevel, Int(surface.extents.y) >> mipLevel)
         let pixels = SurfaceBuilder.build(
             texture: brush.tables.textures[textureIndex], mipLevel: mipLevel, textureMinimum: surface.textureMinimum,
             size: size, lightWidth: lightWidth, lights: lights, colormap: colormap)
         let built = CachedSurface(
-            textureIndex: textureIndex, lightAdjust: adjust, hasDynamicLight: isLitNow, width: size.x,
+            textureIndex: textureIndex, lightAdjust: adjust, absoluteLight: lighting.absoluteLight,
+            hasDynamicLight: isLitNow, width: size.x,
             pixels: pixels, lastUsedFrame: frameCount)
         surfaceCache.store(built, for: key)
         return built
@@ -49,13 +54,16 @@ extension SoftwareRenderer {
     /// R_BuildLightMap: ambient light plus each style's lightmap scaled by its brightness, plus dynamic
     /// lights, turned into 8.8 shade values for the colormap (bright is low).
     private func buildLightMap(
-        _ surface: BrushSurface, face: FaceReference, map: BSPMap, adjust: [4 of Int], includesDynamic: Bool
+        _ surface: BrushSurface, face: FaceReference, map: BSPMap, adjust: [4 of Int], includesDynamic: Bool,
+        lighting: SurfaceLighting
     ) -> [Int32] {
         let columns = Int(surface.extents.x >> 4) + 1
         let rows = Int(surface.extents.y >> 4) + 1
         let size = columns * rows
         // A world without lighting draws fullbright, brush models included.
         guard world?.map.lighting.isEmpty == false else { return [Int32](repeating: 0, count: size) }
+        // An entity lit at a fixed level fills the map with it, already inverted, before any other light.
+        if let level = lighting.fixedShade { return [Int32](repeating: level, count: size) }
         var blocks = [UInt32](repeating: UInt32(truncatingIfNeeded: settings.ambientLight << 8), count: size)
         if let offset = surface.lightmapOffset {
             var sample = offset
@@ -86,9 +94,11 @@ extension SoftwareRenderer {
         guard let vectors else { return }
         for (number, light) in lights.enumerated() where bits & (1 << UInt64(number)) != 0 {
             let distance = CMath.dot(light.origin, plane.normal) - plane.distance
-            let radius = Float(Double(light.radius) - Double(abs(distance)))
+            var radius = abs(light.radius) - abs(distance)
             if radius < light.minimumLight { continue }
             let reach = radius - light.minimumLight
+            // The sign comes back after the reach test: a negative light darkens.
+            if light.radius < 0 { radius = -radius }
             let impact = SIMD3(
                 light.origin.x - plane.normal.x * distance, light.origin.y - plane.normal.y * distance,
                 light.origin.z - plane.normal.z * distance)
@@ -108,10 +118,24 @@ extension SoftwareRenderer {
                         sDistance > tDistance ? sDistance + (tDistance >> 1) : tDistance + (sDistance >> 1))
                     guard falloff < reach else { continue }
                     let index = t * columns + s
-                    blocks[index] = UInt32(saturatingFloat: Float(blocks[index]) + (radius - falloff) * 256)
+                    blocks[index] = Self.lit(blocks[index], by: light, radius: radius, falloff: falloff)
                 }
             }
         }
+    }
+}
+
+extension SoftwareRenderer {
+    /// R_AddDynamicLights (the QUAKE2RJ branch): one sample under one light. A bright light adds
+    /// `(rad - dist) * 256` as an unsigned integer; a negative light adds `(dist + rad) * 256` in float,
+    /// emptying the sample if that would take it below zero; a dark light (`EF_DARKLIGHT`) subtracts down to 0.
+    static func lit(_ sample: UInt32, by light: DynamicLight, radius: Float, falloff: Float) -> UInt32 {
+        let amount = UInt32(saturatingFloat: (radius - falloff) * 256)
+        if light.isDark { return sample > amount ? sample - amount : 0 }
+        if radius >= 0 { return sample &+ amount }
+        let darkening = (falloff + radius) * 256
+        if darkening < 0, -darkening > Float(sample) { return 0 }
+        return UInt32(saturatingFloat: Float(sample) + darkening)
     }
 }
 

@@ -75,6 +75,8 @@ public struct GameClient: Sendable {
     public internal(set) var consoleHeight: Float = 200
     /// `key_dest == key_console`: the player has the console down.
     public var isConsoleOpen = false
+    /// `scr_viewsize`: V_CalcRefdef raises the weapon by an amount that depends on it.
+    public var viewSize: Float = 100
 
     public init(assets: GameAssets, source: MessageSource) {
         self.assets = assets

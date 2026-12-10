@@ -30,8 +30,8 @@ struct VideoModeTests {
 
     @Test("The surface cache grows by three bytes for every pixel past 320 by 200")
     func surfaceCacheSize() {
-        #expect(ScreenGeometry.classic.surfaceCacheBytes == 600 * 1024)
-        #expect(ScreenGeometry(width: 640, height: 480).surfaceCacheBytes == 600 * 1024 + (640 * 480 - 64000) * 3)
+        #expect(ScreenGeometry.classic.surfaceCacheBytes == 768 * 1024)
+        #expect(ScreenGeometry(width: 640, height: 480).surfaceCacheBytes == 768 * 1024 + (640 * 480 - 64000) * 3)
     }
 
     @Test("The menu's mode list is WinQuake's three windowed modes and twelve fullscreen modes")
@@ -75,105 +75,81 @@ struct VideoModeTests {
         console.print(Array("second line\n".utf8), time: 1)
         console.resize(toScreenWidth: 640)
         #expect(console.lineWidth == 78)
-        let last = String(decoding: console.line(console.currentLine), as: UTF8.self)
+        // The console keeps glyph numbers; plain text keeps its byte values.
+        let text = { (number: Int) in String(decoding: console.line(number).map { UInt8($0 & 0xFF) }, as: UTF8.self) }
+        let last = text(console.currentLine)
         #expect(last.hasPrefix("second line"))
         console.resize(toScreenWidth: 320)
         #expect(console.lineWidth == 38)
-        #expect(String(decoding: console.line(console.currentLine - 1), as: UTF8.self).hasPrefix("first line"))
+        #expect(text(console.currentLine - 1).hasPrefix("first line"))
     }
 }
 
 @Suite(
-    "Video modes with retail data", .tags(.retailData),
-    .disabled("Needs Phase 5: seeded from SwiftQuake, expects Quake retail data"))
+    "Video modes with retail data", .tags(.retailData), .enabled(if: ReferenceDemos.isAvailable), .serialized)
 struct RetailVideoModeTests {
-    /// Draws demo1 at `screen` until `frameNumber`, then returns that frame's screen.
-    private static func render(
-        _ renderer: SoftwareRenderer, until frameNumber: Int, switchingAt switchFrame: Int? = nil,
-        to screen: ScreenGeometry? = nil, assets: GameAssets
-    ) throws -> RenderFrame? {
-        var player = try DemoPlayer(assets: assets, demoNamed: "demo1")
-        var clock = HostClock()
-        while player.ending == nil {
-            _ = clock.advance(by: 1 / 60)
-            guard let frame = try player.advance(delta: clock.frameDuration, observer: nil) else { continue }
-            if let switchFrame, let screen, frame.number == switchFrame { renderer.screen = screen }
-            renderer.render(frame)
-            if frame.number >= frameNumber { return frame }
-        }
-        return nil
-    }
+    private static let demo = ReferenceScreens.centerPrintDemo
+    private static let frame = ReferenceScreens.centerPrintFrame
 
-    @Test("Every fullscreen mode draws demo1 with the status bar centred and the same as at 320 by 200")
+    @Test("Every fullscreen mode draws crusader-village1 with HeXen II's centre print centred")
     func everyModeDraws() throws {
-        let assets = try GameAssets(directory: try #require(SeededQuakeData.directory))
-        let classic = try SoftwareRenderer(assets: assets)
-        classic.settings.notifyTime = 0
-        _ = try Self.render(classic, until: 128, assets: assets)
-        let classicBar = classic.framebuffer.rows(176..<200)
+        let screens = try ReferenceScreens()
+        let classic = try screens.renderer()
+        try screens.play(Self.demo, through: Self.frame, renderer: classic)
+        let pixels = ReferenceScreens.centerPrintPixels(classic)
         for mode in VideoMode.all where mode.isFullScreen && mode.width > 320 {
-            let renderer = try SoftwareRenderer(assets: assets)
-            renderer.settings.notifyTime = 0
-            renderer.screen = ScreenGeometry(width: mode.width, height: mode.height)
-            _ = try Self.render(renderer, until: 128, assets: assets)
+            let renderer = try screens.renderer(screen: ScreenGeometry(width: mode.width, height: mode.height))
+            try screens.playToCenterPrint(renderer)
             let screen = renderer.framebuffer
             #expect(screen.width == mode.width && screen.height == mode.height)
-            let left = (mode.width - 320) / 2
-            var bar: [UInt8] = []
-            for row in (mode.height - 24)..<mode.height {
-                bar += screen.pixels[(row * mode.width + left)..<(row * mode.width + left + 320)]
-            }
-            #expect(bar == Array(classicBar), "\(mode.name) status bar")
+            let mismatches = ReferenceScreens.centerPrintMismatches(
+                on: screen, classic: classic.framebuffer, pixels: pixels)
+            #expect(mismatches == 0, "\(mode.name) centre print")
         }
     }
 
-    @Test("The display-matched mode's largest screen, 2040 by 1530, draws demo1 with WinQuake's bar centred")
+    @Test("The display-matched mode's largest screen, 2040 by 1530, draws the view and the centred message")
     func largestScreenDraws() throws {
-        let assets = try GameAssets(directory: try #require(SeededQuakeData.directory))
-        let classic = try SoftwareRenderer(assets: assets)
-        classic.settings.notifyTime = 0
-        _ = try Self.render(classic, until: 128, assets: assets)
-        let classicBar = Array(classic.framebuffer.rows(176..<200))
-        let renderer = try SoftwareRenderer(assets: assets)
-        renderer.settings.notifyTime = 0
-        renderer.screen = ScreenGeometry(width: 2040, height: 1530)
-        _ = try Self.render(renderer, until: 128, assets: assets)
+        let screens = try ReferenceScreens()
+        let classic = try screens.renderer()
+        try screens.play(Self.demo, through: Self.frame, renderer: classic)
+        let renderer = try screens.renderer(screen: ScreenGeometry(width: 2040, height: 1530))
+        try screens.playToCenterPrint(renderer)
         let screen = renderer.framebuffer
         #expect(screen.width == 2040 && screen.height == 1530)
-        let left = (2040 - 320) / 2
-        var bar: [UInt8] = []
-        for row in (1530 - 24)..<1530 { bar += screen.pixels[(row * 2040 + left)..<(row * 2040 + left + 320)] }
-        #expect(bar == classicBar)
-        // The view above the bar is drawn, not left at the clear colour.
+        let mismatches = ReferenceScreens.centerPrintMismatches(
+            on: screen, classic: classic.framebuffer, pixels: ReferenceScreens.centerPrintPixels(classic))
+        #expect(mismatches == 0)
+        // The view is drawn, not left at the clear colour.
         let view = renderer.viewRect
-        #expect(view.right <= 2040 && view.bottom <= 1530 - 48)
+        #expect(view.right <= 2040 && view.bottom <= 1530)
         #expect(Set(screen.rows(view.y..<view.bottom)).count > 32)
     }
 
-    @Test("Back at 320 by 200 after another mode, the screen matches WinQuake's again")
-    func switchingBackMatchesWinQuake() throws {
-        let assets = try GameAssets(directory: try #require(SeededQuakeData.directory))
-        let renderer = try SoftwareRenderer(assets: assets)
-        renderer.settings.notifyTime = 0
-        renderer.screen = ScreenGeometry(width: 640, height: 480)
-        _ = try Self.render(renderer, until: 32, switchingAt: 32, to: .classic, assets: assets)
-        let digest = SHA256.hash(data: Data(renderer.framebuffer.pixels)).map { String(format: "%02x", $0) }.joined()
-        #expect(digest == RetailCheckpointTests.referenceDigests["demo1"]?[32])
+    @Test("Back at 320 by 200 after another mode, the screen matches HeXen II's again")
+    func switchingBackMatchesReference() throws {
+        let screens = try ReferenceScreens()
+        let renderer = try screens.renderer(screen: ScreenGeometry(width: 640, height: 480))
+        try screens.play("paladin-demo1", through: 32, renderer: renderer) { number in
+            if number == 31 { renderer.screen = .classic }
+        }
+        #expect(
+            ReferenceScreens.digest(renderer.framebuffer.pixels)
+                == RetailCheckpointTests.referenceDigests["paladin-demo1"]?[32])
     }
 
-    @Test("crosshair 1 draws WinQuake's '+' with its corner at the view's centre, moved by cl_crossx and cl_crossy")
+    @Test("crosshair 1 draws a '+' with its corner at the view's centre, moved by cl_crossx and cl_crossy")
     func crosshair() throws {
-        let assets = try GameAssets(directory: try #require(SeededQuakeData.directory))
-        var screens: [[UInt8]] = []
+        let screens = try ReferenceScreens()
+        var drawn: [[UInt8]] = []
         for placement in [nil, CrosshairPlacement(), CrosshairPlacement(x: 20, y: -10)] {
-            let renderer = try SoftwareRenderer(assets: assets)
-            renderer.settings.notifyTime = 0
+            let renderer = try screens.renderer()
             renderer.settings.crosshair = placement
-            _ = try Self.render(renderer, until: 128, assets: assets)
-            screens.append(renderer.framebuffer.pixels)
+            try screens.play("paladin-demo1", through: 128, renderer: renderer)
+            drawn.append(renderer.framebuffer.pixels)
             if placement != nil {
                 let view = renderer.viewRect
-                let changed = screens[0].indices.filter { screens[0][$0] != screens.last?[$0] }
+                let changed = drawn[0].indices.filter { drawn[0][$0] != drawn.last?[$0] }
                 let left = view.x + view.width / 2 + Int(placement?.x ?? 0)
                 let top = view.y + view.height / 2 + Int(placement?.y ?? 0)
                 #expect(!changed.isEmpty)

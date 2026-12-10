@@ -36,6 +36,11 @@ public struct DemoPlayer: Sendable {
     public private(set) var client: GameClient
     public private(set) var recording: DemoRecording
     public private(set) var ending: Ending?
+    /// The client's `scr_viewsize`, which places the weapon.
+    public var viewSize: Float {
+        get { client.viewSize }
+        set { client.viewSize = newValue }
+    }
 
     public init(assets: GameAssets, recording: DemoRecording, isTimedemo: Bool = false) {
         client = GameClient(assets: assets, source: isTimedemo ? .timedemo : .demo)

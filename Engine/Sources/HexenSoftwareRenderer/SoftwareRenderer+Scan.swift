@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The scan-line edge sorter follows id Software's WinQuake r_edge.c (R_BeginEdgeFrame, R_InsertNewEdges,
-// R_RemoveEdges, R_StepActiveU, R_ScanEdges, R_GenerateSpans, R_CleanupSpan).
+// The scan-line edge sorter follows Raven's HeXen II R_EDGE.C (R_BeginEdgeFrame, R_InsertNewEdges,
+// R_RemoveEdges, R_StepActiveU, R_ScanEdges, R_GenerateSpans, R_CleanupSpan), WinQuake's with a second,
+// translucent pass (SoftwareRenderer+TranslucentScan.swift).
 
 extension SoftwareRenderer {
     /// R_BeginEdgeFrame: empties the edge and surface pools and the per-row edge lists.
@@ -85,33 +86,42 @@ extension SoftwareRenderer {
     }
 
     /// R_ScanEdges: walks the view row by row, turning the active edges into spans on each surface, and
-    /// draws the surfaces whenever the span pool fills and once at the end.
-    func scanEdges() {
+    /// draws the surfaces whenever the span pool fills and once at the end. The first pass notes the rows
+    /// with a translucent surface; the second generates spans on those rows only.
+    func scanEdges(translucent: Bool = false) {
         let rect = projection.rect
         spanCount = 0
+        if !translucent { translucentPass.rowCount = 0 }
         let spanLimit = ScanLimits.spanCapacity - rect.width
         resetActiveEdgeTable()
         let lastRow = max(rect.y, rect.bottom - 1)
         for row in rect.y..<lastRow {
-            scanRow(row)
+            scanRow(row, translucent: translucent)
             if spanCount >= spanLimit {
-                drawSurfaces()
+                drawSurfaces(translucent: translucent)
                 for index in SurfaceSlot.background..<surfaceCount { surfaces[index].spans = nil }
                 spanCount = 0
             }
             if let first = removeEdges[row] { removeEdgeList(first) }
             if edges[EdgeNode.head].next != EdgeNode.tail { stepActiveEdges(from: edges[EdgeNode.head].next) }
         }
-        scanRow(lastRow)
-        drawSurfaces()
+        scanRow(lastRow, translucent: translucent)
+        drawSurfaces(translucent: translucent)
     }
 
-    private func scanRow(_ row: Int) {
+    private func scanRow(_ row: Int, translucent: Bool) {
         currentRow = Int32(row)
         currentRowFloat = Float(row)
         surfaces[SurfaceSlot.background].spanState = 1
         if let first = newEdges[row] { insertNewEdges(first, into: edges[EdgeNode.head].next) }
-        generateSpans()
+        if !translucent {
+            translucentPass.isFoundOnRow = false
+            generateSpans()
+            translucentPass.rows[row] = translucentPass.isFoundOnRow
+            if translucentPass.isFoundOnRow { translucentPass.rowCount += 1 }
+        } else if translucentPass.rows[row] {
+            generateTranslucentSpans()
+        }
     }
 
     /// R_GenerateSpans: one row's edges, left to right, opening and closing surfaces.
@@ -150,7 +160,9 @@ extension SoftwareRenderer {
         let background = SurfaceSlot.background
         let front = surfaces[background].next
         let right = (edges[EdgeNode.tail].u) >> 20
-        if right > surfaces[front].lastU { addSpan(to: front, from: surfaces[front].lastU, to: right) }
+        if right > surfaces[front].lastU, !surfaces[front].flags.contains(.translucent) {
+            addSpan(to: front, from: surfaces[front].lastU, to: right)
+        }
         var surface = front
         repeat {
             surfaces[surface].spanState = 0

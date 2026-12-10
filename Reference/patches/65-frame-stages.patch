@@ -1,0 +1,57 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/r_main.c
++++ b/r_main.c
+@@ -1207,6 +1207,7 @@
+ 	}
+ 	
+ 	R_EdgeDrawing (false);
++	Ref_RenderStage ("world");	// reference: the frame capture
+ 
+ 	if (!r_dspeeds.value)
+ 	{
+@@ -1222,8 +1223,10 @@
+ 	}
+ 
+ 	R_DrawEntitiesOnList ();
++	Ref_RenderStage ("models");
+ 	if (TransCount && AllowTranslucency)
+ 		R_EdgeDrawing (true);
++	Ref_RenderStage ("translucent");
+ 
+ 	if (r_dspeeds.value)
+ 	{
+@@ -1232,6 +1235,7 @@
+ 	}
+ 
+ 	R_DrawViewModel ();
++	Ref_RenderStage ("weapon");
+ 
+ 	if (r_dspeeds.value)
+ 	{
+@@ -1240,12 +1244,14 @@
+ 	}
+ 
+ 	R_DrawParticles ();
++	Ref_RenderStage ("particles");
+ 
+ 	if (r_dspeeds.value)
+ 		dp_time2 = Sys_FloatTime ();
+ 
+ 	if (r_dowarp)
+ 		D_WarpScreen ();
++	Ref_RenderStage ("screen");
+ 
+ 	V_SetContentsColor (r_viewleaf->contents);
+ 
+--- a/sbar.c
++++ b/sbar.c
+@@ -204,6 +204,9 @@
+ 	int maxMana;
+ 	int y;
+ 
++	if (Ref_SkipsStatusBar ())
++		return;	// reference: the frame capture leaves the status bar to Phase 8 (design doc D-24)
++
+ 	if (intro_playing)
+ 	{
+ 		scr_fullupdate = 0;

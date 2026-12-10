@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Writes the same images as the C reference's `software` capture mode (Reference/capture.c: Ref_RasterStage
-// and the demo checkpoint images), so Reference/verify_software.py can compare the two renderers.
+// Writes the same images as the C reference's `frame` capture mode (Reference/capture_frame.c), so
+// Reference/verify_frames.py can compare the two renderers.
 import Foundation
 import HexenAssets
 import HexenClient
@@ -17,6 +17,11 @@ struct RenderCapture {
         var player = try DemoPlayer(assets: assets, demoNamed: options.demo, isTimedemo: options.isTimedemo)
         let renderer = try SoftwareRenderer(assets: assets)
         renderer.settings.notifyTime = 0
+        // The C reference's frame capture plays at viewsize 110, so the view fills the screen (D-21), and leaves
+        // out the status bar, which is Phase 8's (D-24).
+        renderer.settings.viewSize = 110
+        player.viewSize = 110
+        renderer.settings.drawsStatusBar = false
         var clock = HostClock()
         var saved: Set<Int> = []
         while player.ending == nil {

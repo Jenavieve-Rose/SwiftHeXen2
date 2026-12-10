@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // One frame of the 3D view follows id Software's WinQuake view.c (V_RenderView), r_main.c (R_RenderView_,
-// R_SetupFrame, R_EdgeDrawing) and r_sky.c (R_InitSky, called as each map's textures load).
+// R_SetupFrame, R_EdgeDrawing) and r_sky.c (R_InitSky, called as each map's textures load), with HeXen II's
+// R_RenderView order from Raven's R_MAIN.C (the translucent pass after the models).
 import HexenAssets
 import HexenClient
 
 extension SoftwareRenderer {
-    /// Draws a frame: the 3D view, then the status bar, console and any centred text over it.
+    /// Draws a frame: the 3D view, then the status bar, console and any centred text over it. HeXen II's
+    /// SCR_UpdateScreen (SCREEN.C) skips the 3D view while an intermission screen, 1 to 12, covers it.
     public func render(_ frame: RenderFrame) {
-        renderView(frame)
+        if !(1...12).contains(frame.hud.intermission) { renderView(frame) }
         drawOverlay(
             frame.hud, lineAdjust: projection.statusBarLineCount / framebuffer.overlayScale, viewRect: projection.rect)
     }
@@ -35,10 +37,13 @@ extension SoftwareRenderer {
         beginEdgeFrame()
         renderWorld()
         drawBrushEntities()
+        saveEdgesForTranslucency()
         scanEdges()
         stageObserver?(.world, framebuffer)
         drawEntities()
         stageObserver?(.models, framebuffer)
+        scanTranslucentEdges()
+        stageObserver?(.translucent, framebuffer)
         if frame.drawsViewWeapon, let weapon = frame.viewWeapon {
             drawViewModel(weapon, fieldOfView: frame.camera.fieldOfView.x)
         }

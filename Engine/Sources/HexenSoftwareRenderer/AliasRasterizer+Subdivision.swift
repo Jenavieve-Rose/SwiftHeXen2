@@ -1,26 +1,31 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Distant models are drawn point by point, following id Software's WinQuake d_polyse.c
-// (D_PolysetDrawFinalVerts, D_DrawSubdiv, D_PolysetRecursiveTriangle).
+// Distant models are drawn point by point, following Raven's HeXen II d_polysa.asm (_D_PolysetDraw,
+// _D_PolysetRecursiveTriangle, _D_PolysetDrawFinalVerts), which exists only as assembly; the reference is the
+// project's scalar translation, Reference/translated/d_polysa.c.
 
 extension AliasRasterizer {
-    /// D_PolysetDrawFinalVerts: every vertex as one pixel; the right and bottom edges are left out.
-    func drawPoints(
-        _ vertices: ArraySlice<FinalVertex>, setup: AliasDrawSetup, view: PixelRect,
-        into framebuffer: inout IndexedFramebuffer
+    /// D_PolysetDrawFinalVerts, HeXen II's three-vertex form: each corner of one triangle as a single pixel,
+    /// before the triangle itself. Points on or past the right and bottom edges are left out.
+    func drawCorners(
+        _ corners: [3 of FinalVertex], setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
     ) {
-        for vertex in vertices where vertex.x < Int32(view.right) && vertex.y < Int32(view.bottom) {
-            Self.plot(vertex, colormapRow: Int(vertex.light & 0xFF00), setup: setup, into: &framebuffer)
+        for index in 0..<3 {
+            let vertex = corners[index]
+            guard vertex.x < setup.viewLimit.x, vertex.y < setup.viewLimit.y else { continue }
+            Self.plotPoint(vertex, row: Int(vertex.light & 0xFF00), setup: setup, into: &framebuffer)
         }
     }
 
-    /// D_DrawSubdiv for one triangle: cull by winding, fix the seam, then subdivide down to pixels.
+    /// D_PolysetDraw for one triangle: a facing test in floating point, the seam fix, then subdivision down to
+    /// pixels, all shaded at the first corner's light (`d_pcolormap`).
     func drawSubdivided(
         _ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, facesFront: Bool, setup: AliasDrawSetup,
         into framebuffer: inout IndexedFramebuffer
     ) {
-        let downward: Int32 = (first.y &- second.y) &* (first.x &- third.x)
-        let across: Int32 = (first.x &- second.x) &* (first.y &- third.y)
-        guard downward &- across < 0 else { return }
+        let area =
+            Float(first.y &- second.y) * Float(first.x &- third.x) - Float(first.y &- third.y)
+            * Float(first.x &- second.x)
+        guard area < 0 else { return }
         var corners: [3 of FinalVertex] = [first, second, third]
         if !facesFront {
             for index in 0..<3 where corners[index].flags.contains(.onSeam) {
@@ -28,14 +33,14 @@ extension AliasRasterizer {
             }
         }
         Self.subdivide(
-            corners[0], corners[1], corners[2], colormapRow: Int(first.light & 0xFF00), setup: setup,
-            into: &framebuffer)
+            corners[0], corners[1], corners[2], row: Int(first.light & 0xFF00), setup: setup, into: &framebuffer)
     }
 
     // D_PolysetRecursiveTriangle: split the first long edge found and draw its midpoint, until every edge
-    // spans at most one pixel. Midpoints on trailing edges are left for the neighbouring triangle.
+    // spans at most one pixel. Midpoints on trailing edges are left for the neighbouring triangle. The light is
+    // never interpolated.
     private static func subdivide(
-        _ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, colormapRow: Int, setup: AliasDrawSetup,
+        _ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, row: Int, setup: AliasDrawSetup,
         into framebuffer: inout IndexedFramebuffer
     ) {
         let (start, end, opposite): (FinalVertex, FinalVertex, FinalVertex)
@@ -55,9 +60,9 @@ extension AliasRasterizer {
         middle.t = (start.t &+ end.t) >> 1
         middle.depth = (start.depth &+ end.depth) >> 1
         let isTrailing = end.y > start.y || (end.y == start.y && end.x < start.x)
-        if !isTrailing { plot(middle, colormapRow: colormapRow, setup: setup, into: &framebuffer) }
-        subdivide(opposite, start, middle, colormapRow: colormapRow, setup: setup, into: &framebuffer)
-        subdivide(opposite, middle, end, colormapRow: colormapRow, setup: setup, into: &framebuffer)
+        if !isTrailing { plotPoint(middle, row: row, setup: setup, into: &framebuffer) }
+        subdivide(opposite, start, middle, row: row, setup: setup, into: &framebuffer)
+        subdivide(opposite, middle, end, row: row, setup: setup, into: &framebuffer)
     }
 
     @inline(__always)
@@ -67,18 +72,18 @@ extension AliasRasterizer {
         return x < -1 || x > 1 || y < -1 || y > 1
     }
 
-    // One depth-tested pixel, shaded through the colormap row chosen for the triangle or vertex.
+    // One point: the depth's high half compared as a signed 16-bit value; s and t read unsigned (`shr`).
     @inline(__always)
-    private static func plot(
-        _ vertex: FinalVertex, colormapRow: Int, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
+    private static func plotPoint(
+        _ vertex: FinalVertex, row: Int, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
     ) {
         let offset = Int(vertex.y) * framebuffer.width + Int(vertex.x)
         guard vertex.x >= 0, vertex.y >= 0, offset < framebuffer.pixels.count else { return }
-        let depth = vertex.depth >> 16
-        guard depth >= Int32(framebuffer.depth[offset]) else { return }
-        framebuffer.depth[offset] = Int16(truncatingIfNeeded: depth)
-        let texel = Int(vertex.t >> 16) * Int(setup.skinWidth) + Int(vertex.s >> 16)
-        let source = texel >= 0 && texel < setup.skin.count ? Int(setup.skin[texel]) : 0
-        framebuffer.pixels[offset] = setup.colormap[source + colormapRow]
+        let depth = Int16(truncatingIfNeeded: UInt32(bitPattern: vertex.depth) >> 16)
+        guard depth >= framebuffer.depth[offset] else { return }
+        let skinRow = Int(UInt32(bitPattern: vertex.t) >> 16)
+        let column = Int(UInt32(bitPattern: vertex.s) >> 16)
+        let texel = texel(skinRow * Int(setup.skinWidth) + column, setup: setup)
+        plot(.point, at: offset, depth: depth, texel: texel, row: row, setup: setup, into: &framebuffer)
     }
 }

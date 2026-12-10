@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Alias model setup follows id Software's WinQuake r_alias.c (R_AliasCheckBBox, R_AliasSetUpTransform,
-// R_AliasSetupSkin, R_AliasSetupLighting, R_AliasSetupFrame, R_AliasDrawModel) and mathlib.c
-// (R_ConcatTransforms). Float expressions keep C's promotions: a `1.0` literal makes the expression double.
+// Alias model setup follows Raven's HeXen II r_alias.c (R_AliasCheckBBox, R_AliasSetupLighting,
+// R_AliasSetupFrame, R_AliasDrawModel). Float expressions keep C's promotions: a `1.0` literal makes the
+// expression double.
+import Foundation
 import HexenAssets
 import HexenClient
 import HexenFoundation
@@ -18,6 +19,12 @@ extension SoftwareRenderer {
     static let aliasNearPlane: Float = 5
     /// `(float)0x8000 * 0x10000`: inverse depth fills 31 bits.
     static let inverseDepthScale: Float = 2_147_483_648
+    /// `MLS_MASKIN`: the draw-flag bits naming a model light style; 7 is the absolute light.
+    static let modelLightStyleBits: UInt8 = 7
+    /// Model light style `n` reads light style `24 + n` (r_alias.c).
+    static let modelLightStyleBase = 24
+    /// `r_aliasmip`: a model whose box comes nearer than this, or is near-clipped, uses its near skin.
+    static let farMipDistance: Int32 = 80
 
     // The 8 corners of a frame's box: 0 takes the minimum on that axis, 1 the maximum.
     private static let boxCorners: [8 of SIMD3<Int>] = [
@@ -26,12 +33,15 @@ extension SoftwareRenderer {
     ]
 
     /// R_AliasCheckBBox: nil when the frame's box is off screen, otherwise whether the model may skip clipping.
+    /// It also chooses between a model's near and far skins.
     func aliasAcceptance(_ model: AliasModel, pose entity: EntityPose) -> AliasAcceptance? {
-        let transform = aliasTransform(model, origin: entity.origin, angles: entity.angles)
+        let transform = aliasTransform(model, pose: entity, axes: aliasAxes(model, pose: entity))
         let frame = model.frames.indices.contains(entity.frame) ? model.frames[entity.frame] : model.frames[0]
         var box = Self.viewBox(
             minimum: SIMD3<Float>(frame.boundsMinimum.position), maximum: SIMD3<Float>(frame.boundsMaximum.position),
             transform: transform)
+        // EF_MIP_MAP_FAR lives in the shared model, so the weapon later reads whatever its last check left.
+        aliasState.usesFarSkin[entity.model] = !(box.nearest < Self.farMipDistance || box.anyNear)
         if box.allNear { return nil }
         if box.anyNear { box.addNearPlaneCrossings() }
         var anyClip: AliasClipFlags = []
@@ -83,58 +93,16 @@ extension SoftwareRenderer {
         return flags
     }
 
-    /// R_AliasSetUpTransform(0): model bytes to camera space, through the entity's axes and the view's.
-    func aliasTransform(_ model: AliasModel, origin: SIMD3<Float>, angles: SIMD3<Float>) -> AffineRows {
-        let axes = AngleMath.axes(of: SIMD3(-angles.x, angles.y, angles.z))
-        let scaling: AffineRows = [
-            SIMD4(model.scale.x, 0, 0, model.origin.x), SIMD4(0, model.scale.y, 0, model.origin.y),
-            SIMD4(0, 0, model.scale.z, model.origin.z),
-        ]
-        let modelOrigin = view.origin - origin
-        var rotation: AffineRows = .init(repeating: .zero)
-        for row in 0..<3 {
-            rotation[row] = SIMD4(axes.forward[row], -axes.right[row], axes.up[row], -modelOrigin[row])
-        }
-        let viewRows: AffineRows = [
-            SIMD4(view.right, 0), SIMD4(-view.up, 0), SIMD4(view.forward, 0),
-        ]
-        return Self.concatenate(viewRows, Self.concatenate(rotation, scaling))
-    }
-
-    /// R_ConcatTransforms: `first × second` for affine 3 by 4 matrices, summed left to right.
-    static func concatenate(_ first: AffineRows, _ second: AffineRows) -> AffineRows {
-        var result: AffineRows = .init(repeating: .zero)
-        for row in 0..<3 {
-            let a = first[row]
-            for column in 0..<3 {
-                result[row][column] = a.x * second[0][column] + a.y * second[1][column] + a.z * second[2][column]
-            }
-            result[row].w = a.x * second[0].w + a.y * second[1].w + a.z * second[2].w + a.w
-        }
-        return result
-    }
-
-    /// R_AliasTransformVector.
-    @inline(__always)
-    static func apply(_ transform: AffineRows, to point: SIMD3<Float>) -> SIMD3<Float> {
-        SIMD3(
-            point.x * transform[0].x + point.y * transform[0].y + point.z * transform[0].z + transform[0].w,
-            point.x * transform[1].x + point.y * transform[1].y + point.z * transform[1].z + transform[1].w,
-            point.x * transform[2].x + point.y * transform[2].y + point.z * transform[2].z + transform[2].w)
-    }
-
     /// R_AliasDrawModel: skin, transform, lighting and frame, then the clipped or unclipped vertex path.
     func drawAliasModel(
         _ model: AliasModel, pose entity: EntityPose, lighting: AliasLighting, acceptance: AliasAcceptance,
         isViewModel: Bool
     ) {
         var setup = AliasDrawSetup()
-        let skinNumber = model.skins.indices.contains(entity.skin) ? entity.skin : 0
-        setup.skin = model.skins[skinNumber].element(clientTime: time, syncBase: entity.syncBase)
-        setup.skinWidth = Int32(model.skinWidth)
-        setup.seamAdjust = (Int32(model.skinWidth) >> 1) << 16
-        setup.colormap = colormap(forEntity: entity, isViewModel: isViewModel)
-        setup.transform = aliasTransform(model, origin: entity.origin, angles: entity.angles)
+        setAliasSkin(model, pose: entity, into: &setup)
+        setup.colormap = aliasColormap(forEntity: entity, isViewModel: isViewModel)
+        let axes = aliasAxes(model, pose: entity)
+        setup.transform = aliasTransform(model, pose: entity, axes: axes)
         if acceptance.contains(.unclipped) {
             let factor = 1.0 / Double(Self.inverseDepthScale)
             for column in 0..<4 {
@@ -145,8 +113,11 @@ extension SoftwareRenderer {
                 setup.transform[2][column] = Float(Double(setup.transform[2][column]) * factor)
             }
         }
-        setAliasLighting(lighting, angles: entity.angles, into: &setup)
+        setAliasLighting(model, pose: entity, lighting: lighting, axes: axes, into: &setup)
         setup.subdivides = acceptance == [.unclipped, .distant]
+        setup.mode = AliasDrawMode(modelFlags: model.flags, drawFlags: entity.drawFlags)
+        setup.tints = aliasState.tints
+        setup.viewLimit = SIMD2(Int32(projection.rect.right), Int32(projection.rect.bottom))
         setup.inverseDepthScale = isViewModel ? Float(Double(Self.inverseDepthScale) * 3.0) : Self.inverseDepthScale
         let frame = model.frames.indices.contains(entity.frame) ? model.frames[entity.frame] : model.frames[0]
         let pose = frame.poses.element(clientTime: time, syncBase: entity.syncBase)
@@ -158,12 +129,32 @@ extension SoftwareRenderer {
         }
     }
 
-    // R_AliasSetupLighting, through the shading both renderers share.
-    private func setAliasLighting(_ lighting: AliasLighting, angles: SIMD3<Float>, into setup: inout AliasDrawSetup) {
-        let shading = AliasVertexShading(lighting: lighting, angles: angles)
+    // R_AliasDrawModel's lighting: a spinning item pulses and an entity with an absolute light ignores the
+    // world, both unshaded; a model light style reads light styles 25 to 30 at half strength.
+    private func setAliasLighting(
+        _ model: AliasModel, pose entity: EntityPose, lighting: AliasLighting, axes: AliasAxes,
+        into setup: inout AliasDrawSetup
+    ) {
+        var lighting = lighting
+        var isShaded = true
+        let style = Int(entity.drawFlags.rawValue & Self.modelLightStyleBits)
+        if model.flags.contains(.rotates) {
+            let origin = Double(entity.origin.x + entity.origin.y)
+            let level = Int32(saturating: 60 + 34 + sin(origin + time * 3.8) * 34)
+            lighting = AliasLighting(ambient: level, shade: level)
+            isShaded = false
+        } else if entity.drawFlags.lightStyle == .absoluteLight {
+            lighting = AliasLighting(ambient: Int32(entity.absoluteLight), shade: Int32(entity.absoluteLight))
+            isShaded = false
+        } else if style != 0 {
+            let index = Self.modelLightStyleBase + style
+            let value = lightStyleValues.indices.contains(index) ? lightStyleValues[index] : 0
+            lighting = AliasLighting(ambient: Int32(value / 2), shade: Int32(value / 2))
+        }
+        let shading = AliasVertexShading(lighting: lighting, forward: axes.forward, right: axes.right, up: axes.up)
         setup.ambient = shading.ambient
         setup.shade = shading.shade
-        setup.lightVector = shading.lightVector
+        setup.lightVector = isShaded ? shading.lightVector : .zero
     }
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The scrolling sky follows id Software's WinQuake r_sky.c (R_InitSky, R_MakeSky, R_SetSkyFrame) and
-// d_sky.c (D_Sky_uv_To_st, D_DrawSkyScans8).
+// The scrolling sky follows Raven's HeXen II R_SKY.C (R_InitSky, R_MakeSky, R_SetSkyFrame) and D_SKY.C
+// (D_Sky_uv_To_st, D_DrawSkyScans8), which are WinQuake's at half the speed.
 import HexenAssets
 import HexenFoundation
 
@@ -12,12 +12,12 @@ package struct SkyLayer: Sendable {
     package static let mask = size - 1
     /// Rows of the lower layer are 131 bytes so four-byte reads near the end stay inside it.
     package static let lowerRowLength = 131
-    /// The layer scrolls 8 texels a second (`iskyspeed`).
-    package static let speed: Float = 8
+    /// The layer scrolls 4 texels a second (`iskyspeed`; WinQuake's was 8).
+    package static let speed: Float = 4
     /// Pixels between perspective corrections (`SKY_SPAN_MAX`).
     package static let spanStep: Int32 = 32
     package static let spanShift: Int32 = 5
-    /// The sky times repeat every 512 seconds: 128 texels × 8 / gcd(8, 2) × 2 / gcd(8, 2).
+    /// The sky times repeat every 512 seconds: 128 texels × 4 / gcd(4, 1) × 1 / gcd(4, 1).
     package static let period: Float = 512
 
     /// Columns 128 to 255 of each row: the upper layer, fixed; columns 0 to 127 are made each frame.
@@ -97,44 +97,51 @@ package struct SkyLayer: Sendable {
         spans: [Span], first: Int?, view: ViewOrientation, projection: ViewProjection, pixels: inout [UInt8],
         rowWidth: Int
     ) {
-        let coordinateMask: Int32 = 0x007F_0000
         var current = first
         while let index = current {
             let span = spans[index]
             current = span.next
-            var destination = rowWidth * Int(span.v) + Int(span.u)
-            var count = span.count
-            var u = span.u
-            var (s, t) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)
-            var sStep: Int32 = 0
-            var tStep: Int32 = 0
-            var sNext: Int32 = 0
-            var tNext: Int32 = 0
-            repeat {
-                let runCount = count >= Self.spanStep ? Self.spanStep : count
-                count -= runCount
-                if count != 0 {
-                    u += runCount
-                    (sNext, tNext) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)
-                    sStep = (sNext &- s) >> Self.spanShift
-                    tStep = (tNext &- t) >> Self.spanShift
-                } else if runCount - 1 > 0 {
-                    u += runCount - 1
-                    (sNext, tNext) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)
-                    sStep = (sNext &- s) / (runCount - 1)
-                    tStep = (tNext &- t) / (runCount - 1)
-                }
-                var remainingPixels = runCount
-                repeat {
-                    pixels[destination] = tile[Int(((t & coordinateMask) >> 8) + ((s & coordinateMask) >> 16))]
-                    destination += 1
-                    s &+= sStep
-                    t &+= tStep
-                    remainingPixels -= 1
-                } while remainingPixels > 0
-                s = sNext
-                t = tNext
-            } while count > 0
+            drawSpan(span, view: view, projection: projection, pixels: &pixels, rowWidth: rowWidth)
         }
+    }
+
+    // One span in runs of 32 pixels, each run's end found by a perspective divide.
+    private func drawSpan(
+        _ span: Span, view: ViewOrientation, projection: ViewProjection, pixels: inout [UInt8], rowWidth: Int
+    ) {
+        let coordinateMask: Int32 = 0x007F_0000
+        var destination = rowWidth * Int(span.v) + Int(span.u)
+        var count = span.count
+        var u = span.u
+        var (s, t) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)
+        var sStep: Int32 = 0
+        var tStep: Int32 = 0
+        var sNext: Int32 = 0
+        var tNext: Int32 = 0
+        repeat {
+            let runCount = count >= Self.spanStep ? Self.spanStep : count
+            count -= runCount
+            if count != 0 {
+                u += runCount
+                (sNext, tNext) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)
+                sStep = (sNext &- s) >> Self.spanShift
+                tStep = (tNext &- t) >> Self.spanShift
+            } else if runCount - 1 > 0 {
+                u += runCount - 1
+                (sNext, tNext) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)
+                sStep = (sNext &- s) / (runCount - 1)
+                tStep = (tNext &- t) / (runCount - 1)
+            }
+            var remainingPixels = runCount
+            repeat {
+                pixels[destination] = tile[Int(((t & coordinateMask) >> 8) + ((s & coordinateMask) >> 16))]
+                destination += 1
+                s &+= sStep
+                t &+= tStep
+                remainingPixels -= 1
+            } while remainingPixels > 0
+            s = sNext
+            t = tNext
+        } while count > 0
     }
 }

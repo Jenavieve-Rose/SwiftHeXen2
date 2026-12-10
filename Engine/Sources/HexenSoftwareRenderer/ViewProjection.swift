@@ -29,9 +29,8 @@ package struct ViewProjection: Sendable {
     /// The screen WinQuake renders: 320 by 200.
     package static let screenWidth = 320
     package static let screenHeight = 200
-    /// Status bar heights for `sb_lines`: the bar alone, and the bar with the inventory row.
-    package static let statusBarLines = 24
-    package static let statusBarWithInventoryLines = 24 + 16 + 8
+    /// The status bar's height for `sb_lines` (HeXen II's SCREEN.C: SCR_CalcRefdef).
+    package static let statusBarLines = 46
     /// The thinnest view the icons allow.
     package static let minimumViewWidth = 96
 
@@ -70,15 +69,13 @@ package struct ViewProjection: Sendable {
     package let particleMinimumSize: Int32
     package let particleMaximumSize: Int32
     package let particleSizeShift: Int32
-    package let particleRight: Int
-    package let particleBottom: Int
+    package var particleRight: Int { rect.right - Int(particleMaximumSize) }
+    package var particleBottom: Int { rect.bottom - Int(particleMaximumSize) }
 
     /// `sb_lines` for a view size, as SCR_CalcRefdef chooses it.
+    /// HeXen II draws no bar at all from size 110, Quake's "no inventory" size, and none at an intermission.
     package static func statusBarLines(viewSize: Float, intermission: Bool) -> Int {
-        let size = intermission ? 120 : viewSize
-        if size >= 120 { return 0 }
-        if size >= 110 { return statusBarLines }
-        return statusBarWithInventoryLines
+        intermission || viewSize >= 110 ? 0 : statusBarLines
     }
 
     /// R_SetVrect: the view rectangle inside the full screen, leaving `lineAdjust` rows for the status bar.
@@ -120,10 +117,7 @@ package struct ViewProjection: Sendable {
         fieldOfViewX = fieldOfView
         let fov = Float(2.0 * Foundation.tan(Double(fieldOfView / 360) * Double.pi))
         horizontalFieldOfView = fov
-        leftLimit = Float(Double(Float(rect.x)) - 0.5)
-        rightLimit = Float(Double(Float(rect.right)) - 0.5)
-        topLimit = Float(Double(Float(rect.y)) - 0.5)
-        bottomLimit = Float(Double(Float(rect.bottom)) - 0.5)
+        (leftLimit, rightLimit, topLimit, bottomLimit) = Self.limits(rect)
         leftLimitFixed = (Int32(rect.x) << 20) + (1 << 19) - 1
         rightLimitFixed = (Int32(rect.right) << 20) + (1 << 19) - 1
         let aspect = screen.pixelAspect
@@ -148,8 +142,14 @@ package struct ViewProjection: Sendable {
         particleMinimumSize = max(1, Int32(rect.width / 320))
         particleMaximumSize = max(1, Int32(saturating: Double(Float(rect.width)) / (320.0 / 4.0) + 0.5))
         particleSizeShift = 8 - Int32(saturating: Double(Float(rect.width)) / 320.0 + 0.5)
-        particleRight = rect.right - Int(particleMaximumSize)
-        particleBottom = rect.bottom - Int(particleMaximumSize)
+    }
+
+    // R_ViewChanged's `vrect_x_adj` and the rest: the view's edges half a pixel in.
+    private static func limits(_ rect: PixelRect) -> (Float, Float, Float, Float) {
+        (
+            Float(Double(Float(rect.x)) - 0.5), Float(Double(Float(rect.right)) - 0.5),
+            Float(Double(Float(rect.y)) - 0.5), Float(Double(Float(rect.bottom)) - 0.5)
+        )
     }
 
     /// `r_aliastransbase` and `r_aliastransadj`, the console variables' defaults.

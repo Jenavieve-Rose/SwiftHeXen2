@@ -119,7 +119,7 @@ final class GameController {
     /// `viewsize`, the clear colour and the other renderer variables, and how the picture fits the window.
     private func applySettings(to target: LayerPresentationTarget) {
         var settings = display.settings
-        settings.viewSize = min(max(number("viewsize", 100), 30), 120)
+        settings.viewSize = session.viewSize
         settings.notifyTime = Double(number("con_notifytime", 3))
         settings.crosshair =
             number("crosshair", 1) != 0

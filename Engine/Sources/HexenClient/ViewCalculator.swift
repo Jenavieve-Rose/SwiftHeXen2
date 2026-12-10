@@ -28,6 +28,8 @@ struct ViewCalculator: Sendable {
         /// `cl.stats[STAT_WEAPON]` and `[STAT_WEAPONFRAME]`.
         var weaponModel: Int
         var weaponFrame: Int
+        /// `scr_viewsize`.
+        var viewSize: Float = 100
     }
 
     // Stock cvar values: cl_bob, cl_bobcycle, cl_bobup, cl_rollangle, cl_rollspeed, v_kicktime.
@@ -117,12 +119,23 @@ struct ViewCalculator: Sendable {
             weapon.origin[axis] = Float(Double(weapon.origin[axis]) + Double(forward[axis] * bob) * 0.4)
         }
         weapon.origin.z += bob
-        weapon.origin.z += 2  // The stock viewsize of 100 raises the gun two units.
+        weapon.origin.z += Self.weaponRaise(viewSize: input.viewSize)
         weapon.model = input.weaponModel
         weapon.frame = input.weaponFrame
         // The weapon glows when the player is in power mode.
         let isPowered = player.drawFlags.lightStyle == .powerMode
         weapon.drawFlags.lightStyle = isPowered ? DrawFlags.LightStyle.powerMode : .normal
+    }
+
+    /// V_CalcRefdef keeps about as much of the weapon in view at each view size.
+    static func weaponRaise(viewSize: Float) -> Float {
+        switch viewSize {
+        case 110: 1
+        case 100: 2
+        case 90: 1
+        case 80: 0.5
+        default: 0
+        }
     }
 
     /// `CalcGunAngle`'s lag. It measures the view against itself, so its target is always zero, and the lag

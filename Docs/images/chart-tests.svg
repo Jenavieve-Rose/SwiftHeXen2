@@ -33,8 +33,8 @@
 <path d="M230,180 H538.0 Q542.0,180 542.0,184 V198 Q542.0,202 538.0,202 H230 Z" style="fill:var(--s3)"/>
 <text class="value" x="550.0" y="195.5">48  · 5 parked</text>
 <text class="label" x="218" y="229.5" text-anchor="end">HexenSoftwareRendererTests</text>
-<path d="M230,214 H460.0 Q464.0,214 464.0,218 V232 Q464.0,236 460.0,236 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="472.0" y="229.5">36  · 11 parked</text>
+<path d="M230,214 H531.5 Q535.5,214 535.5,218 V232 Q535.5,236 531.5,236 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="543.5" y="229.5">47  · 4 parked</text>
 <text class="label" x="218" y="263.5" text-anchor="end">HexenCommandsTests</text>
 <path d="M230,248 H427.5 Q431.5,248 431.5,252 V266 Q431.5,270 427.5,270 H230 Z" style="fill:var(--s3)"/>
 <text class="value" x="439.5" y="263.5">31  </text>
@@ -56,5 +56,5 @@
 <text class="label" x="218" y="467.5" text-anchor="end">SwiftHeXen2Tests (app)</text>
 <path d="M230,452 H304.0 Q308.0,452 308.0,456 V470 Q308.0,474 304.0,474 H230 Z" style="fill:var(--s3)"/>
 <text class="value" x="316.0" y="467.5">12  · 8 parked</text>
-<text class="note" x="24" y="510">62 seeded tests expect Quake data. They are parked, not deleted, until their phase adapts them.</text>
+<text class="note" x="24" y="510">55 seeded tests expect Quake data. They are parked, not deleted, until their phase adapts them.</text>
 </svg>

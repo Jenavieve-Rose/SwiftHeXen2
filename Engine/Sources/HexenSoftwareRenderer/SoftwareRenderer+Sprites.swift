@@ -47,7 +47,8 @@ extension SoftwareRenderer {
             description.origin += offset
             description.modelOrigin -= offset
         }
-        drawSpriteFrame(frame, description: description)
+        let blendTable = entity.drawFlags.isTranslucent ? aliasState.tints.surfaces : nil
+        drawSpriteFrame(frame, description: description, blendTable: blendTable)
     }
 
     /// R_DrawSprite's axes for each orientation type, or nil for an upright sprite seen from straight above or
@@ -93,7 +94,7 @@ extension SoftwareRenderer {
     }
 
     // R_SetupAndDrawSprite: build the poster, clip it to the frustum, project it and rasterize it.
-    private func drawSpriteFrame(_ frame: SpriteModel.Frame, description: SpriteDescription) {
+    private func drawSpriteFrame(_ frame: SpriteModel.Frame, description: SpriteDescription, blendTable: [UInt8]?) {
         guard CMath.dot(description.forward, description.modelOrigin) < 0 else { return }
         let width = Float(frame.image.width)
         let height = Float(frame.image.height)
@@ -126,7 +127,7 @@ extension SoftwareRenderer {
             image: frame.image, points: spriteClip.points, count: count,
             gradients: SpriteGradients(
                 description: description, view: view, projection: projection, image: frame.image),
-            projection: projection, into: &framebuffer)
+            projection: projection, blendTable: blendTable, into: &framebuffer)
     }
 
     // R_ClipSpriteFace: keep the side of `plane` the view looks into, adding a corner where an edge crosses it.

@@ -19,7 +19,7 @@ final class RendererFixture {
     init() throws {
         let manager = FileManager.default
         directory = manager.temporaryDirectory.appending(path: "quakerenderer-\(UUID().uuidString)")
-        for folder in ["gfx", "maps"] {
+        for folder in ["gfx", "gfx/menu", "maps"] {
             try manager.createDirectory(at: directory.appending(path: folder), withIntermediateDirectories: true)
         }
         try Data(contentsOf: Self.fixtures.appending(path: "room.pal"))
@@ -27,6 +27,8 @@ final class RendererFixture {
         try Data((0..<Self.colormapSize).map { UInt8(truncatingIfNeeded: $0) })
             .write(to: directory.appending(path: "gfx/colormap.lmp"))
         try Self.characterWAD.write(to: directory.appending(path: "gfx.wad"))
+        // HeXen II's console font is a loose lump, 256 by 128 raw pixels (DRAW.C, Draw_Init).
+        try Data(count: 256 * 128).write(to: directory.appending(path: ConsoleFont.path))
         // A registered game: HeXen II reads loose files in sub-folders only then (COMMON.C, COM_FindFile).
         try RegisteredCheck.genuineFileContents.write(to: directory.appending(path: RegisteredCheck.path))
         try manager.copyItem(

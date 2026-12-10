@@ -7,6 +7,8 @@ import HexenFoundation
 struct CachedSurface: Sendable {
     let textureIndex: Int
     let lightAdjust: [4 of Int]
+    /// The entity's `abslight` when the surface was built: HeXen II's D_SURF.C rebuilds when it changes.
+    let absoluteLight: Int
     /// Built with dynamic light, so good for one frame only.
     let hasDynamicLight: Bool
     let width: Int
@@ -22,11 +24,13 @@ struct SurfaceCacheKey: Sendable, Hashable {
 
 /// Lit surfaces kept between frames, bounded in size and emptied on a new level.
 ///
-/// Reusing a surface only saves time: the pixels are rebuilt identically whenever they are needed again,
-/// so what is evicted never changes the picture.
+/// Reusing a surface almost always only saves time: the pixels are rebuilt identically when they are needed
+/// again. HeXen II's one exception is a surface of an entity that leaves absolute light with its `abslight`
+/// unchanged: D_SURF.C does not rebuild it, so it keeps its old light until evicted. This cache does not evict
+/// in D_SCAlloc's order, so that case can end on a different frame than in C.
 struct SurfaceCache: Sendable {
-    /// WinQuake's cache for a 320 by 200 screen.
-    static let byteBudget = 600 * 1024
+    /// HeXen II's cache for a 320 by 200 screen (D_LOCAL.H; WinQuake's was 600 KB).
+    static let byteBudget = 768 * 1024
 
     /// The most bytes kept (D_SurfaceCacheForRes for the current screen).
     let byteBudget: Int
@@ -44,11 +48,11 @@ struct SurfaceCache: Sendable {
     }
 
     /// The cached surface if it is still good for this texture frame and lighting.
-    mutating func reusable(_ key: SurfaceCacheKey, textureIndex: Int, lightAdjust: [4 of Int], frame: Int)
-        -> CachedSurface?
-    {
+    mutating func reusable(
+        _ key: SurfaceCacheKey, textureIndex: Int, lightAdjust: [4 of Int], absoluteLight: Int, frame: Int
+    ) -> CachedSurface? {
         guard var entry = entries[key], !entry.hasDynamicLight, entry.textureIndex == textureIndex,
-            entry.lightAdjust.elementsEqual(lightAdjust)
+            entry.lightAdjust.elementsEqual(lightAdjust), entry.absoluteLight == absoluteLight
         else { return nil }
         entry.lastUsedFrame = frame
         entries[key] = entry

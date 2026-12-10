@@ -82,4 +82,10 @@ void Ref_MessageCommand(int command);
 void Ref_RecordDemoCapture(void);
 void Ref_ReplayCapture(void);
 
+
+// The frame capture mode (capture_frame.c), called through patches/65-frame-stages.patch.
+void Ref_RenderStage(const char *stage);
+void Ref_FrameCapture(void);
+int Ref_SkipsStatusBar(void);
+
 #endif

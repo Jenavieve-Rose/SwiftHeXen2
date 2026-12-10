@@ -22,13 +22,19 @@ package struct AliasVertexShading: Sendable {
 
     /// R_AliasSetupLighting: ambient and shading clamped so no vertex needs clamping later.
     package init(lighting: AliasLighting, angles: SIMD3<Float>) {
+        let axes = AngleMath.axes(of: SIMD3(-angles.x, angles.y, angles.z))
+        self.init(lighting: lighting, forward: axes.forward, right: axes.right, up: axes.up)
+    }
+
+    /// The same for a model drawn along axes of its own: HeXen II turns some models to face the viewer or
+    /// spins them, and the light turns with them.
+    package init(lighting: AliasLighting, forward: SIMD3<Float>, right: SIMD3<Float>, up: SIMD3<Float>) {
         var level = max(lighting.ambient, Self.minimumLight)
         level = (255 - level) << Self.colormapShift
         ambient = max(level, Self.minimumLight)
         shade = max(Float(lighting.shade), 0) * Self.colormapRows
-        let axes = AngleMath.axes(of: SIMD3(-angles.x, angles.y, angles.z))
         let light = SIMD3<Float>(-1, 0, 0)
-        lightVector = SIMD3(CMath.dot(light, axes.forward), -CMath.dot(light, axes.right), CMath.dot(light, axes.up))
+        lightVector = SIMD3(CMath.dot(light, forward), -CMath.dot(light, right), CMath.dot(light, up))
     }
 
     /// The light of a vertex with the given normal from the 162-entry table.

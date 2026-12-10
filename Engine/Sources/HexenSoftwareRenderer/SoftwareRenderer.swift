@@ -10,6 +10,8 @@ public enum RenderStage: String, Sendable, CaseIterable {
     case world
     /// Alias models and sprites.
     case models
+    /// The translucent world surfaces, drawn in a second edge pass (HeXen II's R_EdgeDrawing(true)).
+    case translucent
     /// The weapon in front of the camera.
     case weapon
     case particles
@@ -36,6 +38,8 @@ public final class SoftwareRenderer {
     public internal(set) var framebuffer: IndexedFramebuffer
     /// A copy of the view the underwater warp reads from (`r_warpbuffer`), kept to avoid reallocating.
     var warpSource: [UInt8]
+    /// D_WarpScreen's row and column tables, made again only when the view rectangle changes.
+    var warpLookup = WarpLookup()
     /// Whether the camera is under water this frame (`r_dowarp`).
     var warpsView = false
 
@@ -46,8 +50,6 @@ public final class SoftwareRenderer {
     public var pictures: PictureLibrary { screenOverlay.pictures }
     /// The players' names, frags and colours, for colour translation and the scoreboard.
     var scores: [PlayerScore] = []
-    /// Player colour translations of `colormap`, by shirt and pants colour byte.
-    var translations: [Int: [UInt8]] = [:]
 
     var world: PreparedWorld?
     var frameCount = 0
@@ -83,6 +85,7 @@ public final class SoftwareRenderer {
     var isInSubmodel = false
     var currentRow: Int32 = 0
     var currentRowFloat: Float = 0
+    var translucentPass: TranslucentPassState
 
     var sky = SkyLayer()
     var surfaceCache: SurfaceCache
@@ -99,7 +102,9 @@ public final class SoftwareRenderer {
 
     public init(assets: GameAssets) throws {
         colormap = assets.colormap.table
+        aliasState.loadTables(from: assets)
         screenOverlay = ScreenOverlay(pictures: try PictureLibrary(assets: assets))
+        screenOverlay.blendTable = aliasState.tints.surfaces
         framebuffer = IndexedFramebuffer(width: ViewProjection.screenWidth, height: ViewProjection.screenHeight)
         warpSource = Array(repeating: 0, count: framebuffer.pixels.count)
         surfaceCache = SurfaceCache(byteBudget: ScreenGeometry.classic.surfaceCacheBytes)
@@ -110,6 +115,7 @@ public final class SoftwareRenderer {
         spans = Array(repeating: Span(u: 0, v: 0, count: 0, next: nil), count: ScanLimits.spanCapacity)
         newEdges = Array(repeating: nil, count: ViewProjection.screenHeight + 1)
         removeEdges = Array(repeating: nil, count: ViewProjection.screenHeight + 1)
+        translucentPass = TranslucentPassState(screenHeight: ViewProjection.screenHeight)
     }
 
     private func allocateScreen() {
@@ -117,6 +123,7 @@ public final class SoftwareRenderer {
         warpSource = Array(repeating: 0, count: framebuffer.pixels.count)
         newEdges = Array(repeating: nil, count: screen.height + 1)
         removeEdges = Array(repeating: nil, count: screen.height + 1)
+        translucentPass = TranslucentPassState(screenHeight: screen.height)
         surfaceCache = SurfaceCache(byteBudget: screen.surfaceCacheBytes)
         screenOverlay.state.console.resize(toScreenWidth: screen.width)
         projection = ViewProjection(viewSize: 100, fieldOfView: 90, intermission: false, screen: screen)
@@ -136,6 +143,10 @@ public struct RendererSettings: Sendable, Equatable {
     public var clearColor: UInt8 = 2
     /// `r_ambient`: light added to every surface.
     public var ambientLight = 0
+    /// `r_transwater`: `*rtex078` water is drawn translucent, and translucent water tests depth.
+    public var translucentWater = true
+    /// Draw the status bar; the parity capture turns it off (design doc D-24).
+    public var drawsStatusBar = true
     /// `con_notifytime`: seconds a console line stays at the top of the view.
     public var notifyTime: Double = 3
     /// `crosshair`, `cl_crossx` and `cl_crossy`: WinQuake's '+' at the centre of the view, nudged by the offset.

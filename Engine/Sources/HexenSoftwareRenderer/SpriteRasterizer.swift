@@ -47,6 +47,24 @@ struct SpriteGradients {
         sExtent = (width &<< 16) &- 1
         tExtent = (height &<< 16) &- 1
     }
+
+    /// The same planes and extents as a world surface's: D_SpriteDrawSpans reads the globals
+    /// D_DrawSpans8 reads. Tests draw given gradients this way.
+    init(_ gradients: SpanGradients) {
+        sOverZStepU = gradients.sOverZStepU
+        tOverZStepU = gradients.tOverZStepU
+        sOverZStepV = gradients.sOverZStepV
+        tOverZStepV = gradients.tOverZStepV
+        inverseDepthStepU = gradients.inverseDepthStepU
+        inverseDepthStepV = gradients.inverseDepthStepV
+        sOverZOrigin = gradients.sOverZOrigin
+        tOverZOrigin = gradients.tOverZOrigin
+        inverseDepthOrigin = gradients.inverseDepthOrigin
+        sAdjust = gradients.sAdjust
+        tAdjust = gradients.tAdjust
+        sExtent = gradients.sExtent
+        tExtent = gradients.tExtent
+    }
 }
 
 /// One screen row of a sprite (`sspan_t`).
@@ -62,10 +80,11 @@ struct SpriteRasterizer {
     static let listEnd: Int32 = -128
     var spans = [SpriteSpan](repeating: SpriteSpan(), count: ScreenGeometry.maximumHeight + 2)
 
-    /// D_DrawSprite: find the top and bottom corners, scan both edges into spans, then draw them.
+    /// D_DrawSprite: find the top and bottom corners, scan both edges into spans, then draw them, blended
+    /// through `blendTable` (`mainTransTable`) for a `DRF_TRANSLUCENT` entity.
     mutating func draw(
         image: IndexedImage, points: [21 of SpriteScreenPoint], count: Int, gradients: SpriteGradients,
-        projection: ViewProjection, into framebuffer: inout IndexedFramebuffer
+        projection: ViewProjection, blendTable: [UInt8]?, into framebuffer: inout IndexedFramebuffer
     ) {
         var top: Float = 999_999.9
         var bottom: Float = -999_999.9
@@ -84,7 +103,11 @@ struct SpriteRasterizer {
         guard Float(ceil(Double(top))) < Float(ceil(Double(bottom))) else { return }
         scanLeftEdge(points, count: count, top: topIndex, bottom: bottomIndex)
         scanRightEdge(points, count: count, top: topIndex, bottom: bottomIndex, projection: projection)
-        drawSpans(image: image, gradients: gradients, into: &framebuffer)
+        if let blendTable {
+            drawTranslucentSpans(image: image, gradients: gradients, table: blendTable, into: &framebuffer)
+        } else {
+            drawSpans(image: image, gradients: gradients, into: &framebuffer)
+        }
     }
 
     // D_SpriteScanLeftEdge: walks backwards from the top corner, recording where each row starts.

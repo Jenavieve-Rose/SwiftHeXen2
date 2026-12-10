@@ -46,7 +46,7 @@ public struct ScreenGeometry: Sendable, Equatable, Hashable {
         return Float(angle * 360 / Double.pi)
     }
 
-    /// D_SurfaceCacheForRes: 600 KiB at 320 by 200, and three bytes more for each extra pixel.
+    /// D_SurfaceCacheForRes: 768 KiB at 320 by 200, and three bytes more for each extra pixel.
     var surfaceCacheBytes: Int {
         let pixels = width * height
         return SurfaceCache.byteBudget + max(0, pixels - 64000) * 3

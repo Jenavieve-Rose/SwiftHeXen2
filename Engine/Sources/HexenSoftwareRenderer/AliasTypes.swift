@@ -20,6 +20,7 @@ struct AliasClipFlags: OptionSet, Sendable {
 }
 
 /// A projected alias vertex (`finalvert_t`): screen position, skin position in 16.16, light and inverse depth.
+/// HeXen II fills the skin position per triangle, from the triangle's own texture-coordinate indices.
 struct FinalVertex: Sendable {
     var x: Int32 = 0
     var y: Int32 = 0
@@ -59,6 +60,11 @@ struct AliasDrawSetup {
     var inverseDepthScale: Float = 0
     /// Draw by recursive subdivision (`r_affinetridesc.drawtype`).
     var subdivides = false
+    /// Which copy of the triangle code draws the model, and the tables its pixel rule blends through.
+    var mode = AliasDrawMode.opaque
+    var tints = AliasTintTables()
+    /// The bottom-right limit DrawFinalVerts tests single points against (`vrectright`, `vrectbottom`).
+    var viewLimit = SIMD2<Int32>.zero
     var transform: AffineRows = .init(repeating: .zero)
 }
 
@@ -71,6 +77,14 @@ struct AliasDrawState {
     var clipPolygons: [2 of [8 of FinalVertex]] = .init(repeating: .init(repeating: FinalVertex()))
     var clipViewVertices: [8 of SIMD3<Float>] = .init(repeating: .zero)
     var rasterizer = AliasRasterizer()
+    var tints = AliasTintTables()
+    /// `gfx/player.lmp`, when the game has it.
+    var classColors: ClassColorTranslation?
+    /// Whether each model's last bounding-box check chose its far skin (`EF_MIP_MAP_FAR`), by model index.
+    var usesFarSkin: [Int: Bool] = [:]
+    /// Colormaps built once per player class and colours, and per tint over a source colormap.
+    var playerColormaps: [PlayerColormapKey: [UInt8]] = [:]
+    var tintedColormaps: [TintedColormapKey: [UInt8]] = [:]
 
     init() {
         finalVertices = Array(repeating: FinalVertex(), count: AliasModel.maximumVertexCount)
@@ -97,5 +111,25 @@ extension AnimationSequence {
         let time = Float(clientTime + Double(syncBase))
         let target = time - Float(Int32(saturating: time / full)) * full
         return items.dropLast().firstIndex(where: { $0.endTime > target }) ?? items.count - 1
+    }
+}
+
+/// The two translucency tables the alias modes blend through, loaded once and shared (`mainTransTable` from
+/// r_main.c and `transTable` from r_part.c).
+struct AliasTintTables {
+    /// `gfx/tinttab2.lmp`: lit texel row, screen column.
+    var surfaces: [UInt8] = []
+    /// `gfx/tinttab.lmp`: special translucency and `colorshade` tints.
+    var models: [UInt8] = []
+}
+
+extension AliasDrawState {
+    /// Loads the tint tables and class colours once. A game without them (the seeded Quake data the older
+    /// tests use) gets tables that return the colour drawn, and no player colours.
+    mutating func loadTables(from assets: GameAssets) {
+        let identity = (0..<TintTable.byteCount).map { UInt8(truncatingIfNeeded: $0 >> 8) }
+        tints.surfaces = (try? assets.tintTable(at: TintTable.surfacePath).entries) ?? identity
+        tints.models = (try? assets.tintTable(at: TintTable.particlePath).entries) ?? identity
+        classColors = try? assets.classColorTranslation()
     }
 }

@@ -72,43 +72,10 @@ package enum TurbulentSpans {
 
     // Each coordinate is pushed along by the sine of the other, then wrapped into the 64 by 64 texture.
     @inline(__always)
-    private static func rippledTexel(s: Int32, t: Int32, phase: Int, tables: TurbulenceTables) -> Int {
+    static func rippledTexel(s: Int32, t: Int32, phase: Int, tables: TurbulenceTables) -> Int {
         let cycleMask = Int32(TurbulenceTables.cycle - 1)
         let sTurbulence = ((s &+ tables.surface[phase + Int((t >> 16) & cycleMask)]) >> 16) & 63
         let tTurbulence = ((t &+ tables.surface[phase + Int((s >> 16) & cycleMask)]) >> 16) & 63
         return Int((tTurbulence << 6) + sTurbulence)
-    }
-}
-
-extension SoftwareRenderer {
-    /// D_WarpScreen: the underwater view, each row and column displaced by the screen sine table.
-    package func warpScreen() {
-        let rect = projection.rect
-        let amplitude = TurbulenceTables.screenAmplitude
-        let width = rect.width
-        let height = rect.height
-        let widthRatio = Float(width) / Float(rect.width)
-        let heightRatio = Float(height) / Float(rect.height)
-        let rowWidth = framebuffer.width
-        var rows = [Int](repeating: 0, count: height + amplitude * 2)
-        for v in rows.indices {
-            let row = Int32(saturating: Float(v) * heightRatio * Float(height) / Float(height + amplitude * 2))
-            rows[v] = rect.y * rowWidth + rowWidth * Int(row)
-        }
-        var columns = [Int](repeating: 0, count: width + amplitude * 2)
-        for u in columns.indices {
-            columns[u] =
-                rect.x + Int(Int32(saturating: Float(u) * widthRatio * Float(width) / Float(width + amplitude * 2)))
-        }
-        let phase = TurbulenceTables.phase(time: time)
-        let ripple = turbulence.screen
-        warpSource.replaceSubrange(warpSource.indices, with: framebuffer.pixels)
-        for v in 0..<height {
-            let destination = (rect.y + v) * rowWidth + rect.x
-            let columnBase = ripple[phase + v]
-            for u in 0..<width {
-                framebuffer.pixels[destination + u] = warpSource[rows[v + ripple[phase + u]] + columns[columnBase + u]]
-            }
-        }
     }
 }

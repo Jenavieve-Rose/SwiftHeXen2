@@ -1,0 +1,12 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/d_part.c
++++ b/d_part.c
+@@ -26,7 +26,7 @@
+ }
+ 
+ 
+-#if	!id386
++#if	!id386 && defined(REF_C_RELATIVES)	// reference: translated/d_parta.c replaces this (design doc D-22)
+ 
+ /*
+ ==============

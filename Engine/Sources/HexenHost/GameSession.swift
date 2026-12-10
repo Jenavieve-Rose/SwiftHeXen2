@@ -100,6 +100,7 @@ public struct GameSession: Sendable {
     @discardableResult
     public mutating func advance(by delta: Float) -> HostFrame? {
         host.role = game.hostRole
+        game.client.viewSize = viewSize
         let frame = host.advance(by: delta, running: &game)
         let printed = (frame?.consoleOutput ?? "") + game.consoleOutput.dropFirst(consoleOutputShown)
         consoleOutputShown = game.consoleOutput.count
@@ -145,6 +146,11 @@ public struct GameSession: Sendable {
     /// `teamplay`, which the status bar reads on the client's machine.
     private var teamPlay: Float {
         HexenNumber.value(of: host.interpreter.variables.value(named: "teamplay") ?? "0")
+    }
+
+    /// `viewsize`, 30 to 110 (SCREEN.C, SCR_CalcRefdef); the client raises the weapon by it (V_CalcRefdef).
+    public var viewSize: Float {
+        min(max(HexenNumber.value(of: host.interpreter.variables.value(named: "viewsize") ?? "100"), 30), 110)
     }
 
     /// `gamma`, 0.5 to 1; lower is brighter.

@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Keeping the surfaces under the scan position sorted front to back follows id Software's WinQuake
-// r_edge.c (R_LeadingEdge, R_TrailingEdge).
+// Keeping the surfaces under the scan position sorted front to back follows Raven's HeXen II R_EDGE.C
+// (R_LeadingEdge, R_TrailingEdge): WinQuake's, with translucent surfaces left out of the first pass.
 
 extension SoftwareRenderer {
     /// R_TrailingEdge: a surface ends here; if it was in front, its span closes and the next one's starts.
+    /// HeXen II resets the count of a surface that does not close (an inverted span, or a translucent
+    /// surface that never opened) to 0 rather than leaving it below zero.
     func trailingEdge(surface: Int, edge: Int) {
         surfaces[surface].spanState -= 1
-        guard surfaces[surface].spanState == 0 else { return }
+        guard surfaces[surface].spanState == 0 else {
+            surfaces[surface].spanState = 0
+            return
+        }
         if surface == surfaces[SurfaceSlot.background].next {
             let column = edges[edge].u >> 20
-            if column > surfaces[surface].lastU { addSpan(to: surface, from: surfaces[surface].lastU, to: column) }
+            if column > surfaces[surface].lastU, !surfaces[surface].flags.contains(.translucent) {
+                addSpan(to: surface, from: surfaces[surface].lastU, to: column)
+            }
             surfaces[surfaces[surface].next].lastU = column
         }
         surfaces[surfaces[surface].previous].next = surfaces[surface].next
@@ -17,10 +24,15 @@ extension SoftwareRenderer {
     }
 
     /// R_LeadingEdge: a surface starts here; it is inserted by key, and if it lands in front the span of
-    /// the surface it covers closes.
+    /// the surface it covers closes. A translucent surface is not inserted: the row is marked for the
+    /// second pass (`FoundTrans`).
     func leadingEdge(_ edge: Int) {
         let surface = edges[edge].leadingSurface
         guard surface != 0 else { return }
+        guard !surfaces[surface].flags.contains(.translucent) else {
+            translucentPass.isFoundOnRow = true
+            return
+        }
         surfaces[surface].spanState += 1
         guard surfaces[surface].spanState == 1 else { return }
         let key = surfaces[surface].key
@@ -40,7 +52,9 @@ extension SoftwareRenderer {
         }
         if isNewTop {
             let column = edges[edge].u >> 20
-            if column > surfaces[other].lastU { addSpan(to: other, from: surfaces[other].lastU, to: column) }
+            if column > surfaces[other].lastU, !surfaces[other].flags.contains(.translucent) {
+                addSpan(to: other, from: surfaces[other].lastU, to: column)
+            }
             surfaces[surface].lastU = column
         }
         surfaces[surface].next = other

@@ -52,7 +52,8 @@ extension GameClient {
             time: state.time, oldTime: state.oldTime, frameTime: delta, viewAngles: state.viewAngles,
             velocity: state.velocity, punchAngles: state.punchAngles, viewHeight: state.viewHeight,
             isOnGround: state.isOnGround, health: state.status[.health], moveType: state.status[.moveType],
-            weaponModel: (0..<precached).contains(weapon) ? weapon : 0, weaponFrame: state.stats[.weaponFrame])
+            weaponModel: (0..<precached).contains(weapon) ? weapon : 0, weaponFrame: state.stats[.weaponFrame],
+            viewSize: viewSize)
     }
 
     func finishFrame(world: ClientWorld, particles: [Particle], fraction: Float) throws -> RenderFrame {

@@ -111,6 +111,8 @@ static int precache_count(char **names, int capacity) {
 static double spawn_time;
 void Ref_SpawnComplete(void) { spawn_time = sv.time; }
 
+void Ref_AliasCapture(void);  // capture_alias.c
+
 // Starts a map as the chosen class and stops after the host frame in which the server first runs
 // physics on the spawned level. Nothing has been drawn by then: the client is still signing on.
 static void first_frame(void) {
@@ -167,6 +169,8 @@ int main(int argc, char **argv) {
     else if (!strcmp(mode, "spawn")) Ref_SpawnCapture();
     else if (!strcmp(mode, "record-demo")) Ref_RecordDemoCapture();
     else if (!strcmp(mode, "replay")) Ref_ReplayCapture();
-    else Sys_Error("Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame, host, spawn, record-demo, replay");
+    else if (!strcmp(mode, "frame")) Ref_FrameCapture();
+    else if (!strcmp(mode, "alias")) Ref_AliasCapture();
+    else Sys_Error("Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame, host, spawn, record-demo, replay, frame, alias");
     return 0;
 }

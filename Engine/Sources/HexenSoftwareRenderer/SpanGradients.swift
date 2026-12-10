@@ -22,6 +22,9 @@ struct SpanGradients: Sendable {
     var sExtent: Int32 = 0
     var tExtent: Int32 = 0
 
+    /// No surface: every plane flat at zero. Tests set the fields they draw with.
+    init() {}
+
     /// The inverse-depth plane of a scanned surface.
     init(surface: ScanSurface) {
         inverseDepthStepU = surface.inverseDepthStepU

@@ -119,7 +119,7 @@ extension SoftwareRenderer {
         var surface = ScanSurface()
         surface.face = face
         surface.nearInverseDepth = emitter.nearInverseDepth
-        surface.flags = flags
+        surface.flags = flags.resolved(for: entities[currentEntity], translucentWater: settings.translucentWater)
         surface.isInSubmodel = isInSubmodel
         surface.entity = currentEntity
         surface.key = key

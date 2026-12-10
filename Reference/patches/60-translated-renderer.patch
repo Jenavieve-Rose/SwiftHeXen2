@@ -1,0 +1,57 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/d_polyse.c
++++ b/d_polyse.c
+@@ -103,7 +103,7 @@
+ void D_PolysetScanLeftEdge (int height);
+ void D_PolysetScanLeftEdgeT (int height);
+ 
+-#if	!id386
++#if	!id386 && defined(REF_C_RELATIVES)	// reference: translated/d_polysa.c replaces these (design doc D-10)
+ 
+ /*
+ ================
+@@ -135,7 +135,8 @@
+ D_PolysetDrawFinalVerts
+ ================
+ */
+-#if 0	// reference: Quake's signature. HeXen II's own routine exists only in d_polysa.asm.
++#if defined(REF_C_RELATIVES)	// reference: Quake's signature, renamed: only the comparison of translated/d_polysa.c with its C
++#define D_PolysetDrawFinalVerts D_PolysetDrawFinalVertsQuake	// relative compiles it
+ void D_PolysetDrawFinalVerts (finalvert_t *fv, int numverts)
+ {
+ 	int		i, z;
+@@ -162,6 +163,7 @@
+ 		}
+ 	}
+ }
++#undef D_PolysetDrawFinalVerts
+ 
+ 
+ #endif
+@@ -402,7 +404,7 @@
+ }
+ 
+ 
+-#if	!id386
++#if	!id386 && defined(REF_C_RELATIVES)	// reference: translated/d_polysa.c replaces these (design doc D-10)
+ 
+ /*
+ ===================
+@@ -512,7 +514,7 @@
+ }
+ 
+ 
+-#if	!id386
++#if	!id386 && defined(REF_C_RELATIVES)	// reference: translated/d_polysa.c replaces these (design doc D-10)
+ 
+ /*
+ ================
+@@ -595,7 +597,7 @@
+ #endif
+ 
+ 
+-#if	!id386
++#if	!id386 && defined(REF_C_RELATIVES)	// reference: translated/d_polysa.c replaces these (design doc D-10)
+ 
+ /*
+ ================

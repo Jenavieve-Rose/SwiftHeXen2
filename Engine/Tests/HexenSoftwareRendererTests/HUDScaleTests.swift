@@ -86,57 +86,42 @@ struct HUDScaleTests {
 }
 
 @Suite(
-    "Software HUD scale with retail data", .tags(.retailData),
-    .disabled("Needs Phase 5: seeded from SwiftQuake, expects Quake retail data"))
+    "Software HUD scale with retail data", .tags(.retailData), .enabled(if: ReferenceDemos.isAvailable),
+    .serialized)
 struct RetailHUDScaleTests {
-    private static func render(_ renderer: SoftwareRenderer, until frameNumber: Int, assets: GameAssets) throws {
-        var player = try DemoPlayer(assets: assets, demoNamed: "demo1")
-        var clock = HostClock()
-        while player.ending == nil {
-            _ = clock.advance(by: 1 / 60)
-            guard let frame = try player.advance(delta: clock.frameDuration, observer: nil) else { continue }
-            renderer.render(frame)
-            if frame.number >= frameNumber { return }
-        }
-    }
-
-    @Test("Scaled, the status bar is WinQuake's bar blown up, and the view stops above it")
-    func scaledBarMatchesClassic() throws {
-        let assets = try GameAssets(directory: try #require(SeededQuakeData.directory))
-        let classic = try SoftwareRenderer(assets: assets)
-        classic.settings.notifyTime = 0
-        try Self.render(classic, until: 128, assets: assets)
-        let classicBar = Array(classic.framebuffer.rows(152..<200))
-        // 640 by 480 at scale 2 and 1280 by 1024 at auto (4): the bar and inventory, 48 rows, centred.
+    @Test("Scaled, the centre print is HeXen II's message blown up and centred on the canvas")
+    func scaledCenterPrintMatchesClassic() throws {
+        let screens = try ReferenceScreens()
+        let classic = try screens.renderer()
+        try screens.play(
+            ReferenceScreens.centerPrintDemo, through: ReferenceScreens.centerPrintFrame, renderer: classic)
+        let pixels = ReferenceScreens.centerPrintPixels(classic)
+        #expect(pixels.count > 500, "frame 900 shows no centre print")
+        // 640 by 480 at scale 2, 1280 by 1024 at auto (4) and 800 by 600 asking for 9 (clamped to 2).
         for (width, height, setting, scale) in [(640, 480, 2, 2), (1280, 1024, 0, 4), (800, 600, 9, 2)] {
-            let renderer = try SoftwareRenderer(assets: assets)
-            renderer.settings.notifyTime = 0
+            let renderer = try screens.renderer(screen: ScreenGeometry(width: width, height: height))
             renderer.settings.hudScale = setting
-            renderer.screen = ScreenGeometry(width: width, height: height)
-            try Self.render(renderer, until: 128, assets: assets)
-            let screen = renderer.framebuffer
-            #expect(screen.overlayScale == scale)
-            let left = screen.canvasOrigin.x + (screen.canvasWidth - 320) / 2 * scale
-            var bar: [UInt8] = []
-            var expected: [UInt8] = []
-            for row in (height - 48 * scale)..<height {
-                let sourceRow = (row - (height - 48 * scale)) / scale
-                bar += screen.pixels[(row * width + left)..<(row * width + left + 320 * scale)]
-                expected += (0..<(320 * scale)).map { classicBar[sourceRow * 320 + $0 / scale] }
-            }
-            #expect(bar == expected, "\(width)x\(height) status bar")
-            #expect(renderer.viewRect.bottom <= height - 48 * scale, "\(width)x\(height)")
+            try screens.playToCenterPrint(renderer)
+            #expect(renderer.framebuffer.overlayScale == scale)
+            let mismatches = ReferenceScreens.centerPrintMismatches(
+                on: renderer.framebuffer, classic: classic.framebuffer, pixels: pixels)
+            #expect(mismatches == 0, "\(width)x\(height)")
         }
     }
 
-    @Test("The default, 1, draws the bar pixel for pixel at a high resolution, as WinQuake does")
+    @Test("The default, 1, draws the centre print pixel for pixel at a high resolution, as HeXen II does")
     func defaultIsRetail() throws {
-        let assets = try GameAssets(directory: try #require(SeededQuakeData.directory))
-        let renderer = try SoftwareRenderer(assets: assets)
+        let screens = try ReferenceScreens()
+        let classic = try screens.renderer()
+        try screens.play(
+            ReferenceScreens.centerPrintDemo, through: ReferenceScreens.centerPrintFrame, renderer: classic)
+        let renderer = try screens.renderer(screen: ScreenGeometry(width: 1280, height: 1024))
         #expect(renderer.settings.hudScale == 1)
-        renderer.screen = ScreenGeometry(width: 1280, height: 1024)
-        try Self.render(renderer, until: 16, assets: assets)
+        try screens.playToCenterPrint(renderer)
         #expect(renderer.framebuffer.overlayScale == 1)
-        #expect(renderer.viewRect.bottom <= 1024 - 48 && renderer.viewRect.bottom > 1024 - 48 * 2)
+        let mismatches = ReferenceScreens.centerPrintMismatches(
+            on: renderer.framebuffer, classic: classic.framebuffer,
+            pixels: ReferenceScreens.centerPrintPixels(classic))
+        #expect(mismatches == 0)
     }
 }

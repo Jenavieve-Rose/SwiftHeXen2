@@ -1,91 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Gradients, edge tables and the span loops follow id Software's WinQuake d_polyse.c (edgetables,
-// D_PolysetSetEdgeTable, D_PolysetCalcGradients, D_PolysetScanLeftEdge, D_PolysetDrawSpans8), the portable
-// C versions rather than the x86 ones.
-import HexenFoundation
-
-/// Which corners start, bend and end the left and right edges of a triangle (`edgetable`).
-struct AliasEdgeTable {
-    let leftEdgeCount: Int
-    let left: [3 of Int]
-    let rightEdgeCount: Int
-    let right: [3 of Int]
-
-    private static let tables: [12 of AliasEdgeTable] = [
-        AliasEdgeTable(leftEdgeCount: 1, left: [0, 2, 0], rightEdgeCount: 2, right: [0, 1, 2]),
-        AliasEdgeTable(leftEdgeCount: 2, left: [1, 0, 2], rightEdgeCount: 1, right: [1, 2, 0]),
-        AliasEdgeTable(leftEdgeCount: 1, left: [0, 2, 0], rightEdgeCount: 1, right: [1, 2, 0]),
-        AliasEdgeTable(leftEdgeCount: 1, left: [1, 0, 0], rightEdgeCount: 2, right: [1, 2, 0]),
-        AliasEdgeTable(leftEdgeCount: 2, left: [0, 2, 1], rightEdgeCount: 1, right: [0, 1, 0]),
-        AliasEdgeTable(leftEdgeCount: 1, left: [2, 1, 0], rightEdgeCount: 1, right: [2, 0, 0]),
-        AliasEdgeTable(leftEdgeCount: 1, left: [2, 1, 0], rightEdgeCount: 2, right: [2, 0, 1]),
-        AliasEdgeTable(leftEdgeCount: 2, left: [2, 1, 0], rightEdgeCount: 1, right: [2, 0, 0]),
-        AliasEdgeTable(leftEdgeCount: 1, left: [1, 0, 0], rightEdgeCount: 1, right: [1, 2, 0]),
-        AliasEdgeTable(leftEdgeCount: 1, left: [2, 1, 0], rightEdgeCount: 1, right: [0, 1, 0]),
-        AliasEdgeTable(leftEdgeCount: 1, left: [1, 0, 0], rightEdgeCount: 1, right: [2, 0, 0]),
-        AliasEdgeTable(leftEdgeCount: 1, left: [0, 2, 0], rightEdgeCount: 1, right: [0, 1, 0]),
-    ]
-
-    /// D_PolysetSetEdgeTable: chosen from how the three rows compare.
-    static func select(_ points: [3 of FinalVertex]) -> AliasEdgeTable {
-        let (first, second, third) = (points[0].y, points[1].y, points[2].y)
-        var index = 0
-        if first >= second {
-            if first == second { return tables[first < third ? 2 : 5] }
-            index = 1
-        }
-        if first == third { return tables[index != 0 ? 8 : 9] }
-        if second == third { return tables[index != 0 ? 10 : 11] }
-        if first > third { index += 2 }
-        if second > third { index += 4 }
-        return tables[index]
-    }
-}
-
-/// D_PolysetCalcGradients: how s, t, light and inverse depth change per pixel across and per row down.
-struct AliasGradients {
-    var lightX: Int32 = 0
-    var lightY: Int32 = 0
-    var sX: Int32 = 0
-    var sY: Int32 = 0
-    var tX: Int32 = 0
-    var tY: Int32 = 0
-    var depthX: Int32 = 0
-    var depthY: Int32 = 0
-    var sFractionX: Int32 = 0
-    var tFractionX: Int32 = 0
-    /// Whole texels to advance per pixel.
-    var texelStepX = 0
-
-    init() {}
-
-    init(points: [3 of FinalVertex], denominator: Int32, skinWidth: Int32) {
-        let (first, second, third) = (points[0], points[1], points[2])
-        let firstX = Float(first.x &- third.x)
-        let firstY = Float(first.y &- third.y)
-        let secondX = Float(second.x &- third.x)
-        let secondY = Float(second.y &- third.y)
-        let xInverse = Float(1.0 / Double(Float(denominator)))
-        let yInverse = -xInverse
-        func across(_ a: Int32, _ b: Int32) -> Float { (Float(b) * firstY - Float(a) * secondY) * xInverse }
-        func down(_ a: Int32, _ b: Int32) -> Float { (Float(b) * firstX - Float(a) * secondX) * yInverse }
-        let light = (first.light &- third.light, second.light &- third.light)
-        lightX = CMath.ceiling(across(light.0, light.1))
-        lightY = CMath.ceiling(down(light.0, light.1))
-        let s = (first.s &- third.s, second.s &- third.s)
-        sX = Int32(saturating: across(s.0, s.1))
-        sY = Int32(saturating: down(s.0, s.1))
-        let t = (first.t &- third.t, second.t &- third.t)
-        tX = Int32(saturating: across(t.0, t.1))
-        tY = Int32(saturating: down(t.0, t.1))
-        let depth = (first.depth &- third.depth, second.depth &- third.depth)
-        depthX = Int32(saturating: across(depth.0, depth.1))
-        depthY = Int32(saturating: down(depth.0, depth.1))
-        sFractionX = sX & 0xFFFF
-        tFractionX = tX & 0xFFFF
-        texelStepX = Int(skinWidth &* (tX >> 16) &+ (sX >> 16))
-    }
-}
+// The left-edge and span loops follow Raven's HeXen II d_polyse.c (D_RasterizeAliasPolySmooth's steps) and
+// d_polysa.asm (_D_PolysetScanLeftEdge, _D_PolysetDrawSpans8), which exists only as assembly; the reference is
+// the project's scalar translation, Reference/translated/d_polysa.c.
 
 /// The steps a left edge takes per row, whole and with the extra pixel (`d_*basestep`, `d_*extrastep`).
 private struct LeftEdgeSteps {
@@ -107,6 +23,25 @@ private struct LeftEdgeSteps {
         tFraction = t & 0xFFFF
         light = gradients.lightY &+ lightStepX &* across
         depth = gradients.depthY &+ gradients.depthX &* across
+    }
+}
+
+extension AliasSpanPackage {
+    /// One row down the left edge: the fractions' carries move the texel a column or a skin row on.
+    fileprivate mutating func advance(by steps: LeftEdgeSteps, skinWidth: Int32) {
+        destination += steps.destination
+        count &+= steps.count
+        texel += steps.texel
+        sFraction &+= steps.sFraction
+        texel += Int(sFraction >> 16)
+        sFraction &= 0xFFFF
+        tFraction &+= steps.tFraction
+        if tFraction & 0x10000 != 0 {
+            texel += Int(skinWidth)
+            tFraction &= 0xFFFF
+        }
+        light &+= steps.light
+        depth &+= steps.depth
     }
 }
 
@@ -140,25 +75,13 @@ extension AliasRasterizer {
         while height > 0 && written < packages.count {
             packages[written] = package
             written += 1
-            let steps = stepper.step() ? extra : base
-            package.destination += steps.destination
-            package.count &+= steps.count
-            package.texel += steps.texel
-            package.sFraction &+= steps.sFraction
-            package.texel += Int(package.sFraction >> 16)
-            package.sFraction &= 0xFFFF
-            package.tFraction &+= steps.tFraction
-            if package.tFraction & 0x10000 != 0 {
-                package.texel += Int(setup.skinWidth)
-                package.tFraction &= 0xFFFF
-            }
-            package.light &+= steps.light
-            package.depth &+= steps.depth
+            package.advance(by: stepper.step() ? extra : base, skinWidth: setup.skinWidth)
             height -= 1
         }
     }
 
-    /// D_PolysetDrawSpans8: each package's row from the left edge to the right edge, depth tested.
+    /// D_PolysetDrawSpans8: each package's row from the left edge to the right edge, depth tested. A span of
+    /// no pixels is skipped and one of exactly one pixel reads its package directly (`LExactlyOneLong`).
     mutating func drawPackages(from start: Int, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer) {
         var index = start
         let pixelCount = framebuffer.pixels.count
@@ -167,39 +90,68 @@ extension AliasRasterizer {
             let count = spanCount &- package.count
             spanCount &+= stepper.step() ? countExtraStep : stepper.baseStep
             if count > 0, package.destination >= 0, package.destination + Int(count) <= pixelCount {
-                drawSpan(package, count: Int(count), setup: setup, into: &framebuffer)
+                if count == 1 {
+                    drawSinglePixel(package, setup: setup, into: &framebuffer)
+                } else {
+                    drawSpan(package, count: Int(count), setup: setup, into: &framebuffer)
+                }
             }
             index += 1
         } while index < packages.count && packages[index].count != Self.endMarker
     }
 
-    @inline(__always)
+    // LExactlyOneLong: the depth is the high half of 1/z, compared as a signed 16-bit value.
+    private func drawSinglePixel(
+        _ package: AliasSpanPackage, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
+    ) {
+        let offset = package.destination
+        let depth = Int16(truncatingIfNeeded: package.depth >> 16)
+        guard depth >= framebuffer.depth[offset] else { return }
+        Self.plot(
+            .span, at: offset, depth: depth, texel: Self.texel(package.texel, setup: setup),
+            row: Int(package.light & 0xFF00), setup: setup, into: &framebuffer)
+    }
+
+    // LDrawLoop: three packed registers give results the portable C does not.
+    // - The t fraction rides in the high half of one register and the light in the low half, so the light wraps
+    //   at 16 bits and its carry adds 1 to the t fraction.
+    // - 1/z is rotated by 16 bits and stepped with an end-around carry: a carry out of the integer part adds 1
+    //   to the fraction. The depth test compares the low half, signed.
+    // - The s fraction sits in the high half; its carry and t's step the texel.
     private func drawSpan(
         _ package: AliasSpanPackage, count: Int, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
     ) {
+        let tStep = (gradients.tFractionX & 0xFFFF_0000) | (UInt32(bitPattern: gradients.lightX) & 0xFFFF)
+        let depthStep = Self.rotated(UInt32(bitPattern: gradients.depthX))
+        var tAndLight = (UInt32(bitPattern: package.tFraction) << 16) | (UInt32(bitPattern: package.light) & 0xFFFF)
+        var sFraction = UInt32(bitPattern: package.sFraction) << 16
+        var depth = Self.rotated(UInt32(bitPattern: package.depth))
         var texel = package.texel
-        var sFraction = package.sFraction
-        var tFraction = package.tFraction
-        var light = package.light
-        var depth = package.depth
-        let skinCount = setup.skin.count
-        for destination in package.destination..<(package.destination + count) {
-            if (depth >> 16) >= Int32(framebuffer.depth[destination]) {
-                let source = texel >= 0 && texel < skinCount ? Int(setup.skin[texel]) : 0
-                framebuffer.pixels[destination] = setup.colormap[source + Int(light & 0xFF00)]
-                framebuffer.depth[destination] = Int16(truncatingIfNeeded: depth >> 16)
+        let skinWidth = Int(setup.skinWidth)
+        for offset in package.destination..<(package.destination + count) {
+            let z = Int16(truncatingIfNeeded: depth)
+            if z >= framebuffer.depth[offset] {
+                Self.plot(
+                    .span, at: offset, depth: z, texel: Self.texel(texel, setup: setup), row: Int(tAndLight & 0xFF00),
+                    setup: setup, into: &framebuffer)
             }
-            depth &+= gradients.depthX
-            light &+= gradients.lightX
-            texel += gradients.texelStepX
-            sFraction &+= gradients.sFractionX
-            texel += Int(sFraction >> 16)
-            sFraction &= 0xFFFF
-            tFraction &+= gradients.tFractionX
-            if tFraction & 0x10000 != 0 {
-                texel += Int(setup.skinWidth)
-                tFraction &= 0xFFFF
-            }
+            let (nextT, tCarries) = tAndLight.addingReportingOverflow(tStep)
+            tAndLight = nextT
+            let (nextDepth, depthCarries) = depth.addingReportingOverflow(depthStep)
+            depth = nextDepth &+ (depthCarries ? 1 : 0)
+            let (nextS, sCarries) = sFraction.addingReportingOverflow(gradients.sFractionX)
+            sFraction = nextS
+            texel += gradients.texelStepX + (tCarries ? skinWidth : 0) + (sCarries ? 1 : 0)
         }
+    }
+
+    // `ror ebp,16`.
+    @inline(__always)
+    private static func rotated(_ value: UInt32) -> UInt32 { (value >> 16) | (value << 16) }
+
+    // The skin byte at a texel offset; outside the skin reads as 0, where the C would read other memory.
+    @inline(__always)
+    static func texel(_ offset: Int, setup: AliasDrawSetup) -> UInt8 {
+        offset >= 0 && offset < setup.skin.count ? setup.skin[offset] : 0
     }
 }

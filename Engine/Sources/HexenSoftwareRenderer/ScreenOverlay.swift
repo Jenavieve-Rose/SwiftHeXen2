@@ -15,6 +15,11 @@ struct OverlayState: Sendable {
     var centerPrintTime: Double = -1
     var centerText = ""
     var previousTime: Double?
+    /// The `rand()` stream Draw_FadeScreen draws from. In C it is the stream client effects share; the menus
+    /// that fade the screen are Phase 8's, which gives the fade the client's stream.
+    var fadeRandom = HexenRandomGenerator()
+    /// The loading skull's last frame (Draw_BeginDisc's `index`).
+    var discFrame = 0
 }
 
 /// How the status bar is drawn. The software renderer always draws WinQuake's bar; the Metal renderer can
@@ -46,6 +51,8 @@ package struct OverlayLayout: Sendable, Equatable {
     package var drawsBarBackgrounds = true
     /// The crosshair over the view, when `crosshair` is on.
     package var crosshair: CrosshairPlacement?
+    /// Draw the status bar. The parity capture leaves it out until Phase 8 ports HeXen II's (design doc D-24).
+    package var drawsStatusBar = true
 
     package init() {}
 }
@@ -55,6 +62,8 @@ package struct OverlayLayout: Sendable, Equatable {
 package struct ScreenOverlay: Sendable {
     package internal(set) var pictures: PictureLibrary
     var state = OverlayState()
+    /// `mainTransTable` (`gfx/tinttab2.lmp`), shared with the 3D view's translucent writers.
+    var blendTable: [UInt8] = []
     package var layout = OverlayLayout()
 
     package init(pictures: PictureLibrary) {
@@ -63,8 +72,6 @@ package struct ScreenOverlay: Sendable {
 
     /// `scr_centertime`: seconds a centred message stays up.
     static let centerTime: Float = 2
-    /// `scr_printspeed`: finale characters revealed per second.
-    static let finalePrintSpeed: Double = 8
 
     /// The status bar, console and centred text over the finished 3D view, `lineAdjust` rows of bar high.
     package mutating func draw(
@@ -73,33 +80,16 @@ package struct ScreenOverlay: Sendable {
         consumePrintedText(hud)
         let frameTime = hud.time - (state.previousTime ?? hud.time)
         state.previousTime = hud.time
-        if hud.centerPrintTime != state.centerPrintTime || hud.centerText != state.centerText {
-            state.centerPrintTime = hud.centerPrintTime
-            state.centerText = hud.centerText
-            state.centerTimeRemaining = hud.centerText.isEmpty ? 0 : Self.centerTime
-        }
+        noteCenterPrint(hud)
         if state.console.lineWidth != (framebuffer.canvasWidth >> 3) - 2 {
             state.console.resize(toScreenWidth: framebuffer.canvasWidth)
         }
-        var bar = StatusBar(pictures: pictures, hud: hud, lines: lineAdjust)
-        bar.screenWidth = framebuffer.canvasWidth
-        bar.screenHeight = framebuffer.canvasHeight
-        bar.drawsBackgrounds = layout.drawsBarBackgrounds
+        let bar = statusBar(hud, lineAdjust: lineAdjust, canvas: framebuffer)
         if hud.intermission == 0, let view = layout.viewRect, layout.hudStyle == .classic {
             tileClear(
                 around: view, above: framebuffer.height - lineAdjust * framebuffer.overlayScale, into: &framebuffer)
         }
-        if let crosshair = layout.crosshair, let view = layout.viewRect {
-            // V_RenderView: Draw_Character with the '+' glyph's corner at the view's centre plus the offset.
-            // The view is in screen pixels; the glyph goes on the canvas.
-            let scale = framebuffer.overlayScale
-            let origin = framebuffer.canvasOrigin
-            let x = Int(Float((view.x + view.width / 2 - origin.x) / scale) + crosshair.x)
-            let y = Int(Float((view.y + view.height / 2 - origin.y) / scale) + crosshair.y)
-            if y > -8, y <= framebuffer.canvasHeight - 8 {
-                framebuffer.drawCharacter(UInt8(ascii: "+"), x: x, y: y, sheet: pictures.characters)
-            }
-        }
+        drawCrosshair(into: &framebuffer)
         // HeXen II's intermission screens 1-12 (SCREEN.C, SB_IntermissionOverlay) are drawn in phase 7; until
         // then any of them shows the scoreboard and the centre text.
         switch hud.intermission {
@@ -109,7 +99,9 @@ package struct ScreenOverlay: Sendable {
         default:
             drawPause(hud, into: &framebuffer)
             drawCenterText(hud, frameTime: frameTime, into: &framebuffer)
-            if consoleLines(hud, screenHeight: framebuffer.canvasHeight) != framebuffer.canvasHeight {
+            if layout.drawsStatusBar,
+                consoleLines(hud, screenHeight: framebuffer.canvasHeight) != framebuffer.canvasHeight
+            {
                 if layout.hudStyle == .modern {
                     bar.drawModern(into: &framebuffer)
                 } else {
@@ -121,6 +113,36 @@ package struct ScreenOverlay: Sendable {
         drawMenu(hud.screen.menu, into: &framebuffer)
     }
 
+    // The status bar for this frame, sized to the canvas.
+    private func statusBar(_ hud: HUDState, lineAdjust: Int, canvas: IndexedFramebuffer) -> StatusBar {
+        var bar = StatusBar(pictures: pictures, hud: hud, lines: lineAdjust)
+        bar.screenWidth = canvas.canvasWidth
+        bar.screenHeight = canvas.canvasHeight
+        bar.drawsBackgrounds = layout.drawsBarBackgrounds
+        return bar
+    }
+
+    // SCR_CenterPrint: a new message, or the same one sent again, starts its time over.
+    private mutating func noteCenterPrint(_ hud: HUDState) {
+        guard hud.centerPrintTime != state.centerPrintTime || hud.centerText != state.centerText else { return }
+        state.centerPrintTime = hud.centerPrintTime
+        state.centerText = hud.centerText
+        state.centerTimeRemaining = hud.centerText.isEmpty ? 0 : Self.centerTime
+    }
+
+    // V_RenderView: Draw_Character with the '+' glyph's corner at the view's centre plus the offset. The view
+    // is in screen pixels; the glyph goes on the canvas.
+    private func drawCrosshair(into framebuffer: inout IndexedFramebuffer) {
+        guard let crosshair = layout.crosshair, let view = layout.viewRect else { return }
+        let scale = framebuffer.overlayScale
+        let origin = framebuffer.canvasOrigin
+        let x = Int(Float((view.x + view.width / 2 - origin.x) / scale) + crosshair.x)
+        let y = Int(Float((view.y + view.height / 2 - origin.y) / scale) + crosshair.y)
+        if y > -8, y <= framebuffer.canvasHeight - 8 {
+            framebuffer.drawCharacter(UInt8(ascii: "+"), x: x, y: y, sheet: pictures.characters)
+        }
+    }
+
     /// The console's height in this screen's rows: the client counts it out of 200.
     func consoleLines(_ hud: HUDState, screenHeight: Int) -> Int {
         Int(Int32(saturating: hud.consoleHeight * (Float(screenHeight) / 200)))
@@ -128,7 +150,7 @@ package struct ScreenOverlay: Sendable {
 
     // SCR_TileClear: the back tile wherever the view and the bar leave the screen showing, in screen pixels.
     private func tileClear(around view: PixelRect, above bottom: Int, into framebuffer: inout IndexedFramebuffer) {
-        guard let tile = pictures.wadPicture("backtile") else { return }
+        guard let tile = pictures.loadedPicture(at: MenuPictures.backgroundTile) else { return }
         let width = framebuffer.width
         if view.y > 0 { framebuffer.tileScreen(tile, left: 0, top: 0, right: width, bottom: view.y) }
         if view.bottom < bottom {
@@ -158,32 +180,6 @@ package struct ScreenOverlay: Sendable {
             y: (framebuffer.canvasHeight - 48 - pause.height) / 2)
     }
 
-    // SCR_CheckDrawCenterString and SCR_DrawCenterString: lines of up to 40 characters, centred; during an
-    // intermission the text types itself out.
-    private mutating func drawCenterText(
-        _ hud: HUDState, frameTime: Double, into framebuffer: inout IndexedFramebuffer
-    ) {
-        state.centerTimeRemaining = Float(Double(state.centerTimeRemaining) - frameTime)
-        guard state.centerTimeRemaining > 0 || hud.intermission != 0 else { return }
-        let text = hud.centerText.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }
-        let lineCount = text.count { $0 == UInt8(ascii: "\n") } + 1
-        var remaining =
-            hud.intermission != 0
-            ? Int(Int32(saturating: Self.finalePrintSpeed * (hud.time - hud.centerPrintTime))) : 9999
-        var y = lineCount <= 4 ? Int(Int32(saturating: Double(framebuffer.canvasHeight) * 0.35)) : 48
-        for line in text.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false) {
-            let shown = line.prefix(40)
-            var x = (framebuffer.canvasWidth - shown.count * 8) / 2
-            for character in shown {
-                framebuffer.drawCharacter(character, x: x, y: y, sheet: pictures.characters)
-                if remaining == 0 { return }
-                remaining -= 1
-                x += 8
-            }
-            y += 8
-        }
-    }
-
     // SCR_DrawConsole: the console while it is down, otherwise the notify lines.
     private func drawConsoleOrNotify(_ hud: HUDState, notifyTime: Double, into framebuffer: inout IndexedFramebuffer) {
         if hud.consoleHeight != 0 {
@@ -204,6 +200,7 @@ extension SoftwareRenderer {
     func drawOverlay(_ hud: HUDState, lineAdjust: Int, viewRect: PixelRect?) {
         screenOverlay.layout.viewRect = viewRect
         screenOverlay.layout.crosshair = settings.crosshair
+        screenOverlay.layout.drawsStatusBar = settings.drawsStatusBar
         screenOverlay.draw(hud, lineAdjust: lineAdjust, notifyTime: settings.notifyTime, into: &framebuffer)
     }
 }

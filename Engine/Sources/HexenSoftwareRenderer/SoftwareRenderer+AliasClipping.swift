@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Triangle clipping follows id Software's WinQuake r_aclip.c (R_Alias_clip_z, R_Alias_clip_left and its
-// siblings, R_AliasClip, R_AliasClipTriangle).
+// Triangle clipping follows Raven's HeXen II r_aclip.c (R_Alias_clip_z, R_Alias_clip_left and its siblings,
+// R_AliasClip, R_AliasClipTriangle), unchanged from WinQuake but for the dispatch to the draw mode, which
+// drawAliasTriangle's setup carries.
 import HexenAssets
 import HexenFoundation
 

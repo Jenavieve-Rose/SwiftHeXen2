@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The 2D primitives follow id Software's WinQuake draw.c (Draw_Character, Draw_String, Draw_Pic,
-// Draw_TransPic, Draw_TransPicTranslate, Draw_ConsoleBackground, Draw_TileClear, Draw_Fill, Draw_FadeScreen).
+// The 2D primitives follow Raven's HeXen II DRAW.C (Draw_Character with its 512 glyphs, Draw_String) and id
+// Software's WinQuake draw.c (Draw_Pic, Draw_TransPic, Draw_TransPicTranslate, Draw_ConsoleBackground,
+// Draw_TileClear, Draw_Fill); IndexedFramebuffer+HexenDrawing.swift has the ones HeXen II added or changed.
 // Where C stops with Sys_Error on bad coordinates, these draw nothing.
 import HexenAssets
 
@@ -8,12 +9,17 @@ extension IndexedFramebuffer {
     /// Palette index 255, which masked pictures leave undrawn.
     public static let transparentIndex: UInt8 = 255
 
-    /// Draw_Character: one glyph of the character sheet; its index 0 pixels are transparent.
+    /// Draw_Character passed a C `char`, as Draw_String, the console input line and the chat line pass one:
+    /// `char` is signed, so a byte of 128 or more becomes glyph `byte + 256` once Draw_Character keeps nine bits.
     public mutating func drawCharacter(_ character: UInt8, x: Int, y: Int, sheet: [UInt8]) {
+        drawGlyph(character < 128 ? Int(character) : Int(character) + 256, x: x, y: y, sheet: sheet)
+    }
+
+    /// Draw_Character: glyph `glyph & 511` of the character sheet; its index 0 pixels are transparent.
+    public mutating func drawGlyph(_ glyph: Int, x: Int, y: Int, sheet: [UInt8]) {
         guard y > -8, y <= canvasHeight - 8, x >= 0, x <= canvasWidth - 8 else { return }
-        let glyph = Int(character)
         if overlayScale > 1 {
-            let corner = (glyph >> 4) * 1024 + (glyph & 15) * 8
+            let corner = PictureLibrary.characterOrigin(glyph)
             for row in max(0, -y)..<8 {
                 for column in 0..<8 {
                     let texel = sheet[corner + row * PictureLibrary.characterSheetSize + column]
@@ -22,7 +28,7 @@ extension IndexedFramebuffer {
             }
             return
         }
-        var source = (glyph >> 4) * 1024 + (glyph & 15) * 8
+        var source = PictureLibrary.characterOrigin(glyph)
         var top = y
         var rows = 8
         if y < 0 {
@@ -123,16 +129,6 @@ extension IndexedFramebuffer {
         }
     }
 
-    /// Draw_FadeScreen: blacks out three pixels in four in a staggered pattern, behind a menu.
-    public mutating func fadeScreen() {
-        for row in 0..<height {
-            let kept = (row & 1) << 1
-            for column in 0..<width where column & 3 != kept {
-                pixels[row * width + column] = 0
-            }
-        }
-    }
-
     /// Draw_ConsoleBackground: the bottom `lines` rows of the console picture across the top of the screen.
     public mutating func drawConsoleBackground(_ background: IndexedImage, lines canvasLines: Int) {
         // The picture is stretched to the screen anyway, so a scaled canvas draws it at full resolution; a
@@ -214,7 +210,7 @@ extension IndexedFramebuffer {
 
     /// One canvas pixel as an `overlayScale`-square block of screen pixels.
     @inline(__always)
-    private mutating func plot(_ x: Int, _ y: Int, _ index: UInt8) {
+    mutating func plot(_ x: Int, _ y: Int, _ index: UInt8) {
         let scale = overlayScale
         let origin = canvasOrigin
         let left = origin.x + x * scale

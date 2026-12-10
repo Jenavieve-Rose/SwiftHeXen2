@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Follows id Software's WinQuake menu.c (M_Draw, M_DrawPic, M_DrawTransPic, M_DrawCharacter) and draw.c
-// (Draw_FadeScreen, Draw_ConsoleBackground).
+// (Draw_ConsoleBackground), and Raven's HeXen II DRAW.C (Draw_FadeScreen).
 import HexenAssets
 import HexenClient
 
@@ -13,7 +13,7 @@ extension ScreenOverlay {
         for step in menu {
             switch step {
             case .fadeScreen:
-                framebuffer.fadeScreen()
+                framebuffer.fadeScreen(table: blendTable, random: &state.fadeRandom)
             case .consoleBackground:
                 if let background = pictures.loadedPicture(at: PictureLibrary.consoleBackground) {
                     framebuffer.drawConsoleBackground(background, lines: framebuffer.canvasHeight)

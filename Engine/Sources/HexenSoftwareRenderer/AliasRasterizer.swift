@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The affine triangle rasterizer follows id Software's WinQuake d_polyse.c (D_DrawNonSubdiv,
-// D_PolysetSetEdgeTable, D_RasterizeAliasPolySmooth, D_PolysetCalcGradients, D_PolysetScanLeftEdge,
-// D_PolysetSetUpForLineScan, D_PolysetDrawSpans8) and mathlib.c (FloorDivMod, whose results adivtab.h caches).
+// The affine triangle rasterizer follows Raven's HeXen II d_polyse.c (D_PolysetSetEdgeTable,
+// D_RasterizeAliasPolySmooth, D_PolysetSetUpForLineScan), mathlib.c (FloorDivMod, whose results adivtab.h
+// caches) and d_polysa.asm (D_DrawNonSubdiv, D_PolysetCalcGradients, D_PolysetScanLeftEdge,
+// D_PolysetDrawSpans8), which exists only as assembly: the reference is the project's scalar translation,
+// Reference/translated/d_polysa.c.
 
 /// One row of a triangle as the left edge leaves it (`spanpackage_t`): where it starts and what it carries.
 struct AliasSpanPackage {
@@ -65,15 +67,16 @@ struct AliasRasterizer {
     /// `screenwidth`: bytes from one row of the framebuffer to the next.
     var rowWidth = ViewProjection.screenWidth
 
-    /// D_DrawNonSubdiv for one triangle: cull back faces by winding, fix the seam, then rasterize.
+    /// D_DrawNonSubdiv for one triangle: cull back faces by winding, fix the seam, then rasterize. The
+    /// assembly (Reference/translated/d_polysa.c) keeps the reciprocal of the area as a float in `d_xdenom`.
     mutating func drawSpans(
         _ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, facesFront: Bool, setup: AliasDrawSetup,
         into framebuffer: inout IndexedFramebuffer
     ) {
         let downward: Int32 = (first.y &- second.y) &* (first.x &- third.x)
-        let across: Int32 = (first.x &- second.x) &* (first.y &- third.y)
-        let denominator = downward &- across
-        guard denominator < 0 else { return }
+        let across: Int32 = (first.y &- third.y) &* (first.x &- second.x)
+        let area = downward &- across
+        guard area < 0 else { return }
         rowWidth = framebuffer.width
         points = [first, second, third]
         if !facesFront {
@@ -82,7 +85,8 @@ struct AliasRasterizer {
             }
         }
         let table = AliasEdgeTable.select(points)
-        gradients = AliasGradients(points: points, denominator: denominator, skinWidth: setup.skinWidth)
+        gradients = AliasGradients(
+            points: points, areaReciprocal: Float(1.0 / Double(area)), skinWidth: setup.skinWidth)
         rasterize(table, setup: setup, into: &framebuffer)
     }
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Vertex transformation and projection follow id Software's WinQuake r_alias.c (R_AliasTransformFinalVert,
+// Vertex transformation and projection follow Raven's HeXen II r_alias.c (R_AliasTransformFinalVert,
 // R_AliasTransformAndProjectFinalVerts, R_AliasProjectFinalVert, R_AliasPrepareUnclippedPoints,
-// R_AliasPreparePoints).
+// R_AliasPreparePoints). HeXen II fills each triangle's skin positions from its own texture-coordinate indices
+// just before drawing it, and draws one triangle per call.
 import HexenAssets
 import HexenClient
 import HexenFoundation
@@ -15,26 +16,30 @@ extension SoftwareRenderer {
             let point = SIMD3<Float>(packed.position)
             let camera = Self.apply(setup.transform, to: point)
             let inverse = Float(1.0 / Double(camera.z))
-            var vertex = skinVertex(model.textureCoordinates[index])
+            var vertex = FinalVertex()
             vertex.depth = Int32(saturating: inverse)
             vertex.x = Int32(saturating: camera.x * inverse + projection.xCenter)
             vertex.y = Int32(saturating: camera.y * inverse + projection.yCenter)
             vertex.light = vertexLight(packed.normalIndex, setup: setup)
             aliasState.finalVertices[index] = vertex
         }
-        if setup.subdivides {
-            aliasState.rasterizer.drawPoints(
-                aliasState.finalVertices[0..<model.vertexCount], setup: setup, view: projection.rect,
-                into: &framebuffer)
-        }
         for triangle in model.triangles {
-            drawAliasTriangle(
-                aliasState.finalVertices[triangle.vertexIndices.x], aliasState.finalVertices[triangle.vertexIndices.y],
-                aliasState.finalVertices[triangle.vertexIndices.z], facesFront: triangle.facesFront)
+            var corners: [3 of FinalVertex] = .init(repeating: FinalVertex())
+            for corner in 0..<3 {
+                corners[corner] = aliasState.finalVertices[triangle.vertexIndices[corner]]
+                let coordinate = model.textureCoordinates[triangle.textureCoordinateIndices[corner]]
+                Self.setSkinPosition(of: &corners[corner], to: coordinate)
+                corners[corner].flags = coordinate.isOnSeam ? .onSeam : []
+            }
+            if setup.subdivides {
+                aliasState.rasterizer.drawCorners(corners, setup: setup, into: &framebuffer)
+            }
+            drawAliasTriangle(corners[0], corners[1], corners[2], facesFront: triangle.facesFront)
         }
     }
 
-    /// The clipped path: project what lies past the near plane, then draw, skip or clip each triangle.
+    /// The clipped path: project what lies past the near plane, then draw, skip or clip each triangle. The seam
+    /// marker is added to a vertex's flags per triangle and never cleared, so it stays for later triangles.
     func drawClippedAlias(_ model: AliasModel, pose: AliasModel.Pose) {
         let setup = aliasState.setup
         for index in 0..<model.vertexCount {
@@ -42,10 +47,7 @@ extension SoftwareRenderer {
             let camera = Self.apply(setup.transform, to: SIMD3<Float>(packed.position))
             aliasState.viewVertices[index] = camera
             var vertex = aliasState.finalVertices[index]
-            let skin = skinVertex(model.textureCoordinates[index])
-            vertex.s = skin.s
-            vertex.t = skin.t
-            vertex.flags = skin.flags
+            vertex.flags = []
             vertex.light = vertexLight(packed.normalIndex, setup: setup)
             if camera.z < Self.aliasNearPlane {
                 vertex.flags.insert(.near)
@@ -57,11 +59,18 @@ extension SoftwareRenderer {
         }
         for triangle in model.triangles {
             let indices = triangle.vertexIndices
+            let firstFlags = aliasState.finalVertices[indices.x].flags
+            let shared = firstFlags.intersection(aliasState.finalVertices[indices.y].flags)
+                .intersection(aliasState.finalVertices[indices.z].flags)
+            if !shared.intersection(.anySide).isEmpty { continue }
+            for corner in 0..<3 {
+                let coordinate = model.textureCoordinates[triangle.textureCoordinateIndices[corner]]
+                Self.setSkinPosition(of: &aliasState.finalVertices[indices[corner]], to: coordinate)
+                if coordinate.isOnSeam { aliasState.finalVertices[indices[corner]].flags.insert(.onSeam) }
+            }
             let first = aliasState.finalVertices[indices.x]
             let second = aliasState.finalVertices[indices.y]
             let third = aliasState.finalVertices[indices.z]
-            let shared = first.flags.intersection(second.flags).intersection(third.flags)
-            if !shared.intersection(.anySide).isEmpty { continue }
             let combined = first.flags.union(second.flags).union(third.flags)
             if combined.intersection(.anySide).isEmpty {
                 drawAliasTriangle(first, second, third, facesFront: triangle.facesFront)
@@ -101,13 +110,10 @@ extension SoftwareRenderer {
         return flags
     }
 
-    // Skin coordinates in 16.16 (Mod_LoadAliasModel shifts them at load) and the seam marker.
-    private func skinVertex(_ coordinate: AliasModel.TextureCoordinate) -> FinalVertex {
-        var vertex = FinalVertex()
+    // Skin coordinates in 16.16: Mod_LoadAliasModel shifts them at load.
+    private static func setSkinPosition(of vertex: inout FinalVertex, to coordinate: AliasModel.TextureCoordinate) {
         vertex.s = Int32(truncatingIfNeeded: coordinate.s) << 16
         vertex.t = Int32(truncatingIfNeeded: coordinate.t) << 16
-        vertex.flags = coordinate.isOnSeam ? .onSeam : []
-        return vertex
     }
 
     // Lambert shading against the fixed light direction; only the dark side is shaded.
