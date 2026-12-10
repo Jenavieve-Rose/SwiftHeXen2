@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The draw list follows id Software's WinQuake r_main.c (R_RenderView_: world, brush entities, alias models
-// and sprites, view model, particles) and r_bsp.c (R_DrawBEntitiesOnList's culling and R_RotateBmodel).
+// The draw list follows Raven's HeXen II r_main.c (R_RenderView_: the world and brush entities, then
+// R_DrawEntitiesOnList's two passes of models and sprites, then R_EdgeDrawing (true) for translucent surfaces,
+// then the view model and particles) and r_bsp.c (R_DrawBEntitiesOnList's culling and R_RotateBmodel).
 import HexenAssets
 import HexenClient
 import HexenSoftwareRenderer
@@ -20,7 +21,10 @@ struct BrushDraw {
 struct ModelDraw {
     enum Kind { case alias, weapon, sprite }
     let kind: Kind
+    let rule: ModelDrawRule
     let texels: any MTLBuffer
+    /// The colormap an alias model is shaded through; sprites are unlit.
+    let colormap: (any MTLBuffer)?
     let vertexOffset: Int
     let vertexCount: Int
     let uniformOffset: Int
@@ -32,18 +36,27 @@ struct FramePlan {
     var stylesOffset = 0
     var lightsOffset = 0
     var skyOffset = 0
+    /// The world and brush entities' faces, translucent ones left out.
     var brushDraws: [BrushDraw] = []
-    var modelDraws: [ModelDraw] = []
+    /// Translucent faces: water, `*lowlight`, and every face of a `DRF_TRANSLUCENT` brush entity.
+    var translucentBrushDraws: [BrushDraw] = []
+    /// R_DrawEntitiesOnList's first pass: opaque alias models and sprites.
+    var opaqueModelDraws: [ModelDraw] = []
+    /// Its second pass, in list order: every other draw mode, and translucent sprites.
+    var blendedModelDraws: [ModelDraw] = []
+    var weaponDraw: ModelDraw?
     var particleOffset = 0
     var particleCount = 0
 
-    /// R_RenderView_'s order: world, brush entities, models and sprites, the weapon, then particles.
+    /// R_RenderView_'s order: world, brush entities, models and sprites in two passes, translucent surfaces,
+    /// the weapon, then particles.
     @MainActor
     static func build(
         _ frame: RenderFrame, view: FrameView, level: LevelResources, renderer: MetalRenderer, arena: UploadArena
     ) throws(MetalRendererError) -> FramePlan {
         var builder = FrameBuilder(
-            frame: frame, view: view, level: level, settings: renderer.settings, arena: arena)
+            frame: frame, view: view, level: level, settings: renderer.settings, tables: renderer.modelTables,
+            arena: arena)
         try builder.addSharedState()
         try builder.addBrushes()
         if renderer.settings.drawsEntities { try builder.addEntities() }
@@ -54,22 +67,28 @@ struct FramePlan {
 }
 
 /// Builds a `FramePlan`, appending every record the frame's draws read to the arena.
+@MainActor
 struct FrameBuilder {
     let frame: RenderFrame
     let view: FrameView
     let level: LevelResources
     let settings: RendererSettings
+    let tables: ModelTables
     let arena: UploadArena
     let worldToClip: simd_float4x4
     /// `drawList`, worked out once per frame.
     var entityList: [EntityPose] = []
     var plan = FramePlan()
 
-    init(frame: RenderFrame, view: FrameView, level: LevelResources, settings: RendererSettings, arena: UploadArena) {
+    init(
+        frame: RenderFrame, view: FrameView, level: LevelResources, settings: RendererSettings, tables: ModelTables,
+        arena: UploadArena
+    ) {
         self.frame = frame
         self.view = view
         self.level = level
         self.settings = settings
+        self.tables = tables
         self.arena = arena
         worldToClip = ClipSpace.worldToClip(camera: frame.camera, projection: view.projection)
         entityList = drawList
@@ -120,7 +139,8 @@ struct FrameBuilder {
         plan.stylesOffset = try arena.append(styles)
         let records = lights.map { light in
             LightRecord(
-                originRadius: SIMD4(light.origin, light.radius), minimumLight: SIMD4(light.minimumLight, 0, 0, 0))
+                originRadius: SIMD4(light.origin, light.radius),
+                minimumLight: SIMD4(light.minimumLight, light.isDark ? 1 : 0, 0, 0))
         }
         plan.lightsOffset = try arena.append(
             records.isEmpty ? [LightRecord(originRadius: .zero, minimumLight: .zero)] : records)

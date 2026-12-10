@@ -51,10 +51,10 @@
 <path d="M230,384 H323.5 Q327.5,384 327.5,388 V402 Q327.5,406 323.5,406 H230 Z" style="fill:var(--s3)"/>
 <text class="value" x="335.5" y="399.5">17  · 8 parked</text>
 <text class="label" x="218" y="433.5" text-anchor="end">HexenMetalRendererTests</text>
-<path d="M230,418 H306.29411764705884 Q310.29411764705884,418 310.29411764705884,422 V436 Q310.29411764705884,440 306.29411764705884,440 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="318.29411764705884" y="433.5">14  · 14 parked</text>
+<path d="M230,418 H317.7647058823529 Q321.7647058823529,418 321.7647058823529,422 V436 Q321.7647058823529,440 317.7647058823529,440 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="329.7647058823529" y="433.5">16  · 2 parked</text>
 <text class="label" x="218" y="467.5" text-anchor="end">HexenTestSupportTests</text>
 <path d="M230,452 H300.55882352941177 Q304.55882352941177,452 304.55882352941177,456 V470 Q304.55882352941177,474 300.55882352941177,474 H230 Z" style="fill:var(--s3)"/>
 <text class="value" x="312.55882352941177" y="467.5">13  </text>
-<text class="note" x="24" y="510">42 seeded tests expect Quake data. They are parked, not deleted, until their phase adapts them.</text>
+<text class="note" x="24" y="510">30 seeded tests expect Quake data. They are parked, not deleted, until their phase adapts them.</text>
 </svg>

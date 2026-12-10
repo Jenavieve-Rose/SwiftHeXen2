@@ -6,7 +6,7 @@ import HexenFoundation
 
 extension SurfaceFlags {
     /// Mod_LoadFaces: sky, liquids, `*BLACK` vis-breakers and the two translucent liquids.
-    static func loaded(textureNamed name: String) -> SurfaceFlags {
+    package static func loaded(textureNamed name: String) -> SurfaceFlags {
         if name.hasPrefix("sky") { return [.sky, .tiled] }
         guard name.hasPrefix("*") else { return [] }
         // `strncmp`, so only upper-case `*BLACK` (its extents are not widened like a liquid's).
@@ -22,7 +22,7 @@ extension SurfaceFlags {
 
     /// R_RenderFace and R_RenderBmodelFace: every face of a `DRF_TRANSLUCENT` entity is translucent, as is
     /// `*rtex078` while translucent water is on.
-    func resolved(for entity: EntityPose, translucentWater: Bool) -> SurfaceFlags {
+    package func resolved(for entity: EntityPose, translucentWater: Bool) -> SurfaceFlags {
         var flags = self
         if entity.drawFlags.isTranslucent || (translucentWater && contains(.translucentWater)) {
             flags.insert(.translucent)

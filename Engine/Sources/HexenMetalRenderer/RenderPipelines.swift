@@ -23,23 +23,35 @@ enum TargetFormat {
     static let veil = MTLPixelFormat.r16Uint
     static let object = MTLPixelFormat.r32Uint
     static let depth = MTLPixelFormat.depth32Float
+    /// The translucent pass's scratch: the nearest translucent face's depth at each pixel.
+    static let nearestTranslucent = MTLPixelFormat.r32Float
     static let presentation = MTLPixelFormat.bgra8Unorm
 }
 
 /// Every pipeline and depth state the renderer draws with, compiled once per device by the Metal 4 compiler.
 struct RenderPipelines {
     let world: any MTLRenderPipelineState
+    /// The translucent world pass: finding each pixel's nearest translucent face, then blending it.
+    let translucentDepth: any MTLRenderPipelineState
+    let translucentWorld: any MTLRenderPipelineState
     let model: any MTLRenderPipelineState
+    let modelBlend: any MTLRenderPipelineState
     let sprite: any MTLRenderPipelineState
+    let spriteBlend: any MTLRenderPipelineState
     let particle: any MTLRenderPipelineState
     let calibration: any MTLRenderPipelineState
     let compose: any MTLRenderPipelineState
     let present: any MTLRenderPipelineState
     let layoutProbe: any MTLComputePipelineState
+    let tintProbe: any MTLComputePipelineState
     /// Nearer wins and is written: the world, models and sprites.
     let depthLess: any MTLDepthStencilState
     /// Equal depth wins too: particles, which WinQuake draws over a surface at the same depth.
     let depthLessEqual: any MTLDepthStencilState
+    /// Tested, never written: translucent and special models and translucent sprites.
+    let depthLessReadOnly: any MTLDepthStencilState
+    /// Tested with equal depth winning, never written: the translucent world.
+    let depthLessEqualReadOnly: any MTLDepthStencilState
 
     init(device: any MTLDevice) throws(MetalRendererError) {
         let compiler: any MTL4Compiler
@@ -49,14 +61,23 @@ struct RenderPipelines {
             let source = MTL4LibraryDescriptor()
             source.source = ShaderSource.library
             source.name = "SwiftHeXen2"
+            let options = MTLCompileOptions()
+            options.preserveInvariance = true
+            source.options = options
             library = try compiler.makeLibrary(descriptor: source)
         } catch {
             throw .unavailable("the shader library: \(error)")
         }
         let build = PipelineBuilder(compiler: compiler, library: library)
         world = try build.scene(vertex: "worldVertex", fragment: "worldFragment")
+        translucentDepth = try build.scene(
+            vertex: "worldVertex", fragment: "translucentDepthFragment", writes: [.nearestTranslucent])
+        translucentWorld = try build.scene(
+            vertex: "worldVertex", fragment: "worldTranslucentFragment", writes: [.index, .nearestTranslucent])
         model = try build.scene(vertex: "modelVertex", fragment: "modelFragment")
+        modelBlend = try build.scene(vertex: "modelVertex", fragment: "modelBlendFragment")
         sprite = try build.scene(vertex: "spriteVertex", fragment: "spriteFragment")
+        spriteBlend = try build.scene(vertex: "spriteVertex", fragment: "spriteBlendFragment")
         particle = try build.scene(vertex: "particleVertex", fragment: "particleFragment")
         calibration = try build.scene(vertex: "calibrationVertex", fragment: "calibrationFragment")
         compose = try build.render(vertex: "screenVertex", fragment: "composeFragment") {
@@ -67,16 +88,19 @@ struct RenderPipelines {
             $0.colorAttachments[0].pixelFormat = TargetFormat.presentation
         }
         layoutProbe = try build.compute(function: "layoutProbe")
+        tintProbe = try build.compute(function: "tintProbe")
         depthLess = try Self.depthState(device, compare: .less)
         depthLessEqual = try Self.depthState(device, compare: .lessEqual)
+        depthLessReadOnly = try Self.depthState(device, compare: .less, writes: false)
+        depthLessEqualReadOnly = try Self.depthState(device, compare: .lessEqual, writes: false)
     }
 
-    private static func depthState(_ device: any MTLDevice, compare: MTLCompareFunction) throws(MetalRendererError)
-        -> any MTLDepthStencilState
+    private static func depthState(_ device: any MTLDevice, compare: MTLCompareFunction, writes: Bool = true)
+        throws(MetalRendererError) -> any MTLDepthStencilState
     {
         let descriptor = MTLDepthStencilDescriptor()
         descriptor.depthCompareFunction = compare
-        descriptor.isDepthWriteEnabled = true
+        descriptor.isDepthWriteEnabled = writes
         guard let state = device.makeDepthStencilState(descriptor: descriptor) else {
             throw .unavailable("a depth state")
         }
@@ -90,11 +114,23 @@ private struct PipelineBuilder {
     let compiler: any MTL4Compiler
     let library: any MTLLibrary
 
-    // The scene's pipelines write a palette index and an object ID; the pass adds the depth buffer.
-    func scene(vertex: String, fragment: String) throws(MetalRendererError) -> any MTLRenderPipelineState {
+    /// The scene pass's colour attachments, in order.
+    enum SceneAttachment: Int, CaseIterable {
+        case index, object, nearestTranslucent
+    }
+
+    // The scene's pipelines write a palette index and an object ID unless told otherwise; only the translucent
+    // pass writes its scratch depth. The pass adds the depth buffer.
+    func scene(vertex: String, fragment: String, writes: Set<SceneAttachment> = [.index, .object])
+        throws(MetalRendererError) -> any MTLRenderPipelineState
+    {
         try render(vertex: vertex, fragment: fragment) {
             $0.colorAttachments[0].pixelFormat = TargetFormat.index
             $0.colorAttachments[1].pixelFormat = TargetFormat.object
+            $0.colorAttachments[2].pixelFormat = TargetFormat.nearestTranslucent
+            for attachment in SceneAttachment.allCases where !writes.contains(attachment) {
+                $0.colorAttachments[attachment.rawValue].writeMask = []
+            }
         }
     }
 

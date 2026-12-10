@@ -7,7 +7,7 @@ import HexenFoundation
 
 /// How an alias model's texels reach the screen. Each mode was a separate copy of the triangle assembly that
 /// differs only in what happens once a pixel passes the depth test.
-enum AliasDrawMode: Sendable {
+package enum AliasDrawMode: Sendable {
     /// d_polysa.asm: lit texels, depth written.
     case opaque
     /// d_polysa2.asm (`DRF_TRANSLUCENT`): colour 0 is a hole; the lit texel blends through `mainTransTable`;
@@ -23,7 +23,7 @@ enum AliasDrawMode: Sendable {
 
     /// r_alias.c's precedence: the model's special translucency, then the entity's translucency, then the
     /// model's transparency and holes.
-    init(modelFlags: ModelFlags, drawFlags: DrawFlags) {
+    package init(modelFlags: ModelFlags, drawFlags: DrawFlags) {
         if modelFlags.contains(.specialTranslucent) {
             self = .specialTranslucent
         } else if drawFlags.isTranslucent {
@@ -38,7 +38,7 @@ enum AliasDrawMode: Sendable {
     }
 
     /// R_DrawEntitiesOnList draws every model that is not opaque in a second pass, after the opaque ones.
-    var drawsInSecondPass: Bool { self != .opaque }
+    package var drawsInSecondPass: Bool { self != .opaque }
 }
 
 /// Where a pixel comes from. The holey and transparent copies write depth at different moments on the two

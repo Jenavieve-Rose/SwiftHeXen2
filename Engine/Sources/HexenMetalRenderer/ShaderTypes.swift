@@ -2,6 +2,7 @@
 // Records the GPU reads. Each mirrors a struct of the same name in `ShaderSource.declarations`; only
 // SIMD4, SIMD2, 32-bit scalars and float4x4 are used, so Swift and MSL agree on size and alignment, and
 // the layout test checks every offset.
+import HexenSoftwareRenderer
 import simd
 
 /// A world or brush-model vertex: its position, its texture position in mip-0 texels and its face.
@@ -30,6 +31,8 @@ enum FaceKind: Int32 {
     case lit = 0
     case sky = 1
     case turbulent = 2
+    /// `SURF_DRAWBLACK` (`*BLACK` textures): palette index 0, unlit.
+    case black = 3
 }
 
 /// What changes about a face from frame to frame: the texture of its animation, its mip level and the
@@ -48,7 +51,8 @@ struct TextureRecord: Sendable, Equatable {
     var padding: SIMD2<UInt32> = .zero
 }
 
-/// A dynamic light: origin and radius, then the light it adds outside the radius.
+/// A dynamic light: origin and radius (negative darkens), then the light it adds outside the radius and 1 for
+/// an `EF_DARKLIGHT` light, which subtracts.
 struct LightRecord: Sendable, Equatable {
     var originRadius: SIMD4<Float>
     var minimumLight: SIMD4<Float>
@@ -73,8 +77,18 @@ struct SceneUniforms: Sendable {
 /// One brush model draw: its transform and the object kind its faces report.
 struct DrawUniforms: Sendable {
     var modelToClip: simd_float4x4
-    /// Object ID base (kind in the top byte), then the first face of the model, whose `FaceFrame` comes first.
+    /// Object ID base (kind in the top byte), the first face of the model (whose `FaceFrame` comes first),
+    /// `BrushDrawOptions`, and the shade every lightmap sample takes when the entity is lit at a fixed level.
     var identity: SIMD4<UInt32>
+}
+
+/// How a brush draw departs from the world's own lighting and blending (`DrawUniforms.identity.z`).
+struct BrushDrawOptions: OptionSet, Sendable {
+    let rawValue: UInt32
+    /// R_BuildLightMap's `drawflags & 1` test: every sample is the fixed shade in `identity.w`.
+    static let fixedLight = BrushDrawOptions(rawValue: 1)
+    /// Turbulent faces of the translucent pass are written, not blended: `r_transwater` is off.
+    static let opaqueTurbulence = BrushDrawOptions(rawValue: 2)
 }
 
 /// An alias model or sprite vertex in model space, with its skin position and light.
@@ -88,23 +102,46 @@ struct ModelVertex: Sendable, Equatable {
 /// One alias model or sprite draw.
 struct ModelUniforms: Sendable {
     var modelToClip: simd_float4x4
-    /// Skin width and height, `ModelSkinFlags`, and the player's colours plus one (0 for none).
+    /// Skin width and height, then the `ModelDrawRule`; the last is unused.
     var skin: SIMD4<UInt32>
     /// Object ID; the rest is unused.
     var identity: SIMD4<UInt32>
 }
 
-/// How a model's skin is read (`ModelUniforms.skin.z`).
-struct ModelSkinFlags: OptionSet, Sendable {
-    let rawValue: UInt32
-    /// Index 255 is transparent (sprites).
-    static let masked = ModelSkinFlags(rawValue: 1)
-    /// Shaded through the colormap by the vertex light (alias models).
-    static let lit = ModelSkinFlags(rawValue: 2)
+/// What a model's pixel does once it passes the depth test (`ModelUniforms.skin.z`): HeXen II's five alias
+/// draw modes, of which sprites use the opaque and translucent ones.
+enum ModelDrawRule: UInt32, Sendable {
+    /// Lit texel written, depth written. A sprite's index 255 is a hole.
+    case opaque = 0
+    /// `EF_HOLEY`: index 0 is a hole; the rest as opaque.
+    case holey = 1
+    /// `EF_TRANSPARENT`: index 0 is a hole; odd texels blend their lit colour, even ones are written.
+    case transparent = 2
+    /// `DRF_TRANSLUCENT`: index 0 (255 on a sprite) is a hole; the lit texel blends through `mainTransTable`
+    /// and depth is not written.
+    case translucent = 3
+    /// `EF_SPECIAL_TRANS`: index 0 is a hole; the unlit texel blends through `transTable`; no depth write.
+    case specialTranslucent = 4
+
+    init(_ mode: AliasDrawMode) {
+        switch mode {
+        case .opaque: self = .opaque
+        case .holey: self = .holey
+        case .transparent: self = .transparent
+        case .translucent: self = .translucent
+        case .specialTranslucent: self = .specialTranslucent
+        }
+    }
+
+    /// The rules that read the pixel below, through programmable blending.
+    var blends: Bool { self == .transparent || self == .translucent || self == .specialTranslucent }
+
+    /// The rules that leave the depth buffer as it was.
+    var writesDepth: Bool { self != .translucent && self != .specialTranslucent }
 }
 
 /// A particle square already placed on screen: centre x and y in render pixels, depth and side length;
-/// then its palette index and object ID.
+/// then its colour (a palette index, translucent when bits 8 to 15 are set) and object ID.
 struct ScreenPoint: Sendable, Equatable {
     var placement: SIMD4<Float>
     var color: SIMD4<UInt32>

@@ -8,12 +8,14 @@ import HexenSoftwareRenderer
 import HexenTestSupport
 import Metal
 
-/// What the Metal tests need: a GPU, and the retail data the renderer's pictures and colormap come from.
+/// What the Metal tests need: a GPU, HeXen II's retail data, and the reference demos the C engine records
+/// (`Scripts/parity.sh`, design doc D-13).
 enum MetalTestSupport {
-    static var isAvailable: Bool { SeededQuakeData.isAvailable && MTLCreateSystemDefaultDevice() != nil }
+    static var isAvailable: Bool { RetailData.isAvailable && MTLCreateSystemDefaultDevice() != nil }
+    static var hasDemos: Bool { isAvailable && ReferenceDemos.isAvailable }
 
     static func assets() throws -> GameAssets {
-        guard let directory = SeededQuakeData.directory else { throw MetalRendererError.unavailable("retail data") }
+        guard let directory = RetailData.directory else { throw MetalRendererError.unavailable("retail data") }
         return try GameAssets(directory: directory)
     }
 
@@ -22,9 +24,10 @@ enum MetalTestSupport {
         (0..<256).flatMap { [palette.colors[$0].x, palette.colors[$0].y, palette.colors[$0].z] }
     }
 
-    /// Plays a retail demo at 60 frames a second, handing each frame to `body` until it returns false.
+    /// Plays a reference demo at 60 frames a second, handing each frame to `body` until it returns false.
     static func playDemo(_ name: String, assets: GameAssets, _ body: (RenderFrame) throws -> Bool) throws {
-        var player = try DemoPlayer(assets: assets, demoNamed: name)
+        let recording = try DemoRecording(data: try ReferenceDemos.data(name), name: name + ".dem")
+        var player = DemoPlayer(assets: assets, recording: recording)
         var clock = HostClock()
         while player.ending == nil {
             _ = clock.advance(by: 1 / 60)

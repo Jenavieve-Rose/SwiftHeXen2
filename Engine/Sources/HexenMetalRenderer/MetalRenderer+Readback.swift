@@ -104,3 +104,32 @@ extension MetalRenderer {
         return Self.values(buffer, count: count)
     }
 }
+
+extension MetalRenderer {
+    /// Runs the `tintProbe` kernel: every entry of `mainTransTable` and `transTable` as the GPU's blends read
+    /// them, row by row. Waits for the GPU.
+    package func probeTintTables() throws(MetalRendererError) -> (surfaces: [UInt8], models: [UInt8]) {
+        let side = 256
+        let buffer = try readBuffer(2 * side * side, label: "Tint probe")
+        let arguments = try device.makeArgumentTable(buffers: 1, textures: 2, label: "Tint probe")
+        arguments.bind(buffer, at: 0)
+        arguments.bind(modelTables.surfaceTints, at: 0)
+        arguments.bind(modelTables.modelTints, at: 1)
+        let resident = try ResidencyGroup(device: device, label: "Tint probe")
+        resident.add([buffer])
+        try commands.runAndWait(label: "Tint probe", residency: [resident.prepared, residency.prepared]) {
+            commandBuffer throws(MetalRendererError) in
+            guard let encoder = commandBuffer.makeComputeCommandEncoder() else {
+                throw .unavailable("a tint probe encoder")
+            }
+            encoder.setComputePipelineState(pipelines.tintProbe)
+            encoder.setArgumentTable(arguments)
+            encoder.dispatchThreads(
+                threadsPerGrid: MTLSize(width: side, height: side, depth: 1),
+                threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
+            encoder.endEncoding()
+        }
+        let values: [UInt8] = Self.values(buffer, count: 2 * side * side)
+        return (Array(values[..<(side * side)]), Array(values[(side * side)...]))
+    }
+}

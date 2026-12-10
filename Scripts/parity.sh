@@ -24,7 +24,9 @@
 # runs with its own server (the 120-tick opening; a run that fights, dies, restarts and leaves for Barbican;
 # a trip to Barbican and back through the hub with changelevel2; and a walk up to spiders that see the lit
 # player and bite) and `hexentool play` plays them too; every host frame's player state, view-model light
-# and every trigger contact is compared (T6.4 to T6.6, chunk 6.7).
+# and every trigger contact is compared (T6.4 to T6.6, chunk 6.7). Phase 7 adds no C comparison: the C engine
+# has no GPU path, so the Metal renderer is compared with the Swift software renderer that these checks prove
+# (`swift test`, T7.1 to T7.5).
 # Each later phase that proves parity adds its comparison here, in phase order.
 #
 # Needs the retail data (SWIFTHEXEN2_DATA, or GameData/data1 beside the project): the original

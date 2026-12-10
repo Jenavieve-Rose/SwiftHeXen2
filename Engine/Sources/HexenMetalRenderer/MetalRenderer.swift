@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The frame follows id Software's WinQuake view.c (V_RenderView), r_main.c (R_RenderView_, R_SetupFrame) and
+// The frame follows Raven's HeXen II view.c (V_RenderView), r_main.c (R_RenderView_, R_SetupFrame) and
 // screen.c (SCR_UpdateScreen): the 3D view, then the 2D layer over it, then the palette to the screen.
 import HexenAssets
 import HexenClient
@@ -42,7 +42,7 @@ public enum FrameOutcome: Sendable, Equatable {
     case noDrawable
 }
 
-/// WinQuake's renderer on the GPU: draws the same `RenderFrame` the software renderer draws, in palette
+/// HeXen II's renderer on the GPU: draws the same `RenderFrame` the software renderer draws, in palette
 /// indices, and shows it through the frame's palette.
 ///
 /// Frames go to the GPU through the Metal 4 command API (`GPUCommands`). Up to `FrameSlots.count` frames are in
@@ -68,6 +68,8 @@ public final class MetalRenderer {
     let surfaceRipple: any MTLBuffer
     let screenRipple: any MTLBuffer
     var overlay: ScreenOverlay
+    /// The tint tables, model colormaps and far-skin choices.
+    let modelTables: ModelTables
     var targets: SceneTargets?
     /// The level being drawn; a new level replaces it and the old one's buffers go when its frames complete.
     private(set) var level: LevelResources?
@@ -90,13 +92,17 @@ public final class MetalRenderer {
         screenRipple = try device.makeSharedBuffer(
             tables.screen.map { Int32(truncatingIfNeeded: $0) }, label: "Screen ripple")
         residency.add([colormap, surfaceRipple, screenRipple])
-        vertexArguments = try device.makeArgumentTable(buffers: 2, textures: 0, label: "Vertex arguments")
-        fragmentArguments = try device.makeArgumentTable(buffers: 12, textures: 2, label: "Fragment arguments")
+        vertexArguments = try device.makeArgumentTable(buffers: 3, textures: 0, label: "Vertex arguments")
+        fragmentArguments = try device.makeArgumentTable(buffers: 12, textures: 4, label: "Fragment arguments")
+        let pictures: PictureLibrary
         do {
-            overlay = ScreenOverlay(pictures: try PictureLibrary(assets: assets))
+            pictures = try PictureLibrary(assets: assets)
         } catch {
             throw .unavailable("the 2D layer's pictures: \(error)")
         }
+        overlay = ScreenOverlay(pictures: pictures)
+        overlay.blendTable = AliasTintTables(assets: assets).surfaces
+        modelTables = try ModelTables(assets: assets, pictures: pictures, device: device, residency: residency)
     }
 
     /// Bytes the current level holds on the GPU.

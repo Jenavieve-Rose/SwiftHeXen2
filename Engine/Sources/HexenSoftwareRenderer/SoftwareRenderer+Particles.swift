@@ -15,24 +15,9 @@ extension SoftwareRenderer {
         let axes = ParticleAxes(
             right: view.right * projection.xScaleShrink, up: view.up * projection.yScaleShrink,
             forward: view.forward)
-        let flakeOffsets: [5 of SIMD3<Float>] = [.zero, view.right, view.up, -view.right, -view.up]
-        // By index: an iterator over the array allocates per element in unoptimised builds.
         for index in particles.indices {
-            let particle = particles[index]
-            switch particle.shape {
-            case .dot:
-                drawParticle(at: particle.origin, color: particle.color, axes: axes)
-            case .streak(let step):
-                var origin = particle.origin
-                for point in 0..<5 {
-                    if point > 0 { origin += step }
-                    drawParticle(at: origin, color: particle.color, axes: axes)
-                }
-            case .flake(let dots):
-                for point in 0..<min(dots, flakeOffsets.count) {
-                    let origin = point == 0 ? particle.origin : particle.origin + flakeOffsets[point]
-                    drawParticle(at: origin, color: particle.color, axes: axes)
-                }
+            for origin in particles[index].drawnOrigins(right: view.right, up: view.up) {
+                drawParticle(at: origin, color: particles[index].color, axes: axes)
             }
         }
     }
@@ -82,4 +67,22 @@ private struct ParticleAxes {
     let right: SIMD3<Float>
     let up: SIMD3<Float>
     let forward: SIMD3<Float>
+}
+
+extension Particle {
+    /// R_DrawParticles' points for one particle: rain is a streak of five, snow up to five around the flake
+    /// (one unit right, up, left and down of it), anything else one point.
+    package func drawnOrigins(right: SIMD3<Float>, up: SIMD3<Float>) -> [SIMD3<Float>] {
+        switch shape {
+        case .dot:
+            return [origin]
+        case .streak(let step):
+            var points = [origin]
+            for _ in 1..<5 { points.append(points[points.count - 1] + step) }
+            return points
+        case .flake(let dots):
+            let offsets = [SIMD3<Float>.zero, right, up, -right, -up]
+            return offsets.prefix(min(dots, offsets.count)).map { origin + $0 }
+        }
+    }
 }

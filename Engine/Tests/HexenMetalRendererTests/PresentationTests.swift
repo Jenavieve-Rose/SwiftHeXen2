@@ -8,11 +8,11 @@ import Testing
 
 @testable import HexenMetalRenderer
 
-/// T7.3 and A7.1: what reaches the screen is the palette's colour for each index, and the records Swift
-/// hands the GPU have the layout the shader compiler gives them.
+/// T7.3 and A7.1: what reaches the screen is the palette's colour for each index, every blend reads the tint
+/// tables HeXen II loads, and the records Swift hands the GPU have the layout the shader compiler gives them.
 @Suite(
     "Metal presentation and layouts", .tags(.retailData),
-    .disabled("Needs Phase 7: seeded from SwiftQuake, expects Quake retail data"))
+    .enabled(if: MetalTestSupport.isAvailable))
 @MainActor
 struct PresentationTests {
     @Test("T7.3: all 256 palette entries read back from the drawable")
@@ -40,6 +40,18 @@ struct PresentationTests {
             }
         }
         #expect(wrong.isEmpty, "entries shown in the wrong colour: \(wrong)")
+    }
+
+    @Test("T7.3: all 131,072 tint-table entries read back through the GPU's blend lookup")
+    func tintTableReadBack() throws {
+        let assets = try MetalTestSupport.assets()
+        let probed = try CalibrationRoomTests.renderer().probeTintTables()
+        let surfaces = try assets.tintTable(at: TintTable.surfacePath).entries
+        let models = try assets.tintTable(at: TintTable.particlePath).entries
+        #expect(surfaces.count == 65_536 && models.count == 65_536)
+        #expect(zip(probed.surfaces, surfaces).count(where: { $0 != $1 }) == 0, "mainTransTable entries differ")
+        #expect(zip(probed.models, models).count(where: { $0 != $1 }) == 0, "transTable entries differ")
+        #expect(probed.surfaces.count == 65_536 && probed.models.count == 65_536)
     }
 
     @Test("A7.1: Swift and MSL agree on every record's size, alignment and field offsets")

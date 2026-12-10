@@ -12,7 +12,7 @@ import Testing
 
 @Suite(
     "Metal display options", .tags(.retailData),
-    .disabled("Needs Phase 7: seeded from SwiftQuake, expects Quake retail data"))
+    .enabled(if: MetalTestSupport.hasDemos))
 @MainActor
 struct DisplayOptionsTests {
     private static func layout(_ width: Int, _ height: Int, fill: Bool) -> PresentationLayout {
@@ -55,8 +55,21 @@ struct DisplayOptionsTests {
         #expect(size.width == 640 && size.height == 360)
     }
 
-    @Test("Every HUD style draws demo1 filling a 16:9 window", arguments: HUDStyle.allCases)
+    @Test(
+        "The classic and translucent HUD styles draw demo1 filling a 16:9 window",
+        arguments: [HUDStyle.classic, .translucent])
     func stylesDraw(style: HUDStyle) throws {
+        try drawsFillingTheWindow(style)
+    }
+
+    @Test(
+        "The modern HUD style draws demo1 filling a 16:9 window",
+        .disabled("Needs Phase 8: the modern HUD's see-through strips are Quake's; HeXen II's HUD is Phase 8's"))
+    func modernStyleDraws() throws {
+        try drawsFillingTheWindow(.modern)
+    }
+
+    private func drawsFillingTheWindow(_ style: HUDStyle) throws {
         let assets = try MetalTestSupport.assets()
         let renderer = try MetalRenderer(assets: assets)
         renderer.display.fillsWindow = true
@@ -65,7 +78,7 @@ struct DisplayOptionsTests {
         let target = try OffscreenPresentationTarget(
             device: renderer.device, width: 768, height: 432, scaling: .fill)
         var layer: [UInt16] = []
-        try MetalTestSupport.playDemo("demo1", assets: assets) { frame in
+        try MetalTestSupport.playDemo("paladin-demo1", assets: assets) { frame in
             guard frame.number == 128 else { return true }
             let outcome = try renderer.render(frame, to: target)
             #expect(outcome == .rendered)

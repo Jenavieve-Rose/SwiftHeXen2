@@ -9,11 +9,11 @@ import HexenTestSupport
 import Metal
 import Testing
 
-/// T7.6, the phase's exit gate: a live game of `e1m1` shown through both renderers in turn, paused and
-/// resumed, with a GPU capture of the frames written for Xcode to replay.
+/// T7.6, the phase's exit gate: a live game of `demo1` (Blackmarsh) shown through both renderers in turn,
+/// paused and resumed, with a GPU capture of the frames written for Xcode to replay.
 @Suite(
     "Live renderer switch", .tags(.retailData),
-    .disabled("Needs Phase 7: seeded from SwiftQuake, expects Quake retail data"))
+    .enabled(if: MetalTestSupport.isAvailable))
 @MainActor
 struct LiveSwitchTests {
     /// Where the capture is left for opening in Xcode.
@@ -30,6 +30,9 @@ struct LiveSwitchTests {
         init() throws {
             let assets = try MetalTestSupport.assets()
             session = try ScriptedPlay.retailSession(assets: assets)
+            // hexen.rc opens the menu and names no map, as the scripted play starts (Ref_PlayCapture).
+            session.enqueue("togglemenu\n")
+            session.enqueue("playerclass 1; map demo1\n")
             display = try GameDisplay(assets: assets)
             target = try OffscreenPresentationTarget(device: display.metal.device, width: 640, height: 480)
         }
@@ -60,10 +63,10 @@ struct LiveSwitchTests {
         }
     }
 
-    @Test("T7.6: switch renderers during live e1m1, pause, resume, and capture a replayable frame")
+    @Test("T7.6: switch renderers during live demo1, pause, resume, and capture a replayable frame")
     func liveSwitch() throws {
         let game = try LiveGame()
-        #expect(try game.step(until: { _ in game.session.client.isSignedOn }, limit: 1200), "signed on to e1m1")
+        #expect(try game.step(until: { _ in game.session.client.isSignedOn }, limit: 1200), "signed on to demo1")
         try game.alternate(120, interval: 10)
         game.session.enqueue("pause\n")
         #expect(try game.step(until: { $0.hud.isPaused }, limit: 120), "the game pauses")

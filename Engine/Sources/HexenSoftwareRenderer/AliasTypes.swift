@@ -32,7 +32,7 @@ struct FinalVertex: Sendable {
 }
 
 /// A 3 by 4 affine transform stored as rows (`float [3][4]`).
-typealias AffineRows = [3 of SIMD4<Float>]
+package typealias AffineRows = [3 of SIMD4<Float>]
 
 /// The lighting R_DrawEntitiesOnList passes to R_AliasDrawModel (`alight_t`).
 package struct AliasLighting: Sendable, Equatable {
@@ -78,13 +78,10 @@ struct AliasDrawState {
     var clipViewVertices: [8 of SIMD3<Float>] = .init(repeating: .zero)
     var rasterizer = AliasRasterizer()
     var tints = AliasTintTables()
-    /// `gfx/player.lmp`, when the game has it.
-    var classColors: ClassColorTranslation?
     /// Whether each model's last bounding-box check chose its far skin (`EF_MIP_MAP_FAR`), by model index.
     var usesFarSkin: [Int: Bool] = [:]
-    /// Colormaps built once per player class and colours, and per tint over a source colormap.
-    var playerColormaps: [PlayerColormapKey: [UInt8]] = [:]
-    var tintedColormaps: [TintedColormapKey: [UInt8]] = [:]
+    /// The game's colormap, players' class colours and `colorshade` tints.
+    var colormaps = AliasColormaps(game: [], tints: [], classColors: nil)
 
     init() {
         finalVertices = Array(repeating: FinalVertex(), count: AliasModel.maximumVertexCount)
@@ -115,21 +112,33 @@ extension AnimationSequence {
 }
 
 /// The two translucency tables the alias modes blend through, loaded once and shared (`mainTransTable` from
-/// r_main.c and `transTable` from r_part.c).
-struct AliasTintTables {
+/// r_main.c and `transTable` from r_part.c). Each is 256 rows of 256: the row is the colour drawn, the column
+/// the colour already on screen.
+package struct AliasTintTables: Sendable {
     /// `gfx/tinttab2.lmp`: lit texel row, screen column.
-    var surfaces: [UInt8] = []
-    /// `gfx/tinttab.lmp`: special translucency and `colorshade` tints.
-    var models: [UInt8] = []
+    package var surfaces: [UInt8] = []
+    /// `gfx/tinttab.lmp`: special translucency, translucent particles and `colorshade` tints.
+    package var models: [UInt8] = []
+
+    init(surfaces: [UInt8] = [], models: [UInt8] = []) {
+        self.surfaces = surfaces
+        self.models = models
+    }
+
+    /// Both tables from the game's data. A game without them (the seeded Quake data the older tests use) gets
+    /// tables that return the colour drawn.
+    package init(assets: GameAssets) {
+        let identity = (0..<TintTable.byteCount).map { UInt8(truncatingIfNeeded: $0 >> 8) }
+        surfaces = (try? assets.tintTable(at: TintTable.surfacePath).entries) ?? identity
+        models = (try? assets.tintTable(at: TintTable.particlePath).entries) ?? identity
+    }
 }
 
 extension AliasDrawState {
-    /// Loads the tint tables and class colours once. A game without them (the seeded Quake data the older
-    /// tests use) gets tables that return the colour drawn, and no player colours.
+    /// Loads the tint tables and class colours once; a game without class colours draws no player colours.
     mutating func loadTables(from assets: GameAssets) {
-        let identity = (0..<TintTable.byteCount).map { UInt8(truncatingIfNeeded: $0 >> 8) }
-        tints.surfaces = (try? assets.tintTable(at: TintTable.surfacePath).entries) ?? identity
-        tints.models = (try? assets.tintTable(at: TintTable.particlePath).entries) ?? identity
-        classColors = try? assets.classColorTranslation()
+        tints = AliasTintTables(assets: assets)
+        colormaps = AliasColormaps(
+            game: assets.colormap.table, tints: tints.models, classColors: try? assets.classColorTranslation())
     }
 }

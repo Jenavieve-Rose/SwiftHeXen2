@@ -63,13 +63,6 @@ package enum ClipSpace {
         return affine(worldToModel.transpose, origin: origin)
     }
 
-    /// An alias model's space (already scaled and offset into units) to world space. Alias models pitch the
-    /// opposite way to everything else, as R_AliasSetUpTransform negates the pitch.
-    package static func aliasModelToWorld(origin: SIMD3<Float>, angles: SIMD3<Float>) -> simd_float4x4 {
-        let axes = AngleMath.axes(of: SIMD3(-angles.x, angles.y, angles.z))
-        return affine(simd_float3x3(columns: (axes.forward, -axes.right, axes.up)), origin: origin)
-    }
-
     /// A world point in a brush entity's own frame, given the entity's model-to-world transform; used to put the
     /// eye in the model's frame for back-face tests.
     package static func modelPoint(ofWorld point: SIMD3<Float>, modelToWorld: simd_float4x4) -> SIMD3<Float> {

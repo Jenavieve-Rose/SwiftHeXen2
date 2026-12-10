@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The world shader follows id Software's WinQuake r_surf.c (R_BuildLightMap, R_AddDynamicLights,
-// R_DrawSurfaceBlock8_mip0…3), d_sky.c (D_Sky_uv_To_st) and d_scan.c (Turbulent8). Integer steps keep C's
+// The world shader follows Raven's HeXen II r_surf.c (R_BuildLightMap with its `drawflags & 1` absolute light,
+// R_AddDynamicLights' QUAKE2RJ branch with negative and dark lights, R_DrawSurfaceBlock8_mip0…3), d_edge.c
+// (D_DrawSurfaces: SURF_DRAWBLACK), d_sky.c (D_Sky_uv_To_st) and d_scan.c (Turbulent8). Integer steps keep C's
 // 32-bit wrapping, because the light interpolation's high bits leak into the colormap row.
 
 /// The Metal Shading Language source of every SwiftHeXen2 GPU program, compiled once per device.
 enum ShaderSource {
     static var library: String {
-        [declarations, worldShaders, modelShaders, screenShaders, calibrationShaders, layoutProbe].joined(
+        [
+            declarations, worldShaders, translucentWorldShaders, modelShaders, screenShaders, calibrationShaders,
+            layoutProbe,
+        ].joined(
             separator: "\n")
     }
 
@@ -35,11 +39,18 @@ enum ShaderSource {
             uint index [[color(0)]];
             uint object [[color(1)]];
         };
+
+        // The colour already on screen indexes a tint table's column; the colour drawn picks its row
+        // (mainTransTable[source * 256 + destination] in r_main.c).
+        static uint tint(texture2d<uint> table, uint source, uint destination) {
+            return table.read(uint2(destination, source)).r;
+        }
         """
 
     static let worldShaders = """
+        // Invariant, so the translucent pass's two draws of a face give every pixel the same depth.
         struct WorldVarying {
-            float4 position [[position]];
+            float4 position [[position, invariant]];
             float2 texel;
             uint face [[flat]];
         };
@@ -50,11 +61,31 @@ enum ShaderSource {
             return { draw.modelToClip * v.position, v.texel, v.face };
         }
 
-        // R_BuildLightMap and R_AddDynamicLights for one lightmap sample: 8.8 shade, bright is low.
+        // C's (unsigned)value on arm64: truncated, with negatives and NaN going to 0.
+        static uint unsignedOf(float value) {
+            if (isnan(value) || value <= 0) return 0;
+            return value >= 4294967296.0f ? 0xFFFFFFFFu : uint(value);
+        }
+
+        // R_AddDynamicLights for one sample: a bright light adds (rad - dist) * 256; a negative light adds
+        // (dist + rad) * 256 in float, emptying the sample below zero; a dark light subtracts down to 0.
+        static uint litSample(uint sample, LightRecord light, float radius, float falloff) {
+            uint amount = unsignedOf((radius - falloff) * 256.0f);
+            if (light.minimumLight.y != 0) return sample > amount ? sample - amount : 0;
+            if (radius >= 0) return sample + amount;
+            float darkening = (falloff + radius) * 256.0f;
+            if (darkening < 0 && -darkening > float(sample)) return 0;
+            return unsignedOf(float(sample) + darkening);
+        }
+
+        // R_BuildLightMap for one lightmap sample: 8.8 shade, bright is low. An entity lit at a fixed level
+        // gives that shade, already inverted, before any other light.
         static uint lightSample(FaceRecord face, int2 cell, int columns, int rows, uint lightBits,
                                 device const uchar *lighting, constant int *styles,
-                                constant LightRecord *lights, constant SceneUniforms &scene) {
+                                constant LightRecord *lights, constant SceneUniforms &scene,
+                                constant DrawUniforms &draw) {
             if (scene.settings.w == 0) return 0;
+            if ((draw.identity.z & 1u) != 0) return draw.identity.w;
             uint block = uint(scene.settings.z) << 8;
             if (face.lighting.x >= 0) {
                 int sample = face.lighting.x + cell.y * columns + cell.x;
@@ -68,19 +99,17 @@ enum ShaderSource {
                 if ((lightBits & (1u << number)) == 0) continue;
                 LightRecord light = lights[number];
                 float distance = dot(light.originRadius.xyz, face.plane.xyz) - face.plane.w;
-                float radius = light.originRadius.w - fabs(distance);
+                float radius = fabs(light.originRadius.w) - fabs(distance);
                 if (radius < light.minimumLight.x) continue;
                 float reach = radius - light.minimumLight.x;
+                if (light.originRadius.w < 0) radius = -radius;
                 float3 impact = light.originRadius.xyz - face.plane.xyz * distance;
                 float localS = dot(impact, face.sAxis.xyz) + face.sAxis.w - float(face.lightGrid.x);
                 float localT = dot(impact, face.tAxis.xyz) + face.tAxis.w - float(face.lightGrid.y);
                 int t = abs(int(localT - float(cell.y * 16)));
                 int s = abs(int(localS - float(cell.x * 16)));
                 float falloff = float(s > t ? s + (t >> 1) : t + (s >> 1));
-                if (falloff < reach) {
-                    float brighter = float(block) + (radius - falloff) * 256.0f;
-                    block = brighter >= 4294967040.0f ? 0xFFFFFFFFu : uint(max(brighter, 0.0f));
-                }
+                if (falloff < reach) block = litSample(block, light, radius, falloff);
             }
             int shade = (255 * 256 - as_type<int>(block)) >> 2;
             return uint(max(shade, 64));
@@ -88,17 +117,22 @@ enum ShaderSource {
 
         // R_DrawSurfaceBlock8: corners stepped down both sides of the block, then right to left across it.
         static uint blockLight(FaceRecord face, int2 cache, uint mip, uint lightBits, device const uchar *lighting,
-                               constant int *styles, constant LightRecord *lights, constant SceneUniforms &scene) {
+                               constant int *styles, constant LightRecord *lights, constant SceneUniforms &scene,
+                               constant DrawUniforms &draw) {
             int shift = 4 - int(mip);
             int size = 1 << shift;
             int columns = (face.lightGrid.z >> 4) + 1;
             int rows = (face.lightGrid.w >> 4) + 1;
             int2 cell = cache >> shift;
             int2 within = cache & (size - 1);
-            uint topLeft = lightSample(face, cell, columns, rows, lightBits, lighting, styles, lights, scene);
-            uint topRight = lightSample(face, cell + int2(1, 0), columns, rows, lightBits, lighting, styles, lights, scene);
-            uint bottomLeft = lightSample(face, cell + int2(0, 1), columns, rows, lightBits, lighting, styles, lights, scene);
-            uint bottomRight = lightSample(face, cell + int2(1, 1), columns, rows, lightBits, lighting, styles, lights, scene);
+            uint topLeft = lightSample(face, cell, columns, rows, lightBits, lighting, styles, lights, scene,
+                                       draw);
+            uint topRight = lightSample(face, cell + int2(1, 0), columns, rows, lightBits, lighting, styles, lights, scene,
+                                       draw);
+            uint bottomLeft = lightSample(face, cell + int2(0, 1), columns, rows, lightBits, lighting, styles, lights, scene,
+                                       draw);
+            uint bottomRight = lightSample(face, cell + int2(1, 1), columns, rows, lightBits, lighting, styles, lights, scene,
+                                       draw);
             uint leftStep = (bottomLeft - topLeft) >> uint(shift);
             uint rightStep = (bottomRight - topRight) >> uint(shift);
             uint left = topLeft + uint(within.y) * leftStep;
@@ -133,32 +167,25 @@ enum ShaderSource {
             return offset < texture.size.x * texture.size.y ? texels[texture.mipOffsets.x + offset] : 0;
         }
 
-        fragment IndexOutput worldFragment(WorldVarying in [[stage_in]],
-                                           device const FaceRecord *faces [[buffer(0)]],
-                                           device const FaceFrame *frames [[buffer(1)]],
-                                           device const TextureRecord *textures [[buffer(2)]],
-                                           device const uchar *texels [[buffer(3)]],
-                                           device const uchar *lighting [[buffer(4)]],
-                                           constant int *styles [[buffer(5)]],
-                                           device const uchar *colormap [[buffer(6)]],
-                                           constant LightRecord *lights [[buffer(7)]],
-                                           constant SceneUniforms &scene [[buffer(8)]],
-                                           device const uchar *skyTile [[buffer(9)]],
-                                           device const int *ripple [[buffer(10)]],
-                                           constant DrawUniforms &draw [[buffer(11)]]) {
-            FaceRecord face = faces[in.face];
-            FaceFrame state = frames[in.face - draw.identity.y];
-            IndexOutput out;
-            out.object = draw.identity.x | in.face;
-            if (face.lighting.z == 1) {
-                out.index = skyIndex(in.position.xy, scene, skyTile);
-                return out;
-            }
+        // The bindings every world fragment reads.
+        #define WORLD_BINDINGS \
+            device const FaceRecord *faces [[buffer(0)]], device const FaceFrame *frames [[buffer(1)]], \
+            device const TextureRecord *textures [[buffer(2)]], device const uchar *texels [[buffer(3)]], \
+            device const uchar *lighting [[buffer(4)]], constant int *styles [[buffer(5)]], \
+            device const uchar *colormap [[buffer(6)]], constant LightRecord *lights [[buffer(7)]], \
+            constant SceneUniforms &scene [[buffer(8)]], device const uchar *skyTile [[buffer(9)]], \
+            device const int *ripple [[buffer(10)]], constant DrawUniforms &draw [[buffer(11)]]
+
+        // D_DrawSurfaces: black, sky, turbulent or lit through the surface's light.
+        static uint surfaceIndex(WorldVarying in, FaceRecord face, FaceFrame state, device const TextureRecord *textures,
+                                 device const uchar *texels, device const uchar *lighting, constant int *styles,
+                                 device const uchar *colormap, constant LightRecord *lights,
+                                 constant SceneUniforms &scene, device const uchar *skyTile,
+                                 device const int *ripple, constant DrawUniforms &draw) {
+            if (face.lighting.z == 3) return 0;
+            if (face.lighting.z == 1) return skyIndex(in.position.xy, scene, skyTile);
             TextureRecord texture = textures[state.texture];
-            if (face.lighting.z == 2) {
-                out.index = turbulentIndex(in.texel, face, texture, texels, ripple, scene.settings.y);
-                return out;
-            }
+            if (face.lighting.z == 2) return turbulentIndex(in.texel, face, texture, texels, ripple, scene.settings.y);
             uint mip = state.mipLevel;
             int2 minimum = face.lightGrid.xy >> mip;
             int2 size = max(face.lightGrid.zw >> mip, int2(1));
@@ -166,8 +193,17 @@ enum ShaderSource {
             int2 textureSize = max(int2(texture.size >> mip), int2(1));
             int2 wrapped = ((minimum + cache) % textureSize + textureSize) % textureSize;
             uint color = texels[texture.mipOffsets[mip] + uint(wrapped.y * textureSize.x + wrapped.x)];
-            uint light = blockLight(face, cache, mip, state.lightBits, lighting, styles, lights, scene);
-            out.index = colormap[(light & 0xFF00u) + color];
+            uint light = blockLight(face, cache, mip, state.lightBits, lighting, styles, lights, scene, draw);
+            return colormap[(light & 0xFF00u) + color];
+        }
+
+        fragment IndexOutput worldFragment(WorldVarying in [[stage_in]], WORLD_BINDINGS) {
+            FaceRecord face = faces[in.face];
+            FaceFrame state = frames[in.face - draw.identity.y];
+            IndexOutput out;
+            out.object = draw.identity.x | in.face;
+            out.index = surfaceIndex(in, face, state, textures, texels, lighting, styles, colormap, lights, scene,
+                                     skyTile, ripple, draw);
             return out;
         }
         """

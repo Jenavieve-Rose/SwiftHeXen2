@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The passes follow id Software's WinQuake r_main.c (R_RenderView_'s drawing order), screen.c
-// (SCR_UpdateScreen: the 2D layer drawn over the view), d_scan.c (D_WarpScreen) and vid_win.c (VID_Update).
+// The passes follow Raven's HeXen II r_main.c (R_RenderView_'s drawing order), screen.c (SCR_UpdateScreen: the
+// 2D layer drawn over the view), d_scan.c (D_WarpScreen) and vid_win.c (VID_Update).
 import HexenAssets
 import HexenClient
 import HexenSoftwareRenderer
@@ -13,7 +13,8 @@ struct ScreenLayer {
 }
 
 extension MetalRenderer {
-    /// The scene pass: brush models, alias models and sprites, the weapon, then particles.
+    /// The scene pass in R_RenderView_'s order: opaque brush faces, the first and second passes of models and
+    /// sprites, translucent faces, the weapon, then particles. Blends read the pixel below in the shader.
     func encodeScene(
         _ plan: FramePlan, view: FrameView, level: LevelResources, arena: UploadArena, targets: SceneTargets,
         commandBuffer: any MTL4CommandBuffer
@@ -23,8 +24,15 @@ extension MetalRenderer {
         let viewport = Self.viewport(of: view)
         encoder.setViewport(viewport)
         encoder.setScissorRect(Self.scissor(viewport, targets: targets))
-        encodeBrushes(plan, arena: arena, encoder: encoder)
-        encodeModels(plan, viewport: viewport, arena: arena, encoder: encoder)
+        vertexArguments.bind(arena.buffer, offset: plan.sceneOffset, at: 2)
+        fragmentArguments.bind(modelTables.surfaceTints, at: 2)
+        fragmentArguments.bind(modelTables.modelTints, at: 3)
+        bindWorldState(plan, arena: arena)
+        encoder.setRenderPipelineState(pipelines.world)
+        encodeBrushes(plan.brushDraws, arena: arena, encoder: encoder)
+        encodeModels(plan.opaqueModelDraws + plan.blendedModelDraws, viewport: viewport, arena: arena, encoder: encoder)
+        encodeTranslucentBrushes(plan, arena: arena, encoder: encoder)
+        if let weapon = plan.weaponDraw { encodeModels([weapon], viewport: viewport, arena: arena, encoder: encoder) }
         if plan.particleCount > 0 {
             encoder.setRenderPipelineState(pipelines.particle)
             encoder.setDepthStencilState(pipelines.depthLessEqual)
@@ -52,62 +60,6 @@ extension MetalRenderer {
         return encoder
     }
 
-    private func encodeBrushes(_ plan: FramePlan, arena: UploadArena, encoder: any MTL4RenderCommandEncoder) {
-        encoder.setRenderPipelineState(pipelines.world)
-        let buffer = arena.buffer
-        let fragment = fragmentArguments
-        fragment.bind(buffer, offset: plan.stylesOffset, at: 5)
-        fragment.bind(colormap, at: 6)
-        fragment.bind(buffer, offset: plan.lightsOffset, at: 7)
-        fragment.bind(buffer, offset: plan.sceneOffset, at: 8)
-        fragment.bind(buffer, offset: plan.skyOffset, at: 9)
-        fragment.bind(surfaceRipple, at: 10)
-        for draw in plan.brushDraws {
-            let brush = draw.brush
-            vertexArguments.bind(brush.vertices, at: 0)
-            vertexArguments.bind(buffer, offset: draw.drawOffset, at: 1)
-            fragment.bind(brush.faces, at: 0)
-            fragment.bind(buffer, offset: draw.frameOffset, at: 1)
-            fragment.bind(brush.textures, at: 2)
-            fragment.bind(brush.texels, at: 3)
-            fragment.bind(brush.lighting, at: 4)
-            fragment.bind(buffer, offset: draw.drawOffset, at: 11)
-            encoder.drawIndexedPrimitives(
-                primitiveType: .triangle, indexCount: draw.indexCount, indexType: .uint32,
-                indexBuffer: buffer.gpuAddress + UInt64(draw.indexOffset),
-                indexBufferLength: draw.indexCount * MemoryLayout<UInt32>.stride)
-        }
-    }
-
-    private func encodeModels(
-        _ plan: FramePlan, viewport: MTLViewport, arena: UploadArena, encoder: any MTL4RenderCommandEncoder
-    ) {
-        fragmentArguments.bind(colormap, at: 6)
-        for draw in plan.modelDraws {
-            var depthRange = viewport
-            switch draw.kind {
-            case .alias:
-                encoder.setRenderPipelineState(pipelines.model)
-                encoder.setCullMode(.back)
-            case .weapon:
-                encoder.setRenderPipelineState(pipelines.model)
-                encoder.setCullMode(.back)
-                depthRange.zfar = Double(ClipSpace.viewWeaponDepthRange)
-            case .sprite:
-                encoder.setRenderPipelineState(pipelines.sprite)
-                encoder.setCullMode(.none)
-            }
-            encoder.setViewport(depthRange)
-            vertexArguments.bind(arena.buffer, offset: draw.vertexOffset, at: 0)
-            vertexArguments.bind(arena.buffer, offset: draw.uniformOffset, at: 1)
-            fragmentArguments.bind(draw.texels, at: 0)
-            fragmentArguments.bind(arena.buffer, offset: draw.uniformOffset, at: 1)
-            encoder.drawPrimitives(primitiveType: .triangle, vertexStart: 0, vertexCount: draw.vertexCount)
-        }
-        encoder.setViewport(viewport)
-    }
-
-    /// The view rectangle in render pixels, with Metal's full depth range.
     static func viewport(of view: FrameView) -> MTLViewport {
         let rect = view.projection.rect
         let scale = view.renderScale

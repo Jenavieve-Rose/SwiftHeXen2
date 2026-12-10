@@ -10,7 +10,7 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 6 closed](https://img.shields.io/badge/roadmap-phase%206%20of%2011%20closed-d4a017)](#roadmap)
+[![Phase 7 closed](https://img.shields.io/badge/roadmap-phase%207%20of%2011%20closed-d4a017)](#roadmap)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/b/b1/HexenIIbox.jpg" alt="Hexen II (1997) box art" height="330">
 
@@ -42,7 +42,7 @@ SwiftHeXen2 is a port of ***HeXen II*** (the v1.12 engine of the *Portal of Prae
 
 Raven's C source, released under the GPL on 10 November 2000, is the **behavioural oracle**. Every phase proves parity against a scalar C build of that source, byte for byte where it can and within a stated tolerance where floating point allows.
 
-**Where it stands today: Phase 6 of 11 is closed.** The console, its commands and variables, the key actions and the host clock behave exactly like *HeXen II*'s, checked line for line against traces of Raven's own engine. Every file of the retail game data, and of the mission pack, now decodes: maps with eight hulls, both model formats, the tint and colour tables and the text tables. The game logic runs: *HeXen II*'s compiled programs load in Swift, and spawning a level, for any class, gives the same edicts, precaches and sign-on bytes as Raven's engine, byte for byte. The client speaks protocol 19: three demos recorded by Raven's engine play back in Swift with the same camera, entities, status, effects and every particle at every message, frame after frame. The software renderer draws those demos as Raven's engine drew them, index for index, translucent water, model draw modes and particles included, with Raven's x86 assembly translated to scalar C to prove it. The server is now *HeXen II*'s: a Paladin starts Blackmarsh, fights, dies, restarts and leaves for Barbican, and a Crusader travels the hub to Barbican and back, with every 20 Hz tick of the player's state equal to Raven's engine. The status bar, menus, sound and saves are still to come, and the Metal renderer still draws like *Quake*'s; the [roadmap](#roadmap) says in which order.
+**Where it stands today: Phase 7 of 11 is closed.** The console, its commands and variables, the key actions and the host clock behave exactly like *HeXen II*'s, checked line for line against traces of Raven's own engine. Every file of the retail game data, and of the mission pack, now decodes: maps with eight hulls, both model formats, the tint and colour tables and the text tables. The game logic runs: *HeXen II*'s compiled programs load in Swift, and spawning a level, for any class, gives the same edicts, precaches and sign-on bytes as Raven's engine, byte for byte. The client speaks protocol 19: three demos recorded by Raven's engine play back in Swift with the same camera, entities, status, effects and every particle at every message, frame after frame. The software renderer draws those demos as Raven's engine drew them, index for index, translucent water, model draw modes and particles included, with Raven's x86 assembly translated to scalar C to prove it. The server is now *HeXen II*'s: a Paladin starts Blackmarsh, fights, dies, restarts and leaves for Barbican, and a Crusader travels the hub to Barbican and back, with every 20 Hz tick of the player's state equal to Raven's engine. The Metal renderer now draws the same frames on the GPU, translucency, model modes and particles included, and the two renderers can be swapped mid-game. The status bar, menus, sound and saves are still to come; the [roadmap](#roadmap) says in which order.
 
 It is not a wrapper around the C code and not a line-by-line translation. Each type is rewritten so that its name, its stored properties and its method names say what it does before you open a single method body:
 
@@ -76,7 +76,7 @@ You bring your own copy of *HeXen II*. **No game data is ever bundled or committ
 
 The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green. A test that cannot pass until a later phase is disabled, never deleted, and listed in the document's deferred-test ledger until that phase re-runs it.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phases 0 and 1 have all 17 of 17 rows ticked, Phase 2 all 24 of 24, Phase 3 all 18 of 18 and Phase 4 all 22 of 22. Phases 5 to 10 have none ticked yet, out of 23, 18, 16, 20, 14 and 14 rows." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phases 0 and 1 have all 17 of 17 rows ticked, Phase 2 all 24 of 24, Phase 3 all 18 of 18, Phase 4 all 22 of 22, Phase 5 all 23 of 23, Phase 6 all 18 of 18 and Phase 7 all 16 of 16. Phases 8 to 10 have none ticked yet, out of 20, 14 and 14 rows." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -96,7 +96,7 @@ flowchart LR
     P8 --> P10
     P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
-    class P0,P1,P2,P3,P4,P5,P6 done
+    class P0,P1,P2,P3,P4,P5,P6,P7 done
 ```
 
 | Phase | Its exit gate |
@@ -108,6 +108,7 @@ flowchart LR
 | 4 · Client and demos | Three demos recorded by the C reference match C at every message boundary ✅ |
 | 5 · Software renderer | Twelve retail checkpoint frames match the C reference exactly, every stage of the 3D view and the finished screen ✅ |
 | 6 · Server and playable map | Both engines leave Blackmarsh and enter `demo2` in the same state ✅ |
+| 7 · Metal renderer | Switch renderers during live `demo1`, pause, resume, and capture a frame that replays in Xcode ✅ |
 | 7 · Metal renderer | Swap renderers during live `demo1` and capture a frame that replays in Xcode |
 | 8 · Player experience | From the launcher: new game, hub travel, save, quit, relaunch, load, in both renderers |
 | 9 · Networking | Swift and C peers join each other's games over UDP, both ways, and survive a map change |
@@ -183,13 +184,14 @@ How the C reference is built, what is patched and how to add a capture mode are 
 
 ## Playing
 
-**In part.** The app builds and launches, and its launcher asks for your *HeXen II* folder, the one holding `data1` (and `portals` for the mission pack). The engine reads *HeXen II*'s files, its client speaks protocol 19, its software renderer draws *HeXen II*'s world and its server runs the game's own program, so a level plays in the app from its console (`playerclass 1`, then `map demo1`: walk, fight, die and restart) and in `hexentool play` from a script. The status bar, menus, sound and saves are still *Quake*'s or missing. *HeXen II* becomes playable in stages:
+**In part.** The app builds and launches, and its launcher asks for your *HeXen II* folder, the one holding `data1` (and `portals` for the mission pack). The engine reads *HeXen II*'s files, its client speaks protocol 19, its software and Metal renderers draw *HeXen II*'s world and its server runs the game's own program, so a level plays in the app from its console (`playerclass 1`, then `map demo1`: walk, fight, die and restart) and in `hexentool play` from a script. The status bar, menus, sound and saves are still *Quake*'s or missing. *HeXen II* becomes playable in stages:
 
 | After | You can |
 | --- | --- |
 | Phase 4 | Watch demos recorded by the C reference play back in the client |
 | Phase 5 | See them drawn by the 320 × 200 software renderer |
 | Phase 6 | Start Blackmarsh as any class, fight, and leave for Barbican |
+| Phase 7 | Play it through the Metal renderer at the window's resolution, and switch renderers mid-game |
 | Phase 8 | Pick data and a class in the launcher, travel a hub, save, quit and resume, with sound and music |
 | Phase 9 | Play co-op and deathmatch with classic *HeXen II* peers over UDP |
 | Phase 10 | Play *Portal of Praevus* as the Demoness |
@@ -340,6 +342,18 @@ Phase 6 turns SwiftQuake's server into *HeXen II*'s, from collision to hub trave
 
 **Proving it.** The C reference gained a `traces` mode, which traces eight moves through Blackmarsh for every hull, by field and by size: Swift gives the same 96 results, bit for bit. A `play` mode runs a script of console text and host frames in Raven's engine and records the player's state at every tick and every trigger touched; `hexentool play` runs the same scripts on the Swift server. Four scripts (the 120-tick opening; a Paladin who walks into Blackmarsh's spiders and is bitten; a Paladin who fights, dies, restarts and walks to the exit; a Crusader who travels to Barbican and back with `changelevel2`) give 1,578 rows, identical to C's. One harness choice makes that possible: C's loading-plaque fade draws 2,248 random numbers from the generator the server shares, so the play capture skips it, as the Swift session draws no plaque (D-25).
 
+### The Metal renderer
+
+Phase 7 turns SwiftQuake's Metal 4 renderer into *HeXen II*'s. It draws the same `RenderFrame` as the software renderer, in palette indices, and shares that renderer's code for everything that is not drawing: where a model stands, how it is lit, which skin and colour table it uses, and where each particle lands.
+
+- **Indices, not colours.** The scene is drawn into an 8-bit index target with an object ID and depth beside it. The palette is applied only when the finished screen is presented, so the tint tables can be used as the game used them.
+- **Tint tables on the GPU.** `tinttab.lmp` and `tinttab2.lmp` are 256 × 256 textures. A blending fragment reads the index already on screen (Apple GPUs read the framebuffer in the shader) and looks up the row it draws against it, as the assembly did.
+- **Translucent surfaces once each.** Translucent water and brush entities draw in two passes over a tile-memory depth: the first finds the nearest translucent surface at each pixel, the second blends only that one, so a pixel never blends twice and nothing behind it is lost.
+- **Models as WinQuake placed them.** Opaque, holey, transparent, translucent and special-translucent models each get their own rule. The vertex shader snaps every vertex to the pixel WinQuake truncated it to, which brought the weapon from about 55% of its pixels matching to 96%.
+- **The order of the frame.** Opaque world, opaque models, the blended models in list order, translucent world, weapon and particles, as `R_RenderView_` draws them.
+
+**Proving it.** The software renderer is the oracle here, already proved against Raven's engine. The Metal tests play the three reference demos through both renderers and compare them: flat regions of the image match exactly, 94% to 99% of each view matches index for index, and so does every status bar pixel the 2D layer draws, and all 131,072 tint-table entries read back through the GPU's lookup. A calibration room checks silhouettes, object IDs and depth. A live test switches renderers during `demo1`, pauses, resumes and writes a GPU capture for Xcode. `Docs/differences-phase7.md` lists what still differs and why: the GPU samples every pixel centre where WinQuake stepped across 16-pixel spans, and a face's vertex lying on another face's edge can leave a one-pixel crack.
+
 ### The C reference
 
 Phase 0's real product is the oracle every later phase is measured against: Raven's own engine, built from the source release as a headless arm64 program. [`Reference/build.py`](Reference/build.py) copies the C files into a temporary folder, applies six small patches, and compiles them scalar (`id386` off) with `-ffp-contract=off`, so fused multiply-add cannot hide floating-point differences. Null drivers stand in for the window, sound, music and network. Time is injected and `rand()` is a seeded copy of Visual C++'s generator, so a run repeats exactly.
@@ -401,6 +415,7 @@ timeline
          : Phase 4 closed - demos recorded by Raven's engine replay in Swift, every particle alike
          : Phase 5 closed - the software renderer draws them as Raven's assembly did, index for index
          : Phase 6 closed - the Swift server plays Blackmarsh to Barbican, tick for tick with Raven's engine
+         : Phase 7 closed - the Metal renderer draws the same frames on the GPU, tint tables and all
 ```
 
 **1994–95: the Serpent Riders.** Raven Software of Madison, Wisconsin built *Heretic* and then *Hexen* on id Software's *Doom* engine. *Hexen* brought three character classes and **hubs**: groups of connected levels where a switch thrown in one opens a door in another.
@@ -427,11 +442,11 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: HeXen II C and headers 95,748; x86 assembly 19,854; SwiftHeXen2 so far 39,706" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: HeXen II C and headers 95,748; x86 assembly 19,854; SwiftHeXen2 so far 40,296" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 
-<p align="center"><img src="Docs/images/chart-tests.svg" alt="Bar chart of Swift Testing functions per test target, with the number parked in each: 419 functions in all, 42 parked" width="760"></p>
+<p align="center"><img src="Docs/images/chart-tests.svg" alt="Bar chart of Swift Testing functions per test target, with the number parked in each: 421 functions in all, 30 parked" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-retail.svg" alt="Bar chart of what the retail packs hold: 431 sounds, 367 alias models, 297 pictures, 50 sprites, 42 maps, 16 MIDI files" width="760"></p>
 
@@ -442,7 +457,7 @@ All five charts on this page are generated from the repository by [`Docs/images/
 | Fact | Value | Checked by |
 | --- | ---: | --- |
 | Retail packs | `pak0`, `pak1` and `pak3` match their SHA-256 digests; a wrong pack is rejected | T0.2 |
-| Test suites | 419 test functions: 377 pass, 42 are parked for a later phase, 0 fail | `Scripts/verify.sh` |
+| Test suites | 421 test functions: 391 pass, 30 are parked for a later phase, 0 fail | `Scripts/verify.sh` |
 | Header CRC rule | 26905 for the source header, 38488 regenerated from `progs.dat` and `progs2.dat` | T0.4 |
 | Host clock | 15 frames of the C clock trace, adaptive ticks included, match exactly | T1.1 |
 | Console | 25 frames of console output, buttons and variables match the C trace line for line | T1.2 |
@@ -468,6 +483,9 @@ All five charts on this page are generated from the repository by [`Docs/images/
 | Scripted play | 1,578 ticks over four scripts (157, 443, 677 and 301), every player value identical to C, the weapon's light included | T6.4, T6.6, `Scripts/parity.sh` |
 | Monster sight | Blackmarsh's spiders see the Paladin and bite him nine times, on the same ticks as in C | 6.8, `Scripts/parity.sh` |
 | Blackmarsh route | `trigger_once`, `trigger_multiple`, then the `trigger_changelevel` to Barbican at host frame 641, as in C | T6.5 |
+| Metal against software | 11 checkpoints of the three reference demos: 1,671 flat-region probes identical, 94% to 99% of each view the same index, every status bar pixel the 2D layer draws identical | T7.4, T7.5 |
+| Tint tables on the GPU | All 131,072 entries of `tinttab.lmp` and `tinttab2.lmp` read back through the shader's own lookup; all 256 palette entries from the drawable | T7.3 |
+| Live switch | Software to Metal and back during live `demo1`, paused and resumed, with a `.gputrace` for Xcode | T7.6 |
 
 Measured already, and pinned by a test when their phase lands:
 

@@ -48,6 +48,8 @@ extension ShaderSource {
             int2 pixel = int2(in.position.xy);
             int4 view = screen.viewRect;
             bool inView = pixel.x >= view.x && pixel.y >= view.y && pixel.x < view.x + view.z && pixel.y < view.y + view.w;
+            // Outside the view nothing but the 2D layer draws; the rest stays black (palette index 0).
+            if (!inView && drawn < 512) return { 0, 0 };
             if (screen.warp.x != 0 && inView) {
                 pixel = clamp(warpedPixel(in.position.xy, screen, ripple), view.xy, view.xy + view.zw - 1);
             }

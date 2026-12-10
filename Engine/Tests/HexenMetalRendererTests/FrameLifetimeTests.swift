@@ -12,7 +12,7 @@ import Testing
 /// A7.2 and A7.3: a level's GPU memory goes when the next level arrives, and drawing never waits on the GPU.
 @Suite(
     "Metal frame lifetimes", .tags(.retailData),
-    .disabled("Needs Phase 7: seeded from SwiftQuake, expects Quake retail data"))
+    .enabled(if: MetalTestSupport.hasDemos))
 @MainActor
 struct FrameLifetimeTests {
     /// The first frame of a demo, which carries that demo's level.
@@ -28,8 +28,8 @@ struct FrameLifetimeTests {
     @Test("A7.2: GPU resources are released on map change")
     func releasedOnMapChange() throws {
         let assets = try MetalTestSupport.assets()
-        let first = try #require(try Self.firstFrame(of: "demo1", assets: assets))
-        let second = try #require(try Self.firstFrame(of: "demo2", assets: assets))
+        let first = try #require(try Self.firstFrame(of: "paladin-demo1", assets: assets))
+        let second = try #require(try Self.firstFrame(of: "crusader-village1", assets: assets))
         #expect(first.world.identity != second.world.identity)
         let renderer = try MetalRenderer(assets: assets)
         let target = try OffscreenPresentationTarget(device: renderer.device, width: 320, height: 240)
@@ -56,7 +56,7 @@ struct FrameLifetimeTests {
     @Test("A7.3: drawing never waits on the GPU; a frame with no free slot is dropped")
     func noWaitInNormalFrames() throws {
         let assets = try MetalTestSupport.assets()
-        let frame = try #require(try Self.firstFrame(of: "demo1", assets: assets))
+        let frame = try #require(try Self.firstFrame(of: "paladin-demo1", assets: assets))
         let renderer = try MetalRenderer(assets: assets)
         renderer.resolution = .native
         let target = try OffscreenPresentationTarget(device: renderer.device, width: 1600, height: 1200)
@@ -78,7 +78,7 @@ struct FrameLifetimeTests {
     @Test("Resizing and switching resolution rebuild the targets to the new size")
     func resize() throws {
         let assets = try MetalTestSupport.assets()
-        let frame = try #require(try Self.firstFrame(of: "demo1", assets: assets))
+        let frame = try #require(try Self.firstFrame(of: "paladin-demo1", assets: assets))
         let renderer = try MetalRenderer(assets: assets)
         let sizes: [(RenderResolution, Int, Int, Int, Int)] = [
             (.classic, 640, 480, 320, 200), (.native, 640, 480, 640, 480), (.native, 1000, 500, 667, 500),

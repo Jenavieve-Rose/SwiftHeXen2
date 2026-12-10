@@ -63,7 +63,7 @@ package struct ScreenOverlay: Sendable {
     package internal(set) var pictures: PictureLibrary
     var state = OverlayState()
     /// `mainTransTable` (`gfx/tinttab2.lmp`), shared with the 3D view's translucent writers.
-    var blendTable: [UInt8] = []
+    package var blendTable: [UInt8] = []
     package var layout = OverlayLayout()
 
     package init(pictures: PictureLibrary) {

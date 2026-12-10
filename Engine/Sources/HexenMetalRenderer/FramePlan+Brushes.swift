@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Brush drawing follows id Software's WinQuake r_main.c (R_DrawBEntitiesOnList, R_BmodelCheckBBox),
-// r_light.c (R_PushDlights, R_MarkLights) and r_surf.c (R_TextureAnimation).
+// Brush drawing follows Raven's HeXen II r_main.c (R_DrawBEntitiesOnList, R_BmodelCheckBBox), r_draw.c
+// (R_RenderFace, R_RenderBmodelFace: which faces are translucent), r_light.c (R_PushDlights, R_MarkLights),
+// r_surf.c (R_TextureAnimation, R_BuildLightMap's absolute light) and r_edge.c (R_LeadingEdge: the first pass
+// draws as if translucent faces were not there).
 import HexenAssets
 import HexenClient
 import HexenSoftwareRenderer
@@ -31,13 +33,13 @@ extension FrameBuilder {
         let worldFaces = FaceVisibility.worldFaces(of: worldMap, visible: frame.potentiallyVisibleSet, view: view)
         try addBrushDraw(
             level.world, faces: worldFaces, range: worldMap.world.faceRange, modelToWorld: matrix_identity_float4x4,
-            entityFrame: 0, kind: .worldFace, marks: marks)
+            pose: EntityPose(id: 0), kind: .worldFace, marks: marks)
         for entity in entities {
             let eye = ClipSpace.modelPoint(ofWorld: frame.camera.origin, modelToWorld: entity.modelToWorld)
             let faces = FaceVisibility.entityFaces(entity.faces, of: entity.brush.map, eye: eye)
             try addBrushDraw(
                 entity.brush, faces: faces, range: entity.faces, modelToWorld: entity.modelToWorld,
-                entityFrame: entity.pose.frame, kind: entity.kind, marks: entity.kind == .worldFace ? marks : nil)
+                pose: entity.pose, kind: entity.kind, marks: entity.kind == .worldFace ? marks : nil)
         }
     }
 
@@ -83,36 +85,64 @@ extension FrameBuilder {
         return level.world.map.leaves(touching: placed).contains(where: frame.potentiallyVisibleSet.contains(leaf:))
     }
 
-    /// Uploads one brush draw: the faces' triangles, a `FaceFrame` for every face of the model, the transform.
+    /// Uploads one brush draw: the faces' triangles, split into opaque and translucent, a `FaceFrame` for every
+    /// face of the model, and the transform and lighting the entity gives them.
     private mutating func addBrushDraw(
-        _ brush: GPUBrush, faces: [Int], range: Range<Int>, modelToWorld: simd_float4x4, entityFrame: Int,
+        _ brush: GPUBrush, faces: [Int], range: Range<Int>, modelToWorld: simd_float4x4, pose: EntityPose,
         kind: ObjectID.Kind, marks: DynamicLightMarks?
     ) throws(MetalRendererError) {
         guard !faces.isEmpty else { return }
         let geometry = brush.geometry
-        var indices: [UInt32] = []
+        var opaque: [UInt32] = []
+        var translucent: [UInt32] = []
         var states = [FaceFrame](
             repeating: FaceFrame(texture: 0, mipLevel: 0, lightBits: 0), count: range.count)
         for face in faces {
-            indices.append(contentsOf: geometry.indices[geometry.faceIndexRanges[face]])
             let surface = geometry.surfaces.surfaces[face]
+            let flags = surface.flags.resolved(for: pose, translucentWater: settings.translucentWater)
+            let triangles = geometry.indices[geometry.faceIndexRanges[face]]
+            if flags.contains(.translucent) {
+                translucent.append(contentsOf: triangles)
+            } else {
+                opaque.append(contentsOf: triangles)
+            }
             let isLit = geometry.faces[face].lighting.z == FaceKind.lit.rawValue
             let mip =
                 isLit
                 ? FaceVisibility.mipLevel(
                     of: face, in: brush.map, surfaces: geometry.surfaces, modelToWorld: modelToWorld, view: view) : 0
             let texture = geometry.surfaces.animatedTexture(
-                surface.textureIndex, time: frame.hud.time, entityFrame: entityFrame)
+                surface.textureIndex, time: frame.hud.time, entityFrame: pose.frame)
             states[face - range.lowerBound] = FaceFrame(
                 texture: UInt32(texture), mipLevel: UInt32(mip), lightBits: marks?.bits[face] ?? 0)
         }
-        guard !indices.isEmpty else { return }
-        let draw = DrawUniforms(
-            modelToClip: worldToClip * modelToWorld,
-            identity: SIMD4(ObjectID(kind, 0).rawValue, UInt32(range.lowerBound), 0, 0))
-        plan.brushDraws.append(
-            BrushDraw(
+        guard !opaque.isEmpty || !translucent.isEmpty else { return }
+        let frameOffset = try arena.append(states)
+        let drawOffset = try arena.append(
+            drawUniforms(modelToWorld: modelToWorld, pose: pose, kind: kind, range: range))
+        for (indices, isTranslucent) in [(opaque, false), (translucent, true)] where !indices.isEmpty {
+            let draw = BrushDraw(
                 brush: brush, indexOffset: try arena.append(indices), indexCount: indices.count,
-                frameOffset: try arena.append(states), drawOffset: try arena.append(draw)))
+                frameOffset: frameOffset, drawOffset: drawOffset)
+            if isTranslucent {
+                plan.translucentBrushDraws.append(draw)
+            } else {
+                plan.brushDraws.append(draw)
+            }
+        }
+    }
+
+    // The transform, the object kind, and an entity's fixed light (`SurfaceLighting`).
+    private func drawUniforms(modelToWorld: simd_float4x4, pose: EntityPose, kind: ObjectID.Kind, range: Range<Int>)
+        -> DrawUniforms
+    {
+        var options: BrushDrawOptions = settings.translucentWater ? [] : .opaqueTurbulence
+        let fixedShade = SurfaceLighting(pose).fixedShade
+        if fixedShade != nil { options.insert(.fixedLight) }
+        return DrawUniforms(
+            modelToClip: worldToClip * modelToWorld,
+            identity: SIMD4(
+                ObjectID(kind, 0).rawValue, UInt32(range.lowerBound), options.rawValue,
+                UInt32(bitPattern: fixedShade ?? 0)))
     }
 }

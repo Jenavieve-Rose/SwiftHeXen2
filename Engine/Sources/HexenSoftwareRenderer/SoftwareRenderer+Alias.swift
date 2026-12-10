@@ -16,7 +16,7 @@ struct AliasAcceptance: OptionSet {
 
 extension SoftwareRenderer {
     /// `ALIAS_Z_CLIP_PLANE`: vertices nearer than this are clipped.
-    static let aliasNearPlane: Float = 5
+    package static let aliasNearPlane: Float = 5
     /// `(float)0x8000 * 0x10000`: inverse depth fills 31 bits.
     static let inverseDepthScale: Float = 2_147_483_648
     /// `MLS_MASKIN`: the draw-flag bits naming a model light style; 7 is the absolute light.
@@ -24,7 +24,7 @@ extension SoftwareRenderer {
     /// Model light style `n` reads light style `24 + n` (r_alias.c).
     static let modelLightStyleBase = 24
     /// `r_aliasmip`: a model whose box comes nearer than this, or is near-clipped, uses its near skin.
-    static let farMipDistance: Int32 = 80
+    package static let farMipDistance: Int32 = 80
 
     // The 8 corners of a frame's box: 0 takes the minimum on that axis, 1 the maximum.
     private static let boxCorners: [8 of SIMD3<Int>] = [
@@ -129,15 +129,28 @@ extension SoftwareRenderer {
         }
     }
 
-    // R_AliasDrawModel's lighting: a spinning item pulses and an entity with an absolute light ignores the
-    // world, both unshaded; a model light style reads light styles 25 to 30 at half strength.
+    // R_AliasDrawModel's lighting, applied to this draw.
     private func setAliasLighting(
         _ model: AliasModel, pose entity: EntityPose, lighting: AliasLighting, axes: AliasAxes,
         into setup: inout AliasDrawSetup
     ) {
+        let shading = Self.aliasShading(
+            model, pose: entity, lighting: lighting, axes: axes, time: time, lightStyleValues: lightStyleValues)
+        setup.ambient = shading.ambient
+        setup.shade = shading.shade
+        setup.lightVector = shading.lightVector
+    }
+
+    /// R_AliasDrawModel's lighting: a spinning item pulses and an entity with an absolute light ignores the
+    /// world, both unshaded (no light direction); a model light style reads light styles 25 to 30 at half
+    /// strength. Both renderers shade model vertices with the result.
+    package static func aliasShading(
+        _ model: AliasModel, pose entity: EntityPose, lighting: AliasLighting, axes: AliasAxes, time: Double,
+        lightStyleValues: [Int]
+    ) -> AliasVertexShading {
         var lighting = lighting
         var isShaded = true
-        let style = Int(entity.drawFlags.rawValue & Self.modelLightStyleBits)
+        let style = Int(entity.drawFlags.rawValue & modelLightStyleBits)
         if model.flags.contains(.rotates) {
             let origin = Double(entity.origin.x + entity.origin.y)
             let level = Int32(saturating: 60 + 34 + sin(origin + time * 3.8) * 34)
@@ -147,14 +160,12 @@ extension SoftwareRenderer {
             lighting = AliasLighting(ambient: Int32(entity.absoluteLight), shade: Int32(entity.absoluteLight))
             isShaded = false
         } else if style != 0 {
-            let index = Self.modelLightStyleBase + style
+            let index = modelLightStyleBase + style
             let value = lightStyleValues.indices.contains(index) ? lightStyleValues[index] : 0
             lighting = AliasLighting(ambient: Int32(value / 2), shade: Int32(value / 2))
         }
         let shading = AliasVertexShading(lighting: lighting, forward: axes.forward, right: axes.right, up: axes.up)
-        setup.ambient = shading.ambient
-        setup.shade = shading.shade
-        setup.lightVector = isShaded ? shading.lightVector : .zero
+        return isShaded ? shading : shading.withoutDirection()
     }
 }
 

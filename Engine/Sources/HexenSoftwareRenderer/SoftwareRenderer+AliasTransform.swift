@@ -8,19 +8,26 @@ import HexenClient
 import HexenFoundation
 
 /// The axes an alias model is drawn along (`alias_forward`, `alias_right`, `alias_up`).
-struct AliasAxes {
-    var forward: SIMD3<Float>
-    var right: SIMD3<Float>
-    var up: SIMD3<Float>
+package struct AliasAxes: Sendable {
+    package var forward: SIMD3<Float>
+    package var right: SIMD3<Float>
+    package var up: SIMD3<Float>
 }
 
 extension SoftwareRenderer {
-    /// R_AliasSetUpTransform's angles: towards the viewer for `EF_FACE_VIEW`, a spin for `EF_ROTATE`, otherwise
-    /// the entity's own with pitch negated.
+    /// R_AliasSetUpTransform's angles, seen from this renderer's view at its time.
     func aliasAxes(_ model: AliasModel, pose entity: EntityPose) -> AliasAxes {
+        Self.aliasAxes(model, pose: entity, viewOrigin: view.origin, time: time)
+    }
+
+    /// R_AliasSetUpTransform's angles: towards the viewer for `EF_FACE_VIEW`, a spin for `EF_ROTATE`, otherwise
+    /// the entity's own with pitch negated. Both renderers draw models along these axes.
+    package static func aliasAxes(_ model: AliasModel, pose entity: EntityPose, viewOrigin: SIMD3<Float>, time: Double)
+        -> AliasAxes
+    {
         var angles: SIMD3<Float>
         if model.flags.contains(.facesView) {
-            angles = Self.anglesFacing(CMath.normalized(view.origin - entity.origin))
+            angles = Self.anglesFacing(CMath.normalized(viewOrigin - entity.origin))
             angles.z = entity.angles.z
         } else {
             angles = SIMD3(-entity.angles.x, entity.angles.y, entity.angles.z)
@@ -48,12 +55,7 @@ extension SoftwareRenderer {
 
     /// R_AliasSetUpTransform(0): model bytes to camera space, through the entity's scale and axes and the view's.
     func aliasTransform(_ model: AliasModel, pose entity: EntityPose, axes: AliasAxes) -> AffineRows {
-        var scaling = Self.scalingRows(model, pose: entity)
-        if model.flags.contains(.rotates) {
-            // The bob of a spinning item.
-            let bob = sin(Double(entity.origin.x + entity.origin.y) + time * 3) * 5.5
-            scaling[2].w = Float(Double(scaling[2].w) + bob)
-        }
+        let scaling = Self.aliasScaling(model, pose: entity, time: time)
         let modelOrigin = view.origin - entity.origin
         var rotation: AffineRows = .init(repeating: .zero)
         for row in 0..<3 {
@@ -63,6 +65,29 @@ extension SoftwareRenderer {
             SIMD4(view.right, 0), SIMD4(-view.up, 0), SIMD4(view.forward, 0),
         ]
         return Self.concatenate(viewRows, Self.concatenate(rotation, scaling))
+    }
+
+    /// Model bytes to world space: the entity's scale, then its axes, then its origin. The GPU draws models
+    /// from these world positions; the software path keeps R_AliasSetUpTransform's camera-relative order.
+    package static func aliasPlacement(_ model: AliasModel, pose entity: EntityPose, axes: AliasAxes, time: Double)
+        -> AffineRows
+    {
+        var rotation: AffineRows = .init(repeating: .zero)
+        for row in 0..<3 {
+            rotation[row] = SIMD4(axes.forward[row], -axes.right[row], axes.up[row], entity.origin[row])
+        }
+        return concatenate(rotation, aliasScaling(model, pose: entity, time: time))
+    }
+
+    /// The model's scale and origin with the entity's scale and, for a spinning item, its bob.
+    static func aliasScaling(_ model: AliasModel, pose entity: EntityPose, time: Double) -> AffineRows {
+        var scaling = scalingRows(model, pose: entity)
+        if model.flags.contains(.rotates) {
+            // The bob of a spinning item.
+            let bob = sin(Double(entity.origin.x + entity.origin.y) + time * 3) * 5.5
+            scaling[2].w = Float(Double(scaling[2].w) + bob)
+        }
+        return scaling
     }
 
     // The model's own scale and origin, stretched by the entity's scale in hundredths about its anchor. Raven
@@ -101,7 +126,7 @@ extension SoftwareRenderer {
     }
 
     /// R_ConcatTransforms: `first × second` for affine 3 by 4 matrices, summed left to right.
-    static func concatenate(_ first: AffineRows, _ second: AffineRows) -> AffineRows {
+    package static func concatenate(_ first: AffineRows, _ second: AffineRows) -> AffineRows {
         var result: AffineRows = .init(repeating: .zero)
         for row in 0..<3 {
             let a = first[row]
@@ -115,7 +140,7 @@ extension SoftwareRenderer {
 
     /// R_AliasTransformVector.
     @inline(__always)
-    static func apply(_ transform: AffineRows, to point: SIMD3<Float>) -> SIMD3<Float> {
+    package static func apply(_ transform: AffineRows, to point: SIMD3<Float>) -> SIMD3<Float> {
         SIMD3(
             point.x * transform[0].x + point.y * transform[0].y + point.z * transform[0].z + transform[0].w,
             point.x * transform[1].x + point.y * transform[1].y + point.z * transform[1].z + transform[1].w,

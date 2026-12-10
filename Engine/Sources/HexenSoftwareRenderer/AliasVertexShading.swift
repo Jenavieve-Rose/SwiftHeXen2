@@ -37,6 +37,17 @@ package struct AliasVertexShading: Sendable {
         lightVector = SIMD3(CMath.dot(light, forward), -CMath.dot(light, right), CMath.dot(light, up))
     }
 
+    private init(ambient: Int32, shade: Float, lightVector: SIMD3<Float>) {
+        self.ambient = ambient
+        self.shade = shade
+        self.lightVector = lightVector
+    }
+
+    /// The same levels with no light direction: every vertex takes the ambient level.
+    package func withoutDirection() -> AliasVertexShading {
+        AliasVertexShading(ambient: ambient, shade: shade, lightVector: .zero)
+    }
+
     /// The light of a vertex with the given normal from the 162-entry table.
     package func light(normalIndex: UInt8) -> Int32 {
         Self.light(

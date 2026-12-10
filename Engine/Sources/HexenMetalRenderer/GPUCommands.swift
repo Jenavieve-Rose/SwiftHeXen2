@@ -79,7 +79,10 @@ final class GPUCommands {
             drawable.present()
         }
         slots.committed(frame.slot, finishingAt: signalProgress())
-        held[frame.slot] = [buffer] + holding + (drawable.map { [$0] } ?? [])
+        // The drawable is not held: once presented, the queue and the layer keep it alive. Holding it until the
+        // slot comes round again kept all of the layer's drawables out of its pool, so `nextDrawable` slept on
+        // the main thread every frame and the window could not take a click.
+        held[frame.slot] = [buffer] + holding
     }
 
     /// Records, commits and waits for a command buffer outside the frame slots. Only read-backs and probes

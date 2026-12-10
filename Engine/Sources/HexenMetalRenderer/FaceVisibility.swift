@@ -131,8 +131,10 @@ struct DynamicLightMarks {
         let node = map.nodes[index]
         let plane = map.planes[node.planeIndex]
         let distance = dot(light.origin, plane.normal) - plane.distance
-        if distance > light.radius { return mark(light, bit: bit, child: node.front, map: map) }
-        if distance < -light.radius { return mark(light, bit: bit, child: node.back, map: map) }
+        // HeXen II's R_MarkLights: a darkening light (negative radius) reaches as far as a bright one.
+        let reach = abs(light.radius)
+        if distance > reach { return mark(light, bit: bit, child: node.front, map: map) }
+        if distance < -reach { return mark(light, bit: bit, child: node.back, map: map) }
         for face in node.faceRange where bits.indices.contains(face) { bits[face] |= bit }
         mark(light, bit: bit, child: node.front, map: map)
         mark(light, bit: bit, child: node.back, map: map)

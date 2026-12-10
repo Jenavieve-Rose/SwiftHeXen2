@@ -12,7 +12,7 @@ import simd
 /// WinQuake's pixel centres. Every pixel must show the same panel, and depth must match `ClipSpace.depth`.
 @Suite(
     "Calibration room", .tags(.retailData),
-    .disabled("Needs Phase 7: seeded from SwiftQuake, expects Quake retail data")
+    .enabled(if: MetalTestSupport.isAvailable)
 )
 @MainActor
 struct CalibrationRoomTests {

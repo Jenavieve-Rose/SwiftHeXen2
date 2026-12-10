@@ -5,13 +5,13 @@ import HexenClient
 import HexenFoundation
 
 /// How the entity that owns a brush face changes its light map.
-struct SurfaceLighting: Sendable, Equatable {
+package struct SurfaceLighting: Sendable, Equatable {
     /// The entity's `abslight`, 0 to 255.
-    let absoluteLight: Int
+    package let absoluteLight: Int
     /// The shade every sample takes, when the entity is lit at a fixed level rather than by the world.
-    let fixedShade: Int32?
+    package let fixedShade: Int32?
 
-    init(_ entity: EntityPose) {
+    package init(_ entity: EntityPose) {
         absoluteLight = entity.absoluteLight
         // R_BuildLightMap tests `drawflags & MLS_ABSLIGHT == MLS_ABSLIGHT`, which C reads as
         // `drawflags & (MLS_ABSLIGHT == MLS_ABSLIGHT)`, that is bit 0: the full-bright, torch and

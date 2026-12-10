@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Face records follow id Software's WinQuake model.c (Mod_LoadFaces, CalcSurfaceExtents, Mod_LoadTexinfo).
+// Face records follow Raven's HeXen II model.c (Mod_LoadFaces: `*BLACK` faces, CalcSurfaceExtents,
+// Mod_LoadTexinfo).
 import HexenAssets
 import HexenSoftwareRenderer
 import simd
@@ -65,8 +66,17 @@ struct BrushGeometry: Sendable {
         let surface = surfaces.surfaces[face]
         let info = map.textureInfo[surface.textureInfoIndex]
         let plane = map.planes[surface.planeIndex]
+        // D_DrawSurfaces tests SURF_DRAWBLACK before sky.
         let kind: FaceKind =
-            surface.flags.contains(.sky) ? .sky : surface.flags.contains(.turbulent) ? .turbulent : .lit
+            if surface.flags.contains(.drawBlack) {
+                .black
+            } else if surface.flags.contains(.sky) {
+                .sky
+            } else if surface.flags.contains(.turbulent) {
+                .turbulent
+            } else {
+                .lit
+            }
         let styles = (0..<4).map { UInt32(surface.lightStyles[$0]) }
         return FaceRecord(
             plane: SIMD4(plane.normal, plane.distance), sAxis: info.sAxis, tAxis: info.tAxis,
