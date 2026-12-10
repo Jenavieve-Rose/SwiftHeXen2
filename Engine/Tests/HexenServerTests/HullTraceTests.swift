@@ -48,12 +48,12 @@ struct HullTraceTests {
 
     @Test("Point-hull traces match the C reference bit for bit")
     func pointHullMatchesReference() throws {
-        let hull = MapHulls(try Self.room()).hull(ofSubmodel: 0, forBoxSize: .zero)
+        let hull = MapHulls(try Self.room()).hull(.point, ofSubmodel: 0)
         let pinned = try Self.pinnedTraces()
         #expect(pinned.count == Self.moves.count)
         for expected in pinned {
             let move = try #require(Self.moves[expected.name])
-            let trace = hull.trace(from: move.start, to: move.end)
+            let trace = hull.trace(from: move.start, to: move.end, unobstructedEnd: move.end)
             #expect(trace.fraction == expected.fraction, "\(expected.name)")
             #expect(trace.endPosition == expected.end, "\(expected.name)")
             #expect(trace.planeNormal == expected.normal, "\(expected.name)")
@@ -62,12 +62,15 @@ struct HullTraceTests {
         }
     }
 
-    @Test("Hull selection follows the box width")
-    func hullSelection() throws {
-        let hulls = MapHulls(try Self.room())
-        #expect(hulls.hull(ofSubmodel: 0, forBoxSize: SIMD3(2, 2, 2)).clipMinimum == .zero)
-        #expect(hulls.hull(ofSubmodel: 0, forBoxSize: SIMD3(32, 32, 56)).clipMinimum == SIMD3(-16, -16, -24))
-        #expect(hulls.hull(ofSubmodel: 0, forBoxSize: SIMD3(33, 33, 56)).clipMinimum == SIMD3(-32, -32, -24))
+    @Test("Hull selection follows HeXen II's box sizes (WORLD.C SV_HullForEntity)")
+    func hullSelection() {
+        #expect(MapHulls.hull(forBoxSize: SIMD3(2, 2, 2), allowsPentacleHull: true) == .point)
+        #expect(MapHulls.hull(forBoxSize: SIMD3(8, 8, 8), allowsPentacleHull: true) == .hydra)
+        #expect(MapHulls.hull(forBoxSize: SIMD3(8, 8, 8), allowsPentacleHull: false) == .crouch)
+        #expect(MapHulls.hull(forBoxSize: SIMD3(32, 32, 28), allowsPentacleHull: false) == .crouch)
+        #expect(MapHulls.hull(forBoxSize: SIMD3(32, 32, 56), allowsPentacleHull: false) == .player)
+        #expect(MapHulls.hull(forBoxSize: SIMD3(33, 33, 56), allowsPentacleHull: false) == .golem)
+        #expect(ClipHull.player.minimum == SIMD3(-16, -16, -24))
     }
 
     @Test("A box hull is solid inside and open outside")
@@ -76,7 +79,7 @@ struct HullTraceTests {
         #expect(box.contents(at: .zero) == .solid)
         #expect(box.contents(at: SIMD3(9, 0, 0)) == .empty)
         #expect(box.contents(at: SIMD3(0, -9, 0)) == .empty)
-        let trace = box.trace(from: SIMD3(-32, 0, 0), to: SIMD3(32, 0, 0))
+        let trace = box.trace(from: SIMD3(-32, 0, 0), to: SIMD3(32, 0, 0), unobstructedEnd: SIMD3(32, 0, 0))
         #expect(trace.fraction < 0.5)
         #expect(trace.planeNormal == SIMD3(-1, 0, 0))
         #expect(!trace.startSolid && !trace.allSolid)

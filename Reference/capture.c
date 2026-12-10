@@ -76,10 +76,13 @@ static FILE *output(const char *name) {
     return file;
 }
 
-static void run_host_frame(void) {
+void Ref_RunHostFrame(void) {
     wall_clock += HOST_FRAME_SECONDS;
     Host_Frame(HOST_FRAME_SECONDS);
 }
+
+// The spawn capture restarts the generator where ED_LoadFromFile begins (capture_spawn.c).
+void Ref_RestartRandom(void) { random_state = 1; }
 
 static int precache_count(char **names, int capacity) {
     int count = 0;
@@ -101,7 +104,7 @@ static void first_frame(void) {
 
     Cbuf_AddText(va("playerclass %s\nmap %s\n", player_class, map));
     for (frame = 1; frame <= FRAME_LIMIT; ++frame) {
-        run_host_frame();
+        Ref_RunHostFrame();
         if (spawn_time > 0 && sv.time > spawn_time) break;
     }
     if (frame > FRAME_LIMIT) Sys_Error("%s did not reach its first server frame in %d host frames", map, FRAME_LIMIT);
@@ -144,6 +147,7 @@ int main(int argc, char **argv) {
 
     if (!strcmp(mode, "first-frame")) first_frame();
     else if (!strcmp(mode, "host")) Ref_HostCapture();
-    else Sys_Error("Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame, host");
+    else if (!strcmp(mode, "spawn")) Ref_SpawnCapture();
+    else Sys_Error("Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame, host, spawn");
     return 0;
 }

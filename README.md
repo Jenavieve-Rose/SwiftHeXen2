@@ -10,7 +10,7 @@
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 2 closed](https://img.shields.io/badge/roadmap-phase%202%20of%2011%20closed-d4a017)](#roadmap)
+[![Phase 3 closed](https://img.shields.io/badge/roadmap-phase%203%20of%2011%20closed-d4a017)](#roadmap)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/b/b1/HexenIIbox.jpg" alt="Hexen II (1997) box art" height="330">
 
@@ -42,7 +42,7 @@ SwiftHeXen2 is a port of ***HeXen II*** (the v1.12 engine of the *Portal of Prae
 
 Raven's C source, released under the GPL on 10 November 2000, is the **behavioural oracle**. Every phase proves parity against a scalar C build of that source, byte for byte where it can and within a stated tolerance where floating point allows.
 
-**Where it stands today: Phase 2 of 11 is closed.** The console, its commands and variables, the key actions and the host clock behave exactly like *HeXen II*'s, checked line for line against traces of Raven's own engine. Every file of the retail game data, and of the mission pack, now decodes: maps with eight hulls, both model formats, the tint and colour tables and the text tables. The rest of the tree is still SwiftQuake's engine under HeXen II names and still behaves like *Quake*: **nothing here plays HeXen II yet.** The [roadmap](#roadmap) says what changes that, and in which order.
+**Where it stands today: Phase 3 of 11 is closed.** The console, its commands and variables, the key actions and the host clock behave exactly like *HeXen II*'s, checked line for line against traces of Raven's own engine. Every file of the retail game data, and of the mission pack, now decodes: maps with eight hulls, both model formats, the tint and colour tables and the text tables. The game logic runs: *HeXen II*'s compiled programs load in Swift, and spawning a level, for any class, gives the same edicts, precaches and sign-on bytes as Raven's engine, byte for byte. The rest of the tree is still SwiftQuake's engine under HeXen II names and still behaves like *Quake*: **nothing here plays HeXen II yet.** The [roadmap](#roadmap) says what changes that, and in which order.
 
 It is not a wrapper around the C code and not a line-by-line translation. Each type is rewritten so that its name, its stored properties and its method names say what it does before you open a single method body:
 
@@ -76,7 +76,7 @@ You bring your own copy of *HeXen II*. **No game data is ever bundled or committ
 
 The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green. A test that cannot pass until a later phase is disabled, never deleted, and listed in the document's deferred-test ledger until that phase re-runs it.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phases 0 and 1 have all 17 of 17 rows ticked and Phase 2 all 24 of 24. Phases 3 to 10 have none ticked yet, out of 18, 22, 23, 18, 16, 20, 14 and 14 rows." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phases 0 and 1 have all 17 of 17 rows ticked, Phase 2 all 24 of 24 and Phase 3 all 18 of 18. Phases 4 to 10 have none ticked yet, out of 22, 23, 18, 16, 20, 14 and 14 rows." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -96,7 +96,7 @@ flowchart LR
     P8 --> P10
     P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
-    class P0,P1,P2 done
+    class P0,P1,P2,P3 done
 ```
 
 | Phase | Its exit gate |
@@ -104,7 +104,7 @@ flowchart LR
 | 0 · Foundation and seed | A clean checkout runs `Scripts/verify.sh` green, and `Scripts/parity.sh` reproduces the header CRC rule ✅ |
 | 1 · Core runtime | The console, commands and host clock match the C traces with no game data ✅ |
 | 2 · Game data | 42 BSPs, 367 MDLs, 50 SPRs, 431 WAVs, 297 LMPs and 16 MIDI headers decode with no errors ✅ |
-| 3 · HexenC VM | `hexentool spawn --map demo1` matches the C trace for all four classes |
+| 3 · HexenC VM | `hexentool spawn --map demo1` matches the C trace for all four classes ✅ |
 | 4 · Client and demos | Three demos recorded by the C reference match C at every message boundary |
 | 5 · Software renderer | Nine retail checkpoint frames match the C reference exactly |
 | 6 · Server and playable map | Both engines leave Blackmarsh and enter `demo2` in the same state |
@@ -194,7 +194,7 @@ How the C reference is built, what is patched and how to add a capture mode are 
 | Phase 9 | Play co-op and deathmatch with classic *HeXen II* peers over UDP |
 | Phase 10 | Play *Portal of Praevus* as the Demoness |
 
-Since Phase 1 the console is already *HeXen II*'s: its commands (`list`, `saveconfig`, `+crouch`, `+infoplaque`), its variables and its start-up through `hexen.rc`. Since Phase 2 every asset of `data1` and `portals` loads. This section is rewritten as each of the phases above closes.
+Since Phase 1 the console is already *HeXen II*'s: its commands (`list`, `saveconfig`, `+crouch`, `+infoplaque`), its variables and its start-up through `hexen.rc`. Since Phase 2 every asset of `data1` and `portals` loads, and since Phase 3 `hexentool spawn --map demo1 --class 2` spawns a level through the game's own program exactly as the original does. This section is rewritten as each of the phases above closes.
 
 ## How the engine works
 
@@ -292,9 +292,21 @@ Phase 2 taught the asset layer *HeXen II*'s files. Everything decodes into immut
 
 `GameAssets.decodeAsset(at:)` picks the decoder from a file's name, and the T2.8 retail scan runs it over every packed file.
 
+### The game logic
+
+Phase 3 runs *HeXen II*'s game logic: the compiled HexenC programs `progs.dat` and `progs2.dat`, and the mission pack's own. The engine only interprets them; every monster, weapon and door is in the program.
+
+- **One loader, two layouts.** `HexenProgram` reads the version 6 file and accepts either system-globals CRC: 38488 for the original game, 26905 for the mission pack. System variables are found by name, never at a fixed offset, so one engine runs both; `cl_playerclass` exists only in the mission pack's.
+- **105 instructions.** `Opcode` names them all. *HeXen II* added compound assignment (`+=`, `*=` and the rest, also through entity fields), bounds-checked global arrays, `switch` with `case` ranges, random numbers, bit set and clear, and the `CSTATE` and `CWSTATE` frame cycles that animate monsters and weapons. A fault, such as a bad pointer or a loop that never ends, names the function and the statement.
+- **Builtins.** `Builtin` names all 114 slots and says who provides each: the virtual machine itself (math, strings, random numbers, frame stepping), the level (precaches, light styles, static entities, effects), or the server (traces and movement, which Phase 6 completes).
+- **A program per map.** `maplist.txt` sends ten of the original game's maps, `rider1a` among them, to `progs2.dat`. The released v1.12 engine had switched that off; SwiftHeXen2 follows v1.11, which the data was made for, and `ProgramLibrary` swaps programs on a map change.
+- **Spawning a level.** `LevelSpawner` turns the map's entity text into edicts, drops those the game mode, class or skill excludes, and calls each one's spawn function. The spawn functions already trace lines, drop items to the floor and start effects, so the HeXen II hull choice and rotated-brush collision came forward from Phase 6.
+
+`hexentool spawn --map demo1 --class 3 --fields` prints every spawn, builtin call, field write, precache, sign-on byte and light style. The C reference prints the same trace, and `Scripts/parity.sh` compares them on seven levels and classes.
+
 ### The C reference
 
-Phase 0's real product is the oracle every later phase is measured against: Raven's own engine, built from the source release as a headless arm64 program. [`Reference/build.py`](Reference/build.py) copies the C files into a temporary folder, applies three small patches, and compiles them scalar (`id386` off) with `-ffp-contract=off`, so fused multiply-add cannot hide floating-point differences. Null drivers stand in for the window, sound, music and network. Time is injected and `rand()` is a seeded copy of Visual C++'s generator, so a run repeats exactly.
+Phase 0's real product is the oracle every later phase is measured against: Raven's own engine, built from the source release as a headless arm64 program. [`Reference/build.py`](Reference/build.py) copies the C files into a temporary folder, applies five small patches, and compiles them scalar (`id386` off) with `-ffp-contract=off`, so fused multiply-add cannot hide floating-point differences. Null drivers stand in for the window, sound, music and network. Time is injected and `rand()` is a seeded copy of Visual C++'s generator, so a run repeats exactly.
 
 **Two variants from one source.** The source release is the v1.12 mission-pack engine, and it refuses the original game's program: the two programs declare slightly different system globals, and the engine checks a CRC of the header that lays them out. So the reference is built twice. `v112` is the engine as released. `v111` is the same engine compiled against a header regenerated from the original `progs.dat`.
 
@@ -349,6 +361,7 @@ timeline
          : SwiftHeXen2 forks it. Phase 0 closed - the C reference starts the game's levels
          : Phase 1 closed - the console and the 20 Hz clock match Raven's engine
          : Phase 2 closed - every retail asset decodes, eight hulls and all
+         : Phase 3 closed - the game's own programs spawn every level as Raven's engine does
 ```
 
 **1994–95: the Serpent Riders.** Raven Software of Madison, Wisconsin built *Heretic* and then *Hexen* on id Software's *Doom* engine. *Hexen* brought three character classes and **hubs**: groups of connected levels where a switch thrown in one opens a door in another.
@@ -375,11 +388,11 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: HeXen II C and headers 95,748; x86 assembly 19,854; SwiftHeXen2 so far 31,200" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: HeXen II C and headers 95,748; x86 assembly 19,854; SwiftHeXen2 so far 32,484" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 
-<p align="center"><img src="Docs/images/chart-tests.svg" alt="Bar chart of Swift Testing functions per test target, with the number parked in each: 348 functions in all, 65 parked" width="760"></p>
+<p align="center"><img src="Docs/images/chart-tests.svg" alt="Bar chart of Swift Testing functions per test target, with the number parked in each: 361 functions in all, 63 parked" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-retail.svg" alt="Bar chart of what the retail packs hold: 431 sounds, 367 alias models, 297 pictures, 50 sprites, 42 maps, 16 MIDI files" width="760"></p>
 
@@ -390,7 +403,7 @@ All five charts on this page are generated from the repository by [`Docs/images/
 | Fact | Value | Checked by |
 | --- | ---: | --- |
 | Retail packs | `pak0`, `pak1` and `pak3` match their SHA-256 digests; a wrong pack is rejected | T0.2 |
-| Test suites | 348 test functions: 283 pass, 65 are parked for a later phase, 0 fail | `Scripts/verify.sh` |
+| Test suites | 361 test functions: 298 pass, 63 are parked for a later phase, 0 fail | `Scripts/verify.sh` |
 | Header CRC rule | 26905 for the source header, 38488 regenerated from `progs.dat` and `progs2.dat` | T0.4 |
 | Host clock | 15 frames of the C clock trace, adaptive ticks included, match exactly | T1.1 |
 | Console | 25 frames of console output, buttons and variables match the C trace line for line | T1.2 |
@@ -401,6 +414,10 @@ All five charts on this page are generated from the repository by [`Docs/images/
 | Retail scan | 42 BSP, 367 MDL, 50 SPR, 431 WAV, 297 LMP, 16 MIDI and `gfx.wad` decode, and every file of `pak3` | T2.8 |
 | Maps past 32,767 clip nodes | `demo2` 42,747, `egypt2` 36,084, `keep5` 33,772, `tibet7` 37,125 | T2.7 |
 | `maplist.txt` | 10 maps run `progs2.dat` | T2.9 |
+| `progs.dat` / `progs2.dat` | v6, CRC 38488; 61,718 / 58,202 statements, 1,634 / 1,477 functions, 49,080 / 47,069 globals, 392 words an edict | T3.4 |
+| Program per map | `rider1a` runs `progs2.dat`, `demo1` runs `progs.dat` | T3.6 |
+| Blackmarsh (`demo1`) spawn, each of the four classes | 592 spawn functions, 330 models, 215 sounds, MIDI `casa1`, CD track 2; the full trace matches C byte for byte | T3.7, `Scripts/parity.sh` |
+| Spawn parity | `demo1` (four classes), `village1`, `rider1a` and `keep1`: 63,567 to 218,713 trace lines each, identical to C | `Scripts/parity.sh` |
 | Blackmarsh (`demo1`), first server frame in C | 285 edicts, 331 models, 216 sounds, a 4,657-byte sign-on | `Scripts/parity.sh` |
 | `keep1` as the Demoness, first server frame in C | 306 edicts, 268 models, 183 sounds | `Scripts/parity.sh` |
 
@@ -409,7 +426,6 @@ Measured already, and pinned by a test when their phase lands:
 | Fact | Value | Phase |
 | --- | ---: | --- |
 | `pak3` entries | 245 | 10 |
-| `progs.dat` | v6, CRC 38488, 61,718 statements, 1,634 functions | 3 |
 | Mission pack `progs.dat` | v6, CRC 26905, 83,034 statements, 2,043 functions | 10 |
 
 ## Repository layout

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Execution follows id Software's WinQuake pr_exec.c (PR_ExecuteProgram, PR_EnterFunction,
-// PR_LeaveFunction).
+// Execution follows Raven's PR_EXEC.C (PR_ExecuteProgram, EnterFunction, LeaveFunction).
 import HexenFoundation
 
 /// Runs a HexenC program: owns its globals, entities and strings, and executes functions.
@@ -9,11 +8,11 @@ import HexenFoundation
 /// Builtins are run by a `BuiltinProvider` passed to `execute(_:builtins:)`, which receives the
 /// machine itself so it can read arguments and change state.
 public struct VirtualMachine: Sendable {
-    /// WinQuake's `runaway` counter: one call may run fewer statements than this.
+    /// `PR_ExecuteProgram`'s `runaway` counter: one call may run fewer statements than this.
     public static let statementBudget = 100_000
-    /// WinQuake's `MAX_STACK_DEPTH`. The engine's own call takes one of the frames.
+    /// `MAX_STACK_DEPTH`. The engine's own call takes one of the frames.
     public static let maximumCallDepth = 32
-    /// WinQuake's `LOCALSTACK_SIZE`: words of caller locals saved across nested calls.
+    /// `LOCALSTACK_SIZE`: words of caller locals saved across nested calls.
     public static let localStackCapacity = 2048
 
     public let program: HexenProgram
@@ -32,6 +31,8 @@ public struct VirtualMachine: Sendable {
     /// ED_ParseEpair's `string[128]`: an uninitialised stack buffer that keeps the previous vector's text, which
     /// a vector with fewer than three numbers reads past its own end into. See `EntityFieldParser`.
     var vectorParseBuffer = [UInt8](repeating: 0, count: 128)
+    /// The lines of `strings.txt` in the string table, for `getstring`.
+    var localizedStrings: [StringReference] = []
 
     let systemGlobals: SystemGlobals
     let systemFields: SystemFields
@@ -46,11 +47,13 @@ public struct VirtualMachine: Sendable {
     private var callStack: [CallFrame] = []
     private var localStack: [UInt32] = []
 
-    /// A fresh machine with the program's initial globals, the world and `clientSlots` players.
-    public init(program: HexenProgram, clientSlots: Int = 1) {
+    /// A fresh machine with the program's initial globals, the world, `clientSlots` players and
+    /// `temporarySlots` free edicts for `spawn_temp` (SV_SpawnServer's `max_temp_edicts`).
+    public init(program: HexenProgram, clientSlots: Int = 1, temporarySlots: Int = 0) {
         self.program = program
         globals = GlobalMemory(program.initialGlobals)
-        entities = EntityStore(wordsPerEntity: program.wordsPerEntity, clientSlots: clientSlots)
+        entities = EntityStore(
+            wordsPerEntity: program.wordsPerEntity, clientSlots: clientSlots, temporarySlots: temporarySlots)
         strings = StringTable(pool: program.stringPool)
         systemGlobals = SystemGlobals(program)
         systemFields = SystemFields(program)
@@ -63,8 +66,11 @@ public struct VirtualMachine: Sendable {
 
     /// The function running now, for error messages and traces.
     public var currentFunction: HexenProgram.Function? {
-        callStack.last.map { program.functions[$0.function] }
+        runningFunctionIndex.map { program.functions[$0] }
     }
+
+    /// `pr_xfunction - pr_functions`: the index of the function running now.
+    var runningFunctionIndex: Int? { callStack.last?.function }
 
     // MARK: Execution
 
@@ -80,6 +86,7 @@ public struct VirtualMachine: Sendable {
         }
         let exitDepth = callStack.count
         var statement = 0
+        var activeSwitch: ActiveSwitch = nil
         do throws(VirtualMachineError.Fault) {
             statement = try enter(function.index, returningTo: nil)
             var budget = Self.statementBudget
@@ -87,7 +94,7 @@ public struct VirtualMachine: Sendable {
                 budget -= 1
                 guard budget > 0 else { throw .runawayLoop(limit: Self.statementBudget) }
                 guard program.statements.indices.contains(statement) else { throw .statementOutOfRange(statement) }
-                switch try perform(program.statements[statement], builtins: &builtins) {
+                switch try perform(program.statements[statement], activeSwitch: &activeSwitch, builtins: &builtins) {
                 case .next:
                     statement += 1
                 case .jump(let target):
@@ -107,7 +114,7 @@ public struct VirtualMachine: Sendable {
         }
     }
 
-    /// PR_EnterFunction: save the callee's locals, copy the parameters in, and return its first
+    /// EnterFunction: save the callee's locals, copy the parameters in, and return its first
     /// statement. Builtins never get here.
     private mutating func enter(_ index: Int, returningTo resume: Int?) throws(VirtualMachineError.Fault) -> Int {
         let function = program.functions[index]
@@ -131,7 +138,7 @@ public struct VirtualMachine: Sendable {
         return firstStatement
     }
 
-    /// PR_LeaveFunction: restore the caller's view of the locals and return where it resumes.
+    /// LeaveFunction: restore the caller's view of the locals and return where it resumes.
     private mutating func leave() -> Int? {
         let frame = callStack.removeLast()
         let locals = program.functions[frame.function].locals

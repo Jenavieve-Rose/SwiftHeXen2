@@ -3,7 +3,7 @@ import Foundation
 import HexenTestSupport
 import HexenVM
 
-/// Writes small `progs.dat` files for tests, in the layout WinQuake's pr_comp.h describes.
+/// Writes small `progs.dat` files for tests, in the layout Raven's PR_COMP.H describes.
 ///
 /// Globals 0–27 are the reserved return and parameter slots. Statement 0 is a `done`, as the
 /// HexenC compiler emits, and function 0 is the null function.
@@ -26,7 +26,7 @@ struct ProgramBuilder {
     }
 
     var version: Int32 = 6
-    var crc: Int32 = 5927
+    var crc: Int32 = Int32(HexenProgram.SystemLayout.originalGame.rawValue)
     private(set) var statements: [Instruction] = [(.done, 0, 0, 0)]
     private(set) var globals = [UInt32](repeating: 0, count: HexenProgram.reservedGlobalCount)
     private var strings: [UInt8] = [0]
@@ -107,6 +107,17 @@ struct ProgramBuilder {
                 type: .function, offset: global(nil, .function, initial: [UInt32(functions.count - 1)]),
                 name: string(name), isSaved: false))
         return functions.count - 1
+    }
+
+    /// A call passing `argumentCount` parameters already stored in the parameter slots.
+    ///
+    /// HexenC's compiler names the first two arguments in operands b and c, and the call copies
+    /// them into PARM0 and PARM1 (PR_EXEC.C's OP_CALL1 to OP_CALL8). Naming the slots themselves
+    /// makes those copies change nothing.
+    static func call(_ argumentCount: Int, _ function: Int) -> Instruction {
+        let opcode = Opcode(rawValue: Opcode.call0.rawValue + UInt16(argumentCount)) ?? .call0
+        let first = HexenProgram.firstParameterOffset
+        return (opcode, function, argumentCount >= 1 ? first : 0, argumentCount >= 2 ? first + 3 : 0)
     }
 
     /// The offset of the `.function` global that names function `index`.

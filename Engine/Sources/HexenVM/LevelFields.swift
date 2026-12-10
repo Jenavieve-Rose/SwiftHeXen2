@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Names follow id Software's WinQuake progdefs.h (entvars_t); the flag value follows server.h.
+// Names follow Raven's PROGDEFS.H (entvars_t); the constants follow SERVER.H.
 
 /// The entity fields the level spawner and its builtins read or write, resolved once by name.
 /// Each is optional so test programs need not declare them all.
 struct LevelFields: Sendable {
     /// `FL_ITEM`: items get a larger touch box.
     static let itemFlag = 256
+    /// `SOLID_BSP`.
+    static let solidBSP: Float = 4
+    /// `MOVETYPE_PUSH`.
+    static let moveTypePush: Float = 7
 
     let className: EntityField<StringReference>?
     let spawnFlags: EntityField<Float>?
@@ -24,6 +28,9 @@ struct LevelFields: Sendable {
     let frame: EntityField<Float>?
     let colormap: EntityField<Float>?
     let skin: EntityField<Float>?
+    let scale: EntityField<Float>?
+    let drawFlags: EntityField<Float>?
+    let absoluteLight: EntityField<Float>?
 
     init(_ program: HexenProgram) {
         className = try? program.field("classname")
@@ -43,5 +50,8 @@ struct LevelFields: Sendable {
         frame = try? program.field("frame")
         colormap = try? program.field("colormap")
         skin = try? program.field("skin")
+        scale = try? program.field("scale")
+        drawFlags = try? program.field("drawflags")
+        absoluteLight = try? program.field("abslight")
     }
 }

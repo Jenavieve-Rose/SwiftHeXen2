@@ -21,11 +21,14 @@ struct InterpreterTests {
         #expect(words == scenario.expected)
     }
 
-    @Test("The scenarios use all 66 opcodes")
+    /// The four switches Raven never finished only fault; `InterpreterFaultTests` runs them.
+    @Test("The scenarios and the unfinished switches cover all 105 opcodes")
     func coverage() throws {
         let used = try Set(OpcodeScenario.all.flatMap { try $0.builder.program().statements.map(\.opcode) })
-        #expect(Opcode.allCases.count == 66)
-        #expect(used == Set(Opcode.allCases))
+        let unfinished: Set<Opcode> = [.switchVector, .switchString, .switchEntity, .switchFunction]
+        #expect(Opcode.allCases.count == 105)
+        #expect(Opcode.allCases.map(\.rawValue) == Array(0...104))
+        #expect(used.union(unfinished) == Set(Opcode.allCases))
     }
 
     @Test("Jumps test the raw word, so a float -0.0 is true")
@@ -49,7 +52,7 @@ struct InterpreterTests {
         let result = builder.global(nil, .float)
         let entry = builder.function("main") { _ in
             [
-                (.storeVector, vector, HexenProgram.firstParameterOffset, 0), (.call1, length, 0, 0),
+                (.storeVector, vector, HexenProgram.firstParameterOffset, 0), ProgramBuilder.call(1, length),
                 (.storeFloat, HexenProgram.returnOffset, result, 0), (.done, 0, 0, 0),
             ]
         }

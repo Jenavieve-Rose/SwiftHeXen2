@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-import CryptoKit
 import Foundation
 import HexenAssets
 import HexenTestSupport
@@ -18,17 +17,19 @@ private struct StubResources: LevelResourceProvider {
 private struct SampleGame {
     let program: HexenProgram
 
+    /// The entity fields the spawner and the level builtins read.
+    private static let fields: [(String, HexenCType)] = [
+        ("classname", .string), ("model", .string), ("message", .string),
+        ("spawnflags", .float), ("modelindex", .float), ("solid", .float), ("movetype", .float),
+        ("flags", .float), ("frame", .float), ("colormap", .float), ("skin", .float), ("light_lev", .float),
+        ("scale", .float), ("drawflags", .float), ("abslight", .float),
+        ("nextthink", .float), ("origin", .vector), ("angles", .vector), ("mins", .vector), ("maxs", .vector),
+        ("size", .vector), ("absmin", .vector), ("absmax", .vector),
+    ]
+
     init() throws {
         var builder = ProgramBuilder()
-        for (name, type) in [
-            ("classname", HexenCType.string), ("model", .string), ("message", .string),
-            ("spawnflags", .float), ("modelindex", .float), ("solid", .float), ("movetype", .float),
-            ("flags", .float), ("frame", .float), ("colormap", .float), ("skin", .float), ("light_lev", .float),
-            ("nextthink", .float), ("origin", .vector), ("angles", .vector), ("mins", .vector), ("maxs", .vector),
-            ("size", .vector), ("absmin", .vector), ("absmax", .vector),
-        ] {
-            builder.field(name, type)
-        }
+        for (name, type) in Self.fields { builder.field(name, type) }
         let selfEntity = builder.global("self", .entity)
         builder.global("time", .float)
         builder.global("mapname", .string)
@@ -44,22 +45,24 @@ private struct SampleGame {
         let (first, second) = (HexenProgram.firstParameterOffset, HexenProgram.firstParameterOffset + 3)
         builder.function("worldspawn") { _ in
             [
-                (.storeString, model, first, 0), (.call1, precacheModel, 0, 0),
-                (.storeString, sound, first, 0), (.call1, precacheSound, 0, 0),
-                (.storeFloat, zero, first, 0), (.storeString, style, second, 0), (.call2, lightStyle, 0, 0),
+                (.storeString, model, first, 0), ProgramBuilder.call(1, precacheModel),
+                (.storeString, sound, first, 0), ProgramBuilder.call(1, precacheSound),
+                (.storeFloat, zero, first, 0), (.storeString, style, second, 0), ProgramBuilder.call(2, lightStyle),
                 (.done, 0, 0, 0),
             ]
         }
         builder.function("info_thing") { _ in
             [
-                (.storeEntity, selfEntity, first, 0), (.storeString, model, second, 0), (.call2, setModel, 0, 0),
+                (.storeEntity, selfEntity, first, 0), (.storeString, model, second, 0),
+                ProgramBuilder.call(2, setModel),
                 (.done, 0, 0, 0),
             ]
         }
         builder.function("static_thing") { _ in
             [
-                (.storeEntity, selfEntity, first, 0), (.storeString, model, second, 0), (.call2, setModel, 0, 0),
-                (.storeEntity, selfEntity, first, 0), (.call1, makeStatic, 0, 0), (.done, 0, 0, 0),
+                (.storeEntity, selfEntity, first, 0), (.storeString, model, second, 0),
+                ProgramBuilder.call(2, setModel),
+                (.storeEntity, selfEntity, first, 0), ProgramBuilder.call(1, makeStatic), (.done, 0, 0, 0),
             ]
         }
         program = try builder.program()
@@ -111,22 +114,27 @@ struct LevelSpawnerTests {
         #expect(level.machine.isLevelActive)
     }
 
-    @Test("Entities filtered by skill, without a class or without a spawn function are freed")
+    @Test("Entities filtered by skill, class or mode, without a class or without a spawn function are freed")
     func filters() throws {
         var settings = LevelSpawner.Settings()
         settings.skill = 1
+        settings.playerClass = 1
         let level = try SampleGame().spawn(
             [
                 world,
-                [("classname", "info_thing"), ("spawnflags", "512")],  // not in medium skill
+                [("classname", "info_thing"), ("spawnflags", "8192")],  // not in medium skill
                 [("origin", "0 0 0")],  // no classname
                 [("classname", "monster_unknown")],
-                [("classname", "info_thing"), ("spawnflags", "256")],  // easy-only exclusion
+                [("classname", "info_thing"), ("spawnflags", "256")],  // not for the paladin
+                [("classname", "info_thing"), ("spawnflags", "131072")],  // not in single player
+                [("classname", "info_thing"), ("spawnflags", "4096")],  // easy-only exclusion
+                [("classname", "info_thing"), ("spawnflags", "512")],  // the cleric's exclusion
             ], settings: settings)
-        #expect(level.entities.map(\.className) == ["worldspawn", "info_thing"])
-        // At spawn time (1 s) a freed edict is reused at once, so every block lands in edict 2.
-        #expect(level.entities.last?.id == EntityID(2))
-        #expect(level.machine.entities.count == 3)
+        #expect(level.entities.map(\.className) == ["worldspawn", "info_thing", "info_thing"])
+        // At spawn time (1 s) a freed edict is reused at once. Edicts 1 and 2 to 31 are the client
+        // and the temporary edicts, so the blocks land in 32 and 33.
+        #expect(level.entities.last?.id == EntityID(33))
+        #expect(level.machine.entities.count == 34)
     }
 
     @Test("makestatic writes the entity to the sign-on message and frees it")
@@ -134,9 +142,10 @@ struct LevelSpawnerTests {
         let level = try SampleGame().spawn([
             world, [("classname", "static_thing"), ("origin", "8 0 -8"), ("angle", "90")],
         ])
-        #expect(level.machine.entities.isFree(EntityID(2)))
-        // svc_spawnstatic, model 3, frame, colormap, skin, then coordinate/angle pairs per axis.
-        #expect(level.signon == [20, 3, 0, 0, 0, 64, 0, 0, 0, 0, 64, 0xc0, 0xff, 0])
+        #expect(level.machine.entities.isFree(EntityID(32)))
+        // svc_spawnstatic, model 3 as a short, frame, colormap, skin, scale, draw flags, absolute
+        // light, then coordinate/angle pairs per axis.
+        #expect(level.signon == [20, 3, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 64, 0xc0, 0xff, 0])
     }
 
     @Test("A model that was never precached fails, naming the spawn function")
@@ -146,34 +155,5 @@ struct LevelSpawnerTests {
         }
         #expect(error?.function == "info_thing")
     }
-
-    /// T3.5: the retail start map spawns exactly as the C reference does.
-    @Test(
-        "Retail start map spawn", .tags(.retailData),
-        .disabled("Needs Phase 3: seeded from SwiftQuake, expects Quake retail data"))
-    func retailStart() throws {
-        let assets = try RetailProgram.assets()
-        var spawner = LevelSpawner(program: try RetailProgram.load(), resources: assets)
-        spawner.recordsTrace = true
-        let level = try spawner.spawn(try assets.map(named: "start"), named: "start")
-        #expect(level.entities.count == 345)
-        // 85 names each, after the empty entry C keeps at index 0.
-        #expect(level.modelPrecache.dropFirst().count == 85)
-        #expect(level.soundPrecache.dropFirst().count == 85)
-        #expect(level.soundPrecache.first == "")
-        #expect(level.entities.first?.className == "worldspawn")
-        #expect(level.modelPrecache.prefix(3) == ["", "maps/start.bsp", "*1"])
-        #expect(level.soundPrecache.suffix(2) == ["ambience/drip1.wav", "ambience/drone6.wav"])
-        // Hashes of the traces the C reference writes, checked byte for byte by Reference/verify_spawn.py.
-        #expect(
-            Self.hash(SpawnTrace(level, includesFields: false))
-                == "52a18733372ebf9c666e5849802a084a327b7b9766be095ba2608abdc94086f5")
-        #expect(
-            Self.hash(SpawnTrace(level, includesFields: true))
-                == "deb25e277f7f4f6396d1307cef6712c9eb2185d834f06b16961705b192a68441")
-    }
-
-    private static func hash(_ trace: SpawnTrace) -> String {
-        SHA256.hash(data: trace.bytes).map { String(format: "%02x", $0) }.joined()
-    }
+    // The retail spawn test needs collision, so it is in HexenServerTests (RetailSpawnTests).
 }

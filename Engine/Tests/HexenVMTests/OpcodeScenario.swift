@@ -31,7 +31,7 @@ struct OpcodeScenario: Sendable, CustomTestStringConvertible {
 
     static let all: [OpcodeScenario] =
         floatScenarios + vectorScenarios + referenceScenarios + notScenarios + storeScenarios + fieldScenarios
-        + controlScenarios + callScenarios
+        + controlScenarios + callScenarios + hexenScenarios
 
     static let floatScenarios: [OpcodeScenario] = {
         let six = float(6)

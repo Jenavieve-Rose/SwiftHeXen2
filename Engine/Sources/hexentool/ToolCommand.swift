@@ -12,9 +12,10 @@ import HexenVM
 enum ToolCommand {
     /// `program --data <data1>`: the facts of the game's `progs.dat`.
     case program(data: URL)
-    /// `spawn --data <data1> [--game <folder>] --map <name> [--fields]`: the C reference's spawn trace for a map,
-    /// with `--game` naming a mission pack folder beside `data1`.
-    case spawn(data: URL, game: String?, map: String, includesFields: Bool)
+    /// `spawn --data <data1> [--game <folder>] --map <name> [--class 1] [--skill 1] [--fields]`: the C reference's
+    /// spawn trace for a map, run by the program `maplist.txt` names for it, with `--game` naming a mission pack
+    /// folder beside `data1`.
+    case spawn(data: URL, game: String?, map: String, settings: LevelSpawner.Settings, includesFields: Bool)
     /// `replay --data <data1> --demo <name> --frames 32,128,256 --out <dir> [--timedemo]`: plays a demo and writes
     /// its opcode trace and client checkpoints for `Reference/verify_replay.py`.
     case replay(data: URL, options: ReplayCapture.Options)
@@ -42,7 +43,7 @@ enum ToolCommand {
 
     static let usage = """
         usage: hexentool program --data <data1 folder>
-               hexentool spawn --data <data1 folder> [--game <folder>] --map <name> [--fields]
+               hexentool spawn --data <data1 folder> [--game <folder>] --map <name> [--class 1] [--skill 1] [--fields]
                hexentool replay --data <data1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
                hexentool render --data <data1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
                hexentool encounter --data <data1 folder>
@@ -85,9 +86,7 @@ enum ToolCommand {
         case "program":
             return .program(data: directory)
         case "spawn":
-            guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
-            return .spawn(
-                data: directory, game: options["--game"], map: map, includesFields: flags.contains("--fields"))
+            return try spawnCommand(data: directory, options: options, flags: flags)
         case "replay":
             return .replay(data: directory, options: try replayOptions(options, flags: flags))
         case "render":
@@ -130,12 +129,9 @@ enum ToolCommand {
         case .program(let data):
             let program = try Self.loadProgram(GameAssets(directory: data))
             return Array(ProgramFacts(program).description.utf8)
-        case .spawn(let data, let game, let map, let includesFields):
-            let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
-            let level = try GameServer.spawnLevel(
-                named: map, map: try assets.map(named: map), program: try Self.loadProgram(assets),
-                resources: assets, recordsTrace: includesFields)
-            return SpawnTrace(level, includesFields: includesFields).bytes
+        case .spawn(let data, let game, let map, let settings, let includesFields):
+            return try Self.spawnTrace(
+                data: data, game: game, map: map, settings: settings, includesFields: includesFields)
         case .replay(let data, let options):
             return Array(try ReplayCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
         case .render(let data, let options):
@@ -187,6 +183,35 @@ enum ToolCommand {
         return ReplayCapture.Options(
             demo: demo, isTimedemo: flags.contains("--timedemo"), checkpoints: Set(frames),
             output: URL(filePath: output, directoryHint: .isDirectory))
+    }
+
+    private static func spawnCommand(
+        data directory: URL, options: [String: String], flags: Set<String>
+    ) throws -> ToolCommand {
+        guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
+        var settings = LevelSpawner.Settings()
+        settings.playerClass = try number(options["--class"] ?? "1", named: "--class")
+        settings.skill = try number(options["--skill"] ?? "1", named: "--skill")
+        return .spawn(
+            data: directory, game: options["--game"], map: map, settings: settings,
+            includesFields: flags.contains("--fields"))
+    }
+
+    /// Spawns a map with the program `maplist.txt` gives it, through the server's spawn host.
+    private static func spawnTrace(
+        data: URL, game: String?, map: String, settings: LevelSpawner.Settings, includesFields: Bool
+    ) throws -> [UInt8] {
+        let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
+        var programs = ProgramLibrary(files: assets.files)
+        let level = try GameServer.spawnLevel(
+            named: map, map: try assets.map(named: map), program: try programs.program(forMap: map),
+            resources: assets, settings: settings, recordsTrace: includesFields)
+        return SpawnTrace(level, includesFields: includesFields).bytes
+    }
+
+    private static func number(_ text: String, named name: String) throws -> Float {
+        guard let value = Float(text) else { throw UsageError(description: "\(name) needs a number") }
+        return value
     }
 
     private static func loadProgram(_ assets: GameAssets) throws -> HexenProgram {

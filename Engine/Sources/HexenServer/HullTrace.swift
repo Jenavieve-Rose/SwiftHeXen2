@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Traces follow id Software's WinQuake world.c (SV_RecursiveHullCheck). DIST_EPSILON and the 0.1
+// Traces follow Raven's WORLD.C (SV_RecursiveHullCheck, WackyBugFixer). DIST_EPSILON and the 0.1
 // backup step are double constants in C, so those sums are computed in double.
 import HexenAssets
 import HexenVM
@@ -32,8 +32,9 @@ extension HullTree {
     static let surfaceEpsilon = 0.03125
 
     /// Sweeps a point from `start` to `end` through this hull, both in the hull's own coordinates.
-    func trace(from start: SIMD3<Float>, to end: SIMD3<Float>) -> TraceResult {
-        var result = TraceResult(endPosition: end)
+    /// The result's end position stays `unobstructedEnd` unless something is hit.
+    func trace(from start: SIMD3<Float>, to end: SIMD3<Float>, unobstructedEnd: SIMD3<Float>) -> TraceResult {
+        var result = TraceResult(endPosition: unobstructedEnd)
         _ = check(root, startFraction: 0, endFraction: 1, start, end, &result)
         return result
     }

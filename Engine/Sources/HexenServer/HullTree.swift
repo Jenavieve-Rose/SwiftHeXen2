@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Hulls follow id Software's WinQuake model.c (Mod_MakeHull0, Mod_LoadClipnodes) and world.c
-// (SV_InitBoxHull, SV_HullForBox, SV_HullPointContents).
+// Hulls follow Raven's MODEL.C (Mod_MakeHull0, Mod_LoadClipnodes) and WORLD.C (SV_InitBoxHull,
+// SV_HullForBox, SV_HullForEntity, SV_HullPointContents).
 import HexenAssets
 
 /// One splitting plane of a collision hull.
@@ -43,16 +43,16 @@ struct HullNode: Sendable {
 
 /// A tree of planes that says, for every point, whether a box of one size centred there fits.
 ///
-/// Hull 0 is the map's rendering tree, where a box is a point; hulls 1 and 2 are the clip trees
-/// the map compiler built for player-sized and large boxes. A box hull stands in for any entity
-/// that is not a brush model.
+/// Hull 0 is the map's rendering tree, where a box is a point; hulls 1 to 5 are the clip trees
+/// the map compiler built for HeXen II's box sizes (`ClipHull`). A box hull stands in for any
+/// entity that is not a brush model.
 struct HullTree: Sendable {
     let nodes: [HullNode]
     let root: ClipChild
     /// The box this hull was built for: a trace offsets its start and end by this minimum.
     let clipMinimum: SIMD3<Float>
 
-    /// WinQuake's `box_hull`: six axial planes around a box, empty outside and solid inside.
+    /// `box_hull`: six axial planes around a box, empty outside and solid inside.
     static func box(minimum: SIMD3<Float>, maximum: SIMD3<Float>) -> HullTree {
         let distances = [maximum.x, minimum.x, maximum.y, minimum.y, maximum.z, minimum.z]
         let nodes = (0..<6).map { index in
@@ -83,15 +83,12 @@ struct HullTree: Sendable {
     func contents(at point: SIMD3<Float>) -> BSPContents { contents(at: point, from: root) }
 }
 
-/// The three hulls of every brush submodel of a map, sharing one copy of each tree.
+/// The six hulls of every brush submodel of a map, sharing one copy of each tree.
 struct MapHulls: Sendable {
-    /// `clip_mins` of hulls 1 and 2 (model.c, Mod_LoadClipnodes).
-    static let playerClipMinimum = SIMD3<Float>(-16, -16, -24)
-    static let largeClipMinimum = SIMD3<Float>(-32, -32, -24)
-
     private let pointNodes: [HullNode]
     private let clipNodes: [HullNode]
-    private let roots: [(point: ClipChild, player: ClipChild, large: ClipChild)]
+    /// Per submodel: the point hull's root, then the roots of clip hulls 1 to 5.
+    private let roots: [[ClipChild]]
 
     init(_ map: BSPMap) {
         func clipChild(_ child: BSPChild) -> ClipChild {
@@ -109,21 +106,31 @@ struct MapHulls: Sendable {
             HullNode(plane: HullPlane(map.planes[node.planeIndex]), front: node.front, back: node.back)
         }
         roots = map.submodels.map { submodel in
-            (clipChild(submodel.pointHullRoot), submodel.clipHullRoots[0], submodel.clipHullRoots[1])
+            [clipChild(submodel.pointHullRoot)]
+                + ClipHull.allCases.dropFirst().compactMap { submodel.clipRoot(of: $0) }
         }
     }
 
     var submodelCount: Int { roots.count }
 
-    /// The hull of one submodel for a box of `size`: a point under 3 units wide, the player hull up
-    /// to 32, otherwise the large hull (`SV_HullForEntity`).
-    func hull(ofSubmodel index: Int, forBoxSize size: SIMD3<Float>) -> HullTree {
-        let roots = roots[index]
-        if size.x < 3 { return HullTree(nodes: pointNodes, root: roots.point, clipMinimum: .zero) }
-        if size.x <= 32 { return HullTree(nodes: clipNodes, root: roots.player, clipMinimum: Self.playerClipMinimum) }
-        return HullTree(nodes: clipNodes, root: roots.large, clipMinimum: Self.largeClipMinimum)
+    /// One hull of one submodel. Hull 0 walks the rendering tree.
+    func hull(_ hull: ClipHull, ofSubmodel index: Int) -> HullTree {
+        HullTree(
+            nodes: hull == .point ? pointNodes : clipNodes, root: roots[index][hull.rawValue],
+            clipMinimum: hull.minimum)
+    }
+
+    /// `SV_HullForEntity`'s choice by box size when the moving entity names no hull: a point under 3
+    /// units wide, the pentacle hull up to 8 when the world allows it, the crouching player up to 32
+    /// wide and 28 high, the player up to 32, otherwise the golem.
+    static func hull(forBoxSize size: SIMD3<Float>, allowsPentacleHull: Bool) -> ClipHull {
+        if size.x < 3 { return .point }
+        if size.x <= 8 && allowsPentacleHull { return .hydra }
+        if size.x <= 32 && size.z <= 28 { return .crouch }
+        if size.x <= 32 { return .player }
+        return .golem
     }
 
     /// The world's point hull, for `SV_PointContents`.
-    var worldPointHull: HullTree { HullTree(nodes: pointNodes, root: roots[0].point, clipMinimum: .zero) }
+    var worldPointHull: HullTree { hull(.point, ofSubmodel: 0) }
 }

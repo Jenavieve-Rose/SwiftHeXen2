@@ -48,7 +48,10 @@ extension VirtualMachine {
     /// is (an empty block frees it).
     public mutating func loadEntity(_ block: BSPMap.Entity, into entity: EntityID) throws(VirtualMachineError.Fault) {
         entities.clear(entity)
-        try EntityFieldParser(program: program).apply(block, to: entity, of: &self)
+        // A saved world keeps the music keys it was spawned with; the level's music is restored with
+        // the level, so the keys read here are not used.
+        var music = LevelMusic()
+        try EntityFieldParser(program: program).apply(block, to: entity, of: &self, music: &music)
     }
 
     /// `sv.num_edicts` after a load: edicts are added zeroed, or dropped from the end.

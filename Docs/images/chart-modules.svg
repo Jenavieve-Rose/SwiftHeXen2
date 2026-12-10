@@ -24,23 +24,23 @@
 <path d="M190,78 H616.0 Q620.0,78 620.0,82 V96 Q620.0,100 616.0,100 H190 Z" style="fill:var(--s1)"/>
 <text class="value" x="628.0" y="93.5">5,112  · 51 files</text>
 <text class="label" x="178" y="127.5" text-anchor="end">HexenServer</text>
-<path d="M190,112 H467.9561815336463 Q471.9561815336463,112 471.9561815336463,116 V130 Q471.9561815336463,134 467.9561815336463,134 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="479.9561815336463" y="127.5">3,352  · 36 files</text>
+<path d="M190,112 H486.7140062597809 Q490.7140062597809,112 490.7140062597809,116 V130 Q490.7140062597809,134 486.7140062597809,134 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="498.7140062597809" y="127.5">3,575  · 39 files</text>
 <text class="label" x="178" y="161.5" text-anchor="end">HexenClient</text>
 <path d="M190,146 H435.3192488262911 Q439.3192488262911,146 439.3192488262911,150 V164 Q439.3192488262911,168 435.3192488262911,168 H190 Z" style="fill:var(--s1)"/>
 <text class="value" x="447.3192488262911" y="161.5">2,964  · 38 files</text>
 <text class="label" x="178" y="195.5" text-anchor="end">HexenHost</text>
 <path d="M190,180 H419.7578247261346 Q423.7578247261346,180 423.7578247261346,184 V198 Q423.7578247261346,202 419.7578247261346,202 H190 Z" style="fill:var(--s1)"/>
 <text class="value" x="431.7578247261346" y="195.5">2,779  · 29 files</text>
-<text class="label" x="178" y="229.5" text-anchor="end">HexenMetalRenderer</text>
-<path d="M190,214 H384.84976525821594 Q388.84976525821594,214 388.84976525821594,218 V232 Q388.84976525821594,236 384.84976525821594,236 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="396.84976525821594" y="229.5">2,364  · 25 files</text>
-<text class="label" x="178" y="263.5" text-anchor="end">HexenAssets</text>
-<path d="M190,248 H362.13849765258215 Q366.13849765258215,248 366.13849765258215,252 V266 Q366.13849765258215,270 362.13849765258215,270 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="374.13849765258215" y="263.5">2,094  · 38 files</text>
-<text class="label" x="178" y="297.5" text-anchor="end">HexenVM</text>
-<path d="M190,282 H343.46478873239437 Q347.46478873239437,282 347.46478873239437,286 V300 Q347.46478873239437,304 343.46478873239437,304 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="355.46478873239437" y="297.5">1,872  · 26 files</text>
+<text class="label" x="178" y="229.5" text-anchor="end">HexenVM</text>
+<path d="M190,214 H397.0465571205008 Q401.0465571205008,214 401.0465571205008,218 V232 Q401.0465571205008,236 397.0465571205008,236 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="409.0465571205008" y="229.5">2,509  · 33 files</text>
+<text class="label" x="178" y="263.5" text-anchor="end">HexenMetalRenderer</text>
+<path d="M190,248 H384.84976525821594 Q388.84976525821594,248 388.84976525821594,252 V266 Q388.84976525821594,270 384.84976525821594,270 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="396.84976525821594" y="263.5">2,364  · 25 files</text>
+<text class="label" x="178" y="297.5" text-anchor="end">HexenAssets</text>
+<path d="M190,282 H362.13849765258215 Q366.13849765258215,282 366.13849765258215,286 V300 Q366.13849765258215,304 362.13849765258215,304 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="374.13849765258215" y="297.5">2,094  · 38 files</text>
 <text class="label" x="178" y="331.5" text-anchor="end">HexenNetworking</text>
 <path d="M190,316 H275.5833333333333 Q279.5833333333333,316 279.5833333333333,320 V334 Q279.5833333333333,338 275.5833333333333,338 H190 Z" style="fill:var(--s1)"/>
 <text class="value" x="287.5833333333333" y="331.5">1,065  · 12 files</text>
@@ -51,10 +51,10 @@
 <path d="M190,384 H254.30203442879497 Q258.30203442879497,384 258.30203442879497,388 V402 Q258.30203442879497,406 254.30203442879497,406 H190 Z" style="fill:var(--s1)"/>
 <text class="value" x="266.30203442879497" y="399.5">812  · 19 files</text>
 <text class="label" x="178" y="433.5" text-anchor="end">HexenFoundation</text>
-<path d="M190,418 H236.6377151799687 Q240.6377151799687,418 240.6377151799687,422 V436 Q240.6377151799687,440 236.6377151799687,440 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="248.6377151799687" y="433.5">602  · 12 files</text>
+<path d="M190,418 H242.69405320813772 Q246.69405320813772,418 246.69405320813772,422 V436 Q246.69405320813772,440 242.69405320813772,440 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="254.69405320813772" y="433.5">674  · 13 files</text>
 <text class="label" x="178" y="467.5" text-anchor="end">hexentool</text>
-<path d="M190,452 H228.22613458528951 Q232.22613458528951,452 232.22613458528951,456 V470 Q232.22613458528951,474 228.22613458528951,474 H190 Z" style="fill:var(--s1)"/>
-<text class="value" x="240.22613458528951" y="467.5">502  · 8 files</text>
+<path d="M190,452 H229.90845070422534 Q233.90845070422534,452 233.90845070422534,456 V470 Q233.90845070422534,474 229.90845070422534,474 H190 Z" style="fill:var(--s1)"/>
+<text class="value" x="241.90845070422534" y="467.5">522  · 8 files</text>
 <text class="note" x="24" y="510">Seeded from SwiftQuake. Each phase adapts the module it owns to HeXen II.</text>
 </svg>

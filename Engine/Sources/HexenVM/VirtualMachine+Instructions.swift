@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Instruction semantics follow id Software's WinQuake pr_exec.c (the switch in PR_ExecuteProgram).
+// Instruction semantics follow Raven's PR_EXEC.C (the switch in PR_ExecuteProgram).
 
 extension VirtualMachine {
     /// What the interpreter does after one statement.
@@ -10,15 +10,18 @@ extension VirtualMachine {
         case `return`
     }
 
+    /// The value a `switchFloat` instruction is testing. C keeps it in locals of
+    /// `PR_ExecuteProgram`, so it lives for one `execute` call: HexenC functions that call each
+    /// other share it, and a builtin that runs HexenC again starts without one.
+    typealias ActiveSwitch = Float?
+
     private static let truth: Float = 1
     private static let falsehood: Float = 0
-    /// `state` schedules the next think a tenth of a second ahead (WinQuake without `FPS_20`).
-    private static let animationInterval = 0.1
 }
 
 extension VirtualMachine {
     mutating func perform(
-        _ statement: HexenProgram.Statement, builtins: inout some BuiltinProvider
+        _ statement: HexenProgram.Statement, activeSwitch: inout ActiveSwitch, builtins: inout some BuiltinProvider
     ) throws(VirtualMachineError.Fault) -> Continuation {
         let (a, b, c) = (statement.a, statement.b, statement.c)
         switch statement.opcode {
@@ -42,9 +45,7 @@ extension VirtualMachine {
             globals.words.replaceSubrange(b..<b + width, with: globals.words[a..<a + width])
         case .storeThroughPointerFloat, .storeThroughPointerVector, .storeThroughPointerString,
             .storeThroughPointerEntity, .storeThroughPointerField, .storeThroughPointerFunction:
-            let width = statement.opcode == .storeThroughPointerVector ? 3 : 1
-            let target = try entities.store(globals.words[a..<a + width], through: globals.words[b])
-            builtins.didStore(statement.opcode, entity: target.entity, fieldOffset: target.fieldOffset, machine: self)
+            try performStoreThroughPointer(statement.opcode, a, b, builtins: &builtins)
         case .jumpIfTrue, .jumpIfFalse:
             // The test is on the raw word, so a float -0.0 counts as true, as in C.
             let isTrue = globals.words[a] != 0
@@ -52,11 +53,23 @@ extension VirtualMachine {
         case .jump:
             return .jump(to: a)
         case .call0, .call1, .call2, .call3, .call4, .call5, .call6, .call7, .call8:
-            return try performCall(globals[a, as: FunctionReference.self], statement.opcode, builtins: &builtins)
+            return try performCall(statement, builtins: &builtins)
         case .state:
             try performState(frame: globals[a, as: Float.self], think: globals[b, as: FunctionReference.self])
+        default:
+            return try performHexenInstruction(statement, activeSwitch: &activeSwitch, builtins: &builtins)
         }
         return .next
+    }
+
+    /// STOREP_*: writes through an entity field pointer, then tells the provider (trace tools record
+    /// the write).
+    private mutating func performStoreThroughPointer(
+        _ opcode: Opcode, _ a: Int, _ b: Int, builtins: inout some BuiltinProvider
+    ) throws(VirtualMachineError.Fault) {
+        let width = opcode == .storeThroughPointerVector ? 3 : 1
+        let target = try entities.store(globals.words[a..<a + width], through: globals.words[b])
+        builtins.didStore(opcode, entity: target.entity, fieldOffset: target.fieldOffset, machine: self)
     }
 
     private mutating func performArithmetic(_ opcode: Opcode, _ a: Int, _ b: Int, _ c: Int) {
@@ -136,29 +149,29 @@ extension VirtualMachine {
         globals.words.replaceSubrange(c..<c + width, with: loaded)
     }
 
+    /// A `call`. HeXen II's compiler passes the first two arguments in operands `b` and `c`; they
+    /// are copied into the parameter slots, `c` first, before anything else happens.
     private mutating func performCall(
-        _ callee: FunctionReference, _ opcode: Opcode, builtins: inout some BuiltinProvider
+        _ statement: HexenProgram.Statement, builtins: inout some BuiltinProvider
     ) throws(VirtualMachineError.Fault) -> Continuation {
+        let argumentCount = statement.opcode.argumentCount ?? 0
+        if argumentCount >= 2 { copyArgument(from: statement.c, toParameter: 1) }
+        if argumentCount >= 1 { copyArgument(from: statement.b, toParameter: 0) }
+        let callee = globals[statement.a, as: FunctionReference.self]
         guard !callee.isNone else { throw .nullFunctionCall }
         guard let function = program.function(callee) else { throw .invalidFunction(callee.index) }
         switch function.body {
         case .builtin(let number):
-            try callBuiltin(number: number, argumentCount: opcode.argumentCount ?? 0, builtins: &builtins)
+            try callBuiltin(number: number, argumentCount: argumentCount, builtins: &builtins)
             return .next
         case .bytecode:
             return .call(function: callee.index)
         }
     }
 
-    /// The `state` instruction: `self.frame = a; self.think = b; self.nextthink = time + 0.1`.
-    private mutating func performState(frame: Float, think: FunctionReference) throws(VirtualMachineError.Fault) {
-        let entity = try entities.validated(globals[require(systemGlobals.selfEntity, "self")])
-        let time = globals[try require(systemGlobals.time, "time")]
-        // `time + 0.1` is a double sum in C, rounded once to float.
-        entities[entity, try require(systemFields.nextThink, "nextthink")] = Float(
-            Double(time) + Self.animationInterval)
-        entities[entity, try require(systemFields.frame, "frame")] = frame
-        entities[entity, try require(systemFields.think, "think")] = think
+    private mutating func copyArgument(from offset: Int, toParameter parameter: Int) {
+        let destination = GlobalMemory.parameterOffset(parameter)
+        globals.words.replaceSubrange(destination..<destination + 3, with: globals.words[offset..<offset + 3])
     }
 
     static func boolean(_ value: Bool) -> Float { value ? truth : falsehood }

@@ -1,31 +1,33 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Model bounds follow id Software's WinQuake model.c (Mod_LoadAliasModel, Mod_LoadSpriteModel,
+// Model bounds follow Raven's MODEL.C (Mod_LoadAliasModel, Mod_LoadAliasModelNew, Mod_LoadSpriteModel,
 // Mod_LoadBrushModel), which `setmodel` copies into `mins` and `maxs`.
 import Foundation
 import HexenAssets
 
 /// Loads what precaching needs from the game data: each model's bounds.
 public protocol LevelResourceProvider: Sendable {
-    /// The bounds WinQuake's model loader gives the model at `path`. Throws when it is missing
-    /// or malformed, which in WinQuake ends the level (`Mod_ForName` with `crash` set).
+    /// The bounds Raven's model loader gives the model at `path`. Throws when it is missing
+    /// or malformed, which in C ends the level (`Mod_ForName` with `crash` set).
     func modelBounds(at path: String) throws -> BSPBounds
 }
 
 extension GameAssets: LevelResourceProvider {
-    /// Alias models span ±16 units whatever their shape; sprites span their largest frame;
-    /// brush models span their world submodel, grown by one unit.
+    /// Alias models, in either format, span every vertex of every pose (WinQuake used ±16 whatever
+    /// the shape); sprites span their largest frame; brush models span their world submodel, grown
+    /// by one unit.
     public func modelBounds(at path: String) throws -> BSPBounds {
         let file = try files.file(path)
         switch file.contents.prefix(4) {
-        case Data("IDPO".utf8):
-            _ = try AliasModel(data: file.contents, file: path)
-            return BSPBounds(minimum: SIMD3(repeating: -16), maximum: SIMD3(repeating: 16))
+        case Data("IDPO".utf8), Data("RAPO".utf8):
+            return try AliasModel(data: file.contents, file: path).bounds
         case Data("IDSP".utf8):
             let sprite = try SpriteModel(data: file.contents, file: path)
-            // C divides the integer sizes before converting, truncating toward zero.
-            let width = Float(sprite.maximumWidth / 2)
-            let height = Float(sprite.maximumHeight / 2)
-            return BSPBounds(minimum: SIMD3(-width, -width, -height), maximum: SIMD3(width, width, height))
+            // C negates and halves the integer sizes before converting, truncating toward zero, so a
+            // sprite with no size spans +0, never -0.
+            let (width, height) = (sprite.maximumWidth, sprite.maximumHeight)
+            return BSPBounds(
+                minimum: SIMD3(Float(-width / 2), Float(-width / 2), Float(-height / 2)),
+                maximum: SIMD3(Float(width / 2), Float(width / 2), Float(height / 2)))
         default:
             return try BSPMap(data: file.contents, file: file.path, source: file.source).world.cullingBounds
         }

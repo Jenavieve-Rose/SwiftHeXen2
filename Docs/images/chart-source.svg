@@ -27,7 +27,7 @@
 <path d="M200,112 H293.45770146634914 Q297.45770146634914,112 297.45770146634914,116 V130 Q297.45770146634914,134 293.45770146634914,134 H200 Z" style="fill:var(--s2)"/>
 <text class="value" x="305.45770146634914" y="127.5">19,854</text>
 <text class="label" x="188" y="161.5" text-anchor="end">SwiftHeXen2 so far</text>
-<path d="M200,146 H349.1520240631658 Q353.1520240631658,146 353.1520240631658,150 V164 Q353.1520240631658,168 349.1520240631658,168 H200 Z" style="fill:var(--s2)"/>
-<text class="value" x="361.1520240631658" y="161.5">31,200</text>
+<path d="M200,146 H355.4548188996115 Q359.4548188996115,146 359.4548188996115,150 V164 Q359.4548188996115,168 355.4548188996115,168 H200 Z" style="fill:var(--s2)"/>
+<text class="value" x="367.4548188996115" y="161.5">32,484</text>
 <text class="note" x="24" y="204">SwiftHeXen2 starts as the SwiftQuake seed. About 10,900 lines of the assembly have no C form at all.</text>
 </svg>

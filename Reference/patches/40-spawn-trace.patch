@@ -1,0 +1,117 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/pr_edict.c
++++ b/pr_edict.c
+@@ -1139,6 +1139,7 @@
+ 			continue;
+ 		}
+ 
++		Ref_SpawnEntity(NUM_FOR_EDICT(ent), pr_strings + ent->v.classname);	// reference: the spawn trace
+ 		pr_global_struct->self = EDICT_TO_PROG(ent);
+ 		PR_ExecuteProgram (func - pr_functions);
+ 	}	
+--- a/sv_main.c
++++ b/sv_main.c
+@@ -2502,7 +2502,9 @@
+ 	
+ 	current_loading_size += 5;
+ 	D_ShowLoadingSize();
++	Ref_EntitiesLoading();	// reference: the spawn trace
+ 	ED_LoadFromFile (sv.worldmodel->entities);
++	Ref_EntitiesLoaded();	// reference: the spawn trace
+ 
+ 	sv.active = true;
+ 
+--- a/pr_exec.c
++++ b/pr_exec.c
+@@ -335,12 +335,14 @@
+ 	case OP_STOREP_FNC:		// pointers
+ 		ptr = (eval_t *)((byte *)sv.edicts + b->_int);
+ 		ptr->_int = a->_int;
++		Ref_PointerWrite(st->op, b->_int, (int *)ptr, 1);	// reference: the spawn trace
+ 		break;
+ 	case OP_STOREP_V:
+ 		ptr = (eval_t *)((byte *)sv.edicts + b->_int);
+ 		ptr->vector[0] = a->vector[0];
+ 		ptr->vector[1] = a->vector[1];
+ 		ptr->vector[2] = a->vector[2];
++		Ref_PointerWrite(st->op, b->_int, (int *)ptr, 3);	// reference: the spawn trace
+ 		break;
+ 
+ 	case OP_MULSTORE_F: // f *= f
+@@ -354,12 +356,14 @@
+ 	case OP_MULSTOREP_F: // e.f *= f
+ 		ptr = (eval_t *)((byte *)sv.edicts+b->_int);
+ 		c->_float = (ptr->_float *= a->_float);
++		Ref_PointerWrite(st->op, b->_int, (int *)ptr, 1);	// reference: the spawn trace
+ 		break;
+ 	case OP_MULSTOREP_V: // e.v *= f
+ 		ptr = (eval_t *)((byte *)sv.edicts+b->_int);
+ 		c->vector[0] = (ptr->vector[0] *= a->_float);
+ 		c->vector[0] = (ptr->vector[1] *= a->_float);
+ 		c->vector[0] = (ptr->vector[2] *= a->_float);
++		Ref_PointerWrite(st->op, b->_int, (int *)ptr, 3);	// reference: the spawn trace
+ 		break;
+ 
+ 	case OP_DIVSTORE_F: // f /= f
+@@ -368,6 +372,7 @@
+ 	case OP_DIVSTOREP_F: // e.f /= f
+ 		ptr = (eval_t *)((byte *)sv.edicts+b->_int);
+ 		c->_float = (ptr->_float /= a->_float);
++		Ref_PointerWrite(st->op, b->_int, (int *)ptr, 1);	// reference: the spawn trace
+ 		break;
+ 
+ 	case OP_ADDSTORE_F: // f += f
+@@ -381,12 +386,14 @@
+ 	case OP_ADDSTOREP_F: // e.f += f
+ 		ptr = (eval_t *)((byte *)sv.edicts+b->_int);
+ 		c->_float = (ptr->_float += a->_float);
++		Ref_PointerWrite(st->op, b->_int, (int *)ptr, 1);	// reference: the spawn trace
+ 		break;
+ 	case OP_ADDSTOREP_V: // e.v += v
+ 		ptr = (eval_t *)((byte *)sv.edicts+b->_int);
+ 		c->vector[0] = (ptr->vector[0] += a->vector[0]);
+ 		c->vector[1] = (ptr->vector[1] += a->vector[1]);
+ 		c->vector[2] = (ptr->vector[2] += a->vector[2]);
++		Ref_PointerWrite(st->op, b->_int, (int *)ptr, 3);	// reference: the spawn trace
+ 		break;
+ 
+ 	case OP_SUBSTORE_F: // f -= f
+@@ -400,12 +407,14 @@
+ 	case OP_SUBSTOREP_F: // e.f -= f
+ 		ptr = (eval_t *)((byte *)sv.edicts+b->_int);
+ 		c->_float = (ptr->_float -= a->_float);
++		Ref_PointerWrite(st->op, b->_int, (int *)ptr, 1);	// reference: the spawn trace
+ 		break;
+ 	case OP_SUBSTOREP_V: // e.v -= v
+ 		ptr = (eval_t *)((byte *)sv.edicts+b->_int);
+ 		c->vector[0] = (ptr->vector[0] -= a->vector[0]);
+ 		c->vector[1] = (ptr->vector[1] -= a->vector[1]);
+ 		c->vector[2] = (ptr->vector[2] -= a->vector[2]);
++		Ref_PointerWrite(st->op, b->_int, (int *)ptr, 3);	// reference: the spawn trace
+ 		break;
+ 
+ 	case OP_ADDRESS:
+@@ -511,6 +520,7 @@
+ 			{
+ 				PR_RunError("Bad builtin call number");
+ 			}
++			Ref_BuiltinCall(i);	// reference: the spawn trace
+ 			pr_builtins[i]();
+ 			break;
+ 		}
+@@ -645,6 +655,7 @@
+ 	case OP_BITSETP: // e.f (+) f
+ 		ptr = (eval_t *)((byte *)sv.edicts+b->_int);
+ 		ptr->_float = (int)ptr->_float | (int)a->_float;
++		Ref_PointerWrite(st->op, b->_int, (int *)ptr, 1);	// reference: the spawn trace
+ 		break;
+ 	case OP_BITCLR: // f (-) f
+ 		b->_float = (int)b->_float & ~((int)a->_float);
+@@ -652,6 +663,7 @@
+ 	case OP_BITCLRP: // e.f (-) f
+ 		ptr = (eval_t *)((byte *)sv.edicts+b->_int);
+ 		ptr->_float = (int)ptr->_float & ~((int)a->_float);
++		Ref_PointerWrite(st->op, b->_int, (int *)ptr, 1);	// reference: the spawn trace
+ 		break;
+ 
+ 	case OP_RAND0:

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// File layout follows id Software's WinQuake pr_comp.h (dprograms_t) and pr_edict.c (PR_LoadProgs).
+// File layout follows Raven's PR_COMP.H (dprograms_t) and PR_EDICT.C (PR_LoadProgs).
 import Foundation
 import HexenFoundation
 
@@ -13,7 +13,7 @@ extension HexenProgram {
 
     public init(data: Data, file: String = "progs.dat") throws {
         var header = BinaryReader(data, file: file)
-        crc = try Self.readIdentity(from: &header)
+        layout = try Self.readIdentity(from: &header)
 
         var statementSection = try Self.section("statements", recordSize: Self.statementSize, in: &header)
         var globalDefinitionSection = try Self.section(
@@ -36,31 +36,37 @@ extension HexenProgram {
 
         globalDefinitions = try Self.definitions(from: &globalDefinitionSection, strings: strings, limit: globalCount)
         fieldDefinitions = try Self.definitions(from: &fieldDefinitionSection, strings: strings, limit: wordsPerEntity)
-        let statementCount = statementSection.count
-        statements = try (0..<statementCount).map { index in
-            try Self.readStatement(
-                index: index, from: &statementSection.reader, statementCount: statementCount, globalCount: globalCount)
-        }
+        let statements = try Self.readStatements(from: &statementSection, globalCount: globalCount)
         let functions = try (0..<functionSection.count).map { _ in
             try Self.readFunction(
-                from: &functionSection.reader, strings: strings, statementCount: statementCount,
+                from: &functionSection.reader, strings: strings, statementCount: statements.count,
                 globalCount: globalCount)
         }
-
+        self.statements = statements
         self.functions = functions
         globalsByName = Self.firstByName(globalDefinitions.map { ($0.name, $0) })
         fieldsByName = Self.firstByName(fieldDefinitions.map { ($0.name, $0) })
         functionsByName = Self.firstByName(functions.indices.map { (functions[$0].name, $0) })
     }
 
-    /// Checks the version and the system-globals CRC; returns the CRC.
-    private static func readIdentity(from header: inout BinaryReader) throws -> Int {
+    private static func readStatements(from section: inout Section, globalCount: Int) throws -> [Statement] {
+        let statementCount = section.count
+        return try (0..<statementCount).map { index in
+            try readStatement(
+                index: index, from: &section.reader, statementCount: statementCount, globalCount: globalCount)
+        }
+    }
+
+    /// Checks the version and the system-globals CRC; returns the layout the CRC names.
+    private static func readIdentity(from header: inout BinaryReader) throws -> SystemLayout {
         let version = try header.readInt(as: Int32.self)
         try header.require(version == Self.version, "expected HexenC version \(Self.version), found \(version)")
         let crc = try header.readInt(as: Int32.self)
-        try header.require(
-            crc == Self.netQuakeCRC, "expected NetQuake system globals (CRC \(Self.netQuakeCRC)), found \(crc)")
-        return crc
+        guard let layout = SystemLayout(rawValue: crc) else {
+            let known = SystemLayout.allCases.map { String($0.rawValue) }.joined(separator: " or ")
+            throw header.error("expected HeXen II system globals (CRC \(known)), found \(crc)")
+        }
+        return layout
     }
 
     /// Reads the string table, which must start and end with NUL.
@@ -119,6 +125,12 @@ extension HexenProgram {
                 let offset = Int(UInt16(bitPattern: operand))
                 try reader.require(offset + width <= globalCount, "statement \(index) reads past the globals")
                 return offset
+            case .arrayBase:
+                // The element count sits in the word before the array; elements are checked as they are read.
+                let offset = Int(UInt16(bitPattern: operand))
+                try reader.require(
+                    (1..<globalCount).contains(offset), "statement \(index) indexes an array outside the globals")
+                return offset
             case .jumpOffset:
                 let target = index + Int(operand)
                 try reader.require(
@@ -140,12 +152,15 @@ extension HexenProgram {
         let sourceFile = try strings.string(at: reader.readInt(as: Int32.self), for: reader)
         let parameterCount = try reader.readInt(as: Int32.self)
         let widths = try reader.readByteArray(maximumParameterCount).map(Int.init)
-        try reader.require(
-            (0...maximumParameterCount).contains(parameterCount), "\(name) declares \(parameterCount) parameters")
+        // HCC writes -1 for a variadic builtin (`starteffect`); PR_EnterFunction never reads a builtin's count,
+        // so only functions with bodies must declare a real one.
+        let fewestParameters = firstStatement < 0 ? -(maximumParameterCount + 1) : 0
+        let allowedCounts = fewestParameters...maximumParameterCount
+        try reader.require(allowedCounts.contains(parameterCount), "\(name) declares \(parameterCount) parameters")
         try reader.require(
             firstLocal >= 0 && localCount >= 0 && firstLocal + localCount <= globalCount,
             "\(name) keeps its locals outside the globals")
-        let parameterWidths = Array(widths.prefix(parameterCount))
+        let parameterWidths = Array(widths.prefix(max(0, parameterCount)))
         let body: Function.Body
         if firstStatement < 0 {
             body = .builtin(number: -firstStatement)

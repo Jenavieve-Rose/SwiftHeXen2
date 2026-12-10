@@ -49,7 +49,7 @@ extension OpcodeScenario {
         }
         let reference = builder.reference(toFunction: sum)
         let entry = builder.function("main") { _ in
-            [(.call0, reference, 0, 0), (.storeFloat, HexenProgram.returnOffset, result, 0), (.done, 0, 0, 0)]
+            [ProgramBuilder.call(0, reference), (.storeFloat, HexenProgram.returnOffset, result, 0), (.done, 0, 0, 0)]
         }
         return OpcodeScenario(
             name: "loop with if and goto", builder: builder, entry: entry, result: result, expected: float(15))
@@ -66,13 +66,14 @@ extension OpcodeScenario {
             let (n, test, product) = (local, local + 1, local + 2)
             return [
                 (.lessOrEqual, n, one, test), (.jumpIfFalse, test, 2, 0), (.return, one, 0, 0),
-                (.subtractFloats, n, one, product), (.storeFloat, product, parameter, 0), (.call1, reference, 0, 0),
+                (.subtractFloats, n, one, product), (.storeFloat, product, parameter, 0),
+                ProgramBuilder.call(1, reference),
                 (.multiplyFloats, n, HexenProgram.returnOffset, product), (.return, product, 0, 0),
             ]
         }
         let entry = builder.function("main") { _ in
             [
-                (.storeFloat, five, parameter, 0), (.call1, reference, 0, 0),
+                (.storeFloat, five, parameter, 0), ProgramBuilder.call(1, reference),
                 (.storeFloat, HexenProgram.returnOffset, result, 0), (.done, 0, 0, 0),
             ]
         }
@@ -80,7 +81,7 @@ extension OpcodeScenario {
             name: "recursive factorial", builder: builder, entry: entry, result: result, expected: float(120))
     }
 
-    /// `state 7, think` on `self`: frame 7, think set, next think a tenth of a second ahead.
+    /// `state 7, think` on `self`: frame 7, think set, next think one HeXen frame (0.05 s) ahead.
     static var state: OpcodeScenario {
         var builder = ProgramBuilder()
         let frame = builder.field("frame", .float)
@@ -101,7 +102,7 @@ extension OpcodeScenario {
         }
         return OpcodeScenario(
             name: "state", builder: builder, entry: entry, result: result,
-            expected: [Float(Double(5) + 0.1).bitPattern, Float(7).bitPattern, UInt32(mainIndex)])
+            expected: [Float(Double(5) + 0.05).bitPattern, Float(7).bitPattern, UInt32(mainIndex)])
     }
 
     /// `call0` through `call8`: the callee adds its parameters, so each must have been copied in.
@@ -118,20 +119,20 @@ extension OpcodeScenario {
                     + [(.return, total, 0, 0)]
             }
             let reference = builder.reference(toFunction: sum)
-            let opcode = Opcode(rawValue: Opcode.call0.rawValue + UInt16(count)) ?? .call0
+            let call = ProgramBuilder.call(count, reference)
             let entry = builder.function("main") { _ in
                 values.enumerated().map {
                     (.storeFloat, $0.element, HexenProgram.firstParameterOffset + 3 * $0.offset, 0)
                 }
                     + [
-                        (opcode, reference, 0, 0), (.storeFloat, HexenProgram.returnOffset, result, 0),
+                        call, (.storeFloat, HexenProgram.returnOffset, result, 0),
                         (.done, 0, 0, 0),
                     ]
             }
             return OpcodeScenario(
-                name: "\(opcode) copies \(count) parameters", builder: builder, entry: entry, result: result,
+                name: "\(call.opcode) copies \(count) parameters", builder: builder, entry: entry, result: result,
                 expected: float(Float(count * (count + 1) / 2)))
-        } + [vectorParameter]
+        } + [vectorParameter, operandParameters]
 
     /// A three-word parameter followed by a one-word one.
     static var vectorParameter: OpcodeScenario {
@@ -146,11 +147,33 @@ extension OpcodeScenario {
         let entry = builder.function("main") { _ in
             [
                 (.storeVector, vectorValue, HexenProgram.firstParameterOffset, 0),
-                (.storeFloat, scale, HexenProgram.firstParameterOffset + 3, 0), (.call2, reference, 0, 0),
+                (.storeFloat, scale, HexenProgram.firstParameterOffset + 3, 0), ProgramBuilder.call(2, reference),
                 (.storeVector, HexenProgram.returnOffset, result, 0), (.done, 0, 0, 0),
             ]
         }
         return OpcodeScenario(
             name: "vector parameter", builder: builder, entry: entry, result: result, expected: vector(10, 20, 30))
+    }
+
+    /// HeXen's calls copy operand b into the first parameter and c into the second before
+    /// entering the callee, so HexenC passes its first two arguments without a store.
+    static var operandParameters: OpcodeScenario {
+        var builder = ProgramBuilder()
+        let vectorValue = builder.constant(SIMD3<Float>(1, 2, 3))
+        let scale = builder.constant(10)
+        let result = builder.global(nil, .vector)
+        let scaled = builder.function("scale", parameters: [3, 1], extraLocals: 3) { local in
+            [(.multiplyVectorByFloat, local, local + 3, local + 4), (.return, local + 4, 0, 0)]
+        }
+        let reference = builder.reference(toFunction: scaled)
+        let entry = builder.function("main") { _ in
+            [
+                (.call2, reference, vectorValue, scale), (.storeVector, HexenProgram.returnOffset, result, 0),
+                (.done, 0, 0, 0),
+            ]
+        }
+        return OpcodeScenario(
+            name: "call2 copies operands b and c", builder: builder, entry: entry, result: result,
+            expected: vector(10, 20, 30))
     }
 }

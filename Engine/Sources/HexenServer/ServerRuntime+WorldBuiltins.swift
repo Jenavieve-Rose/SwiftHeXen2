@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake pr_cmds.c (PF_traceline, PF_newcheckclient, PF_checkclient,
+// Follows Raven's PR_CMDS.C (PF_traceline, PF_newcheckclient, PF_checkclient,
 // PF_walkmove, PF_droptofloor, PF_aim, PF_findradius).
 import Foundation
 import HexenAssets
@@ -8,12 +8,17 @@ import HexenVM
 
 extension ServerRuntime {
     /// PF_traceline: traces a line from `self`'s point of view and fills the `trace_*` globals.
+    /// HeXen II clears the passing entity's `hull` for the trace, so a point always uses hull 0
+    /// even when the entity chose a bigger one, and restores it afterwards.
     mutating func traceLine(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let kind = MoveKind(rawValue: machine.globals.argument(2, as: Float.self).truncatedToInt32) ?? .normal
         let passing = try machine.entities.validated(machine.globals.argument(3))
+        let savedHull = world.fields.hull.map { machine.entities[passing, $0] }
+        if let hull = world.fields.hull { machine.entities[passing, hull] = 0 }
         let trace = try world.move(
             from: machine.globals.argument(0), minimum: .zero, maximum: .zero, to: machine.globals.argument(1),
             kind: kind, passing: passing, in: machine.entities)
+        if let hull = world.fields.hull, let savedHull { machine.entities[passing, hull] = savedHull }
         machine.globals[globals.traceAllSolid] = trace.allSolid ? 1 : 0
         machine.globals[globals.traceStartSolid] = trace.startSolid ? 1 : 0
         machine.globals[globals.traceFraction] = trace.fraction

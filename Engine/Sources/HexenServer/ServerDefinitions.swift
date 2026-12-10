@@ -28,6 +28,8 @@ public enum SolidKind: Int32, Sendable {
     case slidingBox = 3
     /// A brush model; needs `MoveType.push`.
     case bsp = 4
+    /// Passes through monsters without slowing (SERVER.H).
+    case phase = 5
 }
 
 /// Whether an entity can be hurt, and whether `aim` helps hit it (`takedamage`).
@@ -64,4 +66,8 @@ public enum MoveKind: Int32, Sendable {
     case noMonsters = 1
     /// Monsters are 15 units larger on every side, so missiles hit them more easily.
     case missile = 2
+    /// A move that must end in water, or it does not happen (WORLD.H).
+    case water = 3
+    /// Only brush models block, and monsters are larger as for missiles.
+    case phase = 4
 }

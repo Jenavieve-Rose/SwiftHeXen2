@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Layout follows id Software's WinQuake pr_comp.h (dprograms_t, dfunction_t, ddef_t).
+// Layout follows Raven's PR_COMP.H (dprograms_t, dfunction_t, ddef_t) and PR_EDICT.C (PR_LoadProgs).
 
 /// A compiled HexenC program, `progs.dat`: the game logic for monsters, weapons and triggers.
 ///
@@ -7,8 +7,16 @@
 /// so the interpreter only has to check values that change while the program runs.
 public struct HexenProgram: Sendable {
     public static let version = 6
-    /// The checksum of NetQuake's `progdefs.h`. Programs built for other engines use other layouts.
-    public static let netQuakeCRC = 5927
+
+    /// The system-variable layouts the engine accepts, named by the CRC of the `progdefs.h` each
+    /// program was compiled against. The two differ only in their globals: the mission pack's has
+    /// `cl_playerclass`, the original game's has four `modelindex_*` class globals instead.
+    public enum SystemLayout: Int, CaseIterable, Sendable {
+        /// The original game's `progs.dat` and `progs2.dat` (v1.11).
+        case originalGame = 38488
+        /// The mission pack's `progs.dat` (v1.12, Raven's released `progdefs.h`).
+        case missionPack = 26905
+    }
     /// Globals 0 through 27 hold the return value and the eight three-word parameters.
     public static let reservedGlobalCount = 28
     public static let returnOffset = 1
@@ -50,7 +58,9 @@ public struct HexenProgram: Sendable {
         public let parameterWidths: [Int]
     }
 
-    public let crc: Int
+    public let layout: SystemLayout
+    /// The header CRC stored in the file, the raw value of `layout`.
+    public var crc: Int { layout.rawValue }
     public let statements: [Statement]
     public let globalDefinitions: [Definition]
     public let fieldDefinitions: [Definition]

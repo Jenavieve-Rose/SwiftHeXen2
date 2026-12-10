@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Dispatch follows id Software's WinQuake pr_cmds.c (pr_builtin[]). The spawn-time builtins live in
+// Dispatch follows Raven's PR_CMDS.C (pr_builtin[]). The spawn-time builtins live in
 // HexenVM's LevelBuiltins; this adds linking, collision queries and messages to clients.
 import HexenAssets
 import HexenFoundation
@@ -9,13 +9,19 @@ extension ServerRuntime {
     mutating func call(_ builtin: Builtin, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         levelBuiltins.recordCall(builtin)
         switch builtin {
-        case .setOrigin, .setModel, .setSize:
+        case .setOrigin, .setModel, .setSize, .setPuzzleModel:
             let entity = try machine.entities.validated(machine.globals.argument(0))
             try levelBuiltins.perform(builtin, machine: &machine)
             try link(entity, touchingTriggers: false, machine: &machine)
         case .remove:
-            world.unlink(try machine.entities.validated(machine.globals.argument(0)))
+            // PF_Remove refuses the world and the clients, and ED_Free unlinks what it frees.
+            let entity = try machine.entities.validated(machine.globals.argument(0))
             try machine.performOwnBuiltin(builtin)
+            if machine.entities.isFree(entity) { world.unlink(entity) }
+        case .spawnTemporary:
+            // ED_Alloc_Temp may take back a temporary edict still in use, through ED_Free.
+            try machine.performOwnBuiltin(builtin)
+            world.unlink(try machine.entities.validated(machine.globals.returnValue(as: EntityID.self)))
         case .makeStatic:
             let entity = try machine.entities.validated(machine.globals.argument(0))
             try levelBuiltins.perform(builtin, machine: &machine)

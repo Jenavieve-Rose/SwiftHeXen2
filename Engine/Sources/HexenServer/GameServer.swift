@@ -58,19 +58,23 @@ public struct GameServer: Sendable {
         }
     }
 
-    /// SV_SpawnServer up to the end of ED_LoadFromFile: the level as its spawn functions leave it, run through
-    /// the server's builtins so that spawn functions may also play sounds, drop to the floor or look for
-    /// clients, as the mission packs' do. For the reference spawn trace.
+    /// SV_SpawnServer up to the end of ED_LoadFromFile: the level as its spawn functions leave it, run with
+    /// the level builtins and HeXen II's collision so spawn functions may trace lines and drop to the floor.
+    /// For the reference spawn trace.
     public static func spawnLevel(
         named name: String, map: BSPMap, program: HexenProgram, resources: (any LevelResourceProvider)?,
-        recordsTrace: Bool
+        settings: LevelSpawner.Settings = LevelSpawner.Settings(), recordsTrace: Bool
     ) throws(VirtualMachineError) -> SpawnedLevel {
-        var spawner = LevelSpawner(program: program, resources: resources)
+        var spawner = LevelSpawner(program: program, resources: resources, settings: settings)
         spawner.recordsTrace = recordsTrace
         return try spawner.spawn(
             entities: map.entities, submodelBounds: map.submodels.map(\.cullingBounds), named: name
         ) { builtins throws(VirtualMachineError) in
-            try Self.makeRuntime(builtins, map: map, levelName: name, program: program, maxClients: 1)
+            do throws(VirtualMachineError.Fault) {
+                return try SpawnHost(levelBuiltins: builtins, map: map, program: program)
+            } catch {
+                throw VirtualMachineError(error)
+            }
         }.level
     }
 

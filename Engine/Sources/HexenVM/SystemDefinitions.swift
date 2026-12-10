@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Names follow id Software's WinQuake progdefs.h (globalvars_t, entvars_t).
+// Names follow Raven's progdefs.h (globalvars_t, entvars_t), as the HexenC compiler generates it.
 
-/// The globals the engine itself reads or writes, resolved by name when a program loads.
+/// The globals the virtual machine itself reads or writes, resolved by name when a program loads,
+/// never by offset: the two layouts (`HexenProgram.SystemLayout`) place them differently.
 ///
 /// Each is optional so small test programs need not declare them all; code that needs one calls
 /// `require` and gets `missingDefinition` if the program lacks it.
@@ -11,6 +12,10 @@ struct SystemGlobals: Sendable {
     let forward: GlobalVariable<SIMD3<Float>>?
     let right: GlobalVariable<SIMD3<Float>>?
     let up: GlobalVariable<SIMD3<Float>>?
+    /// Set by `cycleState` and `cycleWeaponState` when an animation wraps to its first frame.
+    let cycleWrapped: GlobalVariable<Float>?
+    /// The mission pack's copy of the player's class; the original game's layout lacks it.
+    let playerClass: GlobalVariable<Float>?
 
     init(_ program: HexenProgram) {
         selfEntity = try? program.global("self")
@@ -18,6 +23,8 @@ struct SystemGlobals: Sendable {
         forward = try? program.global("v_forward")
         right = try? program.global("v_right")
         up = try? program.global("v_up")
+        cycleWrapped = try? program.global("cycle_wrapped")
+        playerClass = try? program.global("cl_playerclass")
     }
 }
 
@@ -29,6 +36,7 @@ struct SystemFields: Sendable {
     let colormap: EntityField<Float>?
     let skin: EntityField<Float>?
     let frame: EntityField<Float>?
+    let weaponFrame: EntityField<Float>?
     let origin: EntityField<SIMD3<Float>>?
     let angles: EntityField<SIMD3<Float>>?
     let nextThink: EntityField<Float>?
@@ -44,6 +52,7 @@ struct SystemFields: Sendable {
         colormap = try? program.field("colormap")
         skin = try? program.field("skin")
         frame = try? program.field("frame")
+        weaponFrame = try? program.field("weaponframe")
         origin = try? program.field("origin")
         angles = try? program.field("angles")
         nextThink = try? program.field("nextthink")

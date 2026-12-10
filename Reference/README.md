@@ -20,6 +20,7 @@ That runs three checks:
 | `verify_progdefs.py` | The header CRC rule (below) | T0.4 |
 | `verify_first_frame.py` | Both variants build, and each pinned level still starts through its first server frame with the same facts as `Fixtures/` | Chunk 0.7 |
 | `verify_host.py` | The `host` capture (below) reproduces the Swift tests' fixtures: the clock trace, the console and command traces, and the variable and command catalogues | T1.1, T1.2, A1.1 |
+| `verify_spawn.py` | The `spawn` capture (below) equals `hexentool spawn --fields` byte for byte: demo1 in all four classes, village1, rider1a (progs2.dat) and the mission pack's keep1 | Phase 3 exit gate |
 
 All three need the retail data: `SWIFTHEXEN2_DATA`, or `GameData/data1` (or plain `data1`) beside the project. The mission pack cases need a `portals` folder beside `data1` and are skipped, with a line saying so, when it is absent. The packs are hash-checked and linked read-only into a private run folder; nothing is ever written into the player's installation.
 
@@ -49,13 +50,15 @@ The harness changes the engine as little as it can. Every change is in one of th
 | Where | What |
 | --- | --- |
 | `build.py` | Copies the `.c` and `.h` files with lower-case names and Unix line endings, applies `patches/`, compiles with `-ffp-contract=off` (no fused multiply-add, design doc R1), `-fwrapv`, `-fno-strict-aliasing`, and the two defines every configuration of Raven's project sets (`QUAKE2RJ`, `RJNET`). `id386` stays off, so no assembly is used |
-| `reference.h` | Pre-included in every file: system headers, Visual C++ spellings (`_inline`, `stricmp`, `__cdecl`), `rand` redirected to a seeded copy of Visual C++'s generator, and `atof` redirected to `Ref_Atof`, which reads numbers as Visual C++ 5's did: no hexadecimal, `inf` or `nan`, which macOS's C99 `atof` would accept (design doc D-12) |
+| `reference.h` | Pre-included in every file: system headers, Visual C++ spellings (`_inline`, `stricmp`, `__cdecl`), `rand` redirected to a seeded copy of Visual C++'s generator and `RAND_MAX` set to its 0x7fff (macOS's is 0x7fffffff, which made every HexenC `random()` 65536 times too small), and `atof` redirected to `Ref_Atof`, which reads numbers as Visual C++ 5's did: no hexadecimal, `inf` or `nan`, which macOS's C99 `atof` would accept (design doc D-12) |
 | `shim/` | A minimal `windows.h` and `winquake.h` for the handful of Win32 names the portable files use |
 | `platform/` | Null drivers for video, input, CD, MIDI, sound and network (loopback only); POSIX file access; the Win32 file calls the hub-save code uses |
 | `patches/10-arm64.patch` | 64-bit fixes: `offsetof` for struct offsets, pointers no longer squeezed through `int`, two places that assumed a 32-bit `long`, two prototypes the source called without declaring (one returned a pointer, one took floats), and Windows-only lines guarded |
 | `patches/20-program-v111.patch` | Routes the three writes of `cl_playerclass` through one function, and lets the engine start without `infolist.txt`, which only the mission pack ships |
+| `patches/25-program-maplist.patch` | Restores, for the v111 variant only, the `maplist.txt` loop the mission pack's engine commented out, so the original game's maps that need `progs2.dat` get it (design doc D-17) |
 | `patches/30-capture-hooks.patch` | Calls into the capture modes at the points they need: the end of `SV_SpawnServer`; each tick of `_Host_Frame`'s loop, after `CL_UpdateEffects` (`Ref_HostStep`); and every `Con_Printf` (`Ref_ConsolePrint`) |
-| `capture.c`, `capture_host.c` | The entry point, a static 32 MB heap (the VM's 32-bit string offsets must reach it), the injected clock, the seeded generator, `Ref_Atof`, and the capture modes |
+| `patches/40-spawn-trace.patch` | Calls the spawn trace from `ED_LoadFromFile` (before it starts, at each spawn function, when it returns), from each builtin call and from each store through an entity pointer |
+| `capture.c`, `capture_host.c`, `capture_spawn.c` | The entry point, a static 32 MB heap (the VM's 32-bit string offsets must reach it), the injected clock, the seeded generator, `Ref_Atof`, and the capture modes |
 | `run.py` | Finds the data, stages a private run folder and runs one capture mode. It passes `-nosound`: with no device, the original `S_Init` reads the device it failed to open. The `host` mode passes `-simsound` instead, so `S_Init` registers its variables and commands without opening a device |
 
 Time never comes from the machine. Each host frame advances the clock by one server tick (0.05 s), and each read of the clock advances it by 0.1 ms so the engine's wait loops end (`NET_Connect` searches for servers for 1.5 s before joining even the local one). A run therefore repeats exactly.
@@ -67,6 +70,7 @@ Chosen with `HEXEN2_REFERENCE_MODE`. Each phase that proves parity adds the mode
 | Mode | Settings | Writes |
 | --- | --- | --- |
 | `first-frame` | `HEXEN2_REFERENCE_MAP` (default `demo1`), `HEXEN2_REFERENCE_CLASS` (default `1`) | `captures/first-frame.tsv`: the level, program CRC, class, skill, spawn and server times, edict count, model and sound precache counts, sign-on size, and how many random numbers were drawn |
+| `spawn` | `HEXEN2_REFERENCE_MAP` (default `demo1`), `HEXEN2_REFERENCE_CLASS` (default `1`), `HEXEN2_REFERENCE_SKILL` (default `1`), `HEXEN2_SPAWN_FIELDS` for the full trace | `captures/spawn.txt`, written when `ED_LoadFromFile` returns, before any physics: each spawn function run, the precaches and the music; with fields, also every spawn, builtin call and pointer store in order, the saved globals, every edict with its free flag and every field, the sign-on bytes and the light styles. The generator restarts at its first state as the entities start loading, as the Swift spawner's does |
 | `host` | `console-steps.txt` and `data1/reftrace.cfg` in the run folder (`verify_host.py` links them from the Swift fixtures); `v111`, `-simsound` | `variables.tsv` (every variable after `Host_Init`, newest first, with its flags), `command-list.txt` (`list`'s output), `host-time.tsv` (15 `Host_Frame` calls: the inputs, `realtime`, `oldrealtime`, `host_frametime`, `host_time`, ticks and tick length), `commands.txt` (alias, quoted semicolon and `wait`) and `console.txt` (the console steps replayed, with every button and four variables after each frame). Before each key step the mode sets `key_dest` to the game, as the Swift replay assumes. It registers one command of its own, `refmark`, before `Host_Init` |
 
 ## What the source release does not have in C

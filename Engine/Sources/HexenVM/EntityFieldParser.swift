@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake pr_edict.c (ED_ParseEdict, ED_ParseEpair, ED_NewString).
+// Follows Raven's PR_EDICT.C (ED_ParseEdict, ED_ParseEpair, ED_NewString).
 import Darwin
 import HexenAssets
 import HexenFoundation
@@ -12,22 +12,36 @@ struct EntityFieldParser {
     let program: HexenProgram
 
     /// ED_ParseEdict. Keys are matched to field definitions by name; unknown keys and keys
-    /// starting with `_` are ignored. A block with no keys leaves the edict free.
+    /// starting with `_` are ignored. `MIDI` and `CD`, in any case, set the level's music instead.
+    /// A block with no keys leaves the edict free.
     func apply(
-        _ entity: BSPMap.Entity, to id: EntityID, of machine: inout VirtualMachine
+        _ entity: BSPMap.Entity, to id: EntityID, of machine: inout VirtualMachine, music: inout LevelMusic
     ) throws(VirtualMachineError.Fault) {
         for field in entity.fields {
             var key = field.key
             var value = field.value
             // QuakeEd writes a single yaw as `angle`; `light` is renamed to avoid a clash.
-            if key == "angle" {
+            let isSingleAngle = key == "angle"
+            if isSingleAngle {
                 key = "angles"
-                value = "0 \(value) 0"
             } else if key == "light" {
                 key = "light_lev"
             }
             while key.hasSuffix(" ") { key.removeLast() }
-            guard !key.hasPrefix("_"), let definition = program.fieldDefinition(named: key) else { continue }
+            guard !key.hasPrefix("_") else { continue }
+            switch key.lowercased() {
+            case "midi":
+                music.midiName = value
+                continue
+            case "cd":
+                // `(byte)atol(value)`.
+                music.cdTrack = UInt8(truncatingIfNeeded: HexenNumber.leadingInteger(of: value))
+                continue
+            default:
+                break
+            }
+            guard let definition = program.fieldDefinition(named: key) else { continue }
+            if isSingleAngle { value = "0 \(value) 0" }
             machine.entities.setValue(try parse(value, as: definition.type, machine: &machine), of: definition, for: id)
         }
         if entity.fields.isEmpty {

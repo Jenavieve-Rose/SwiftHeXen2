@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Collision follows id Software's WinQuake world.c (SV_HullForEntity, SV_ClipMoveToEntity,
-// SV_ClipToLinks, SV_MoveBounds, SV_Move, SV_PointContents, SV_TestEntityPosition, SV_LinkEdict,
-// SV_FindTouchedLeafs) and mathlib.c (BoxOnPlaneSide).
+// Collision follows Raven's WORLD.C (SV_HullForEntity, SV_ClipMoveToEntity, SV_ClipToLinks,
+// SV_MoveBounds, SV_Move, SV_PointContents, SV_TestEntityPosition, SV_LinkEdict, SV_FindTouchedLeafs)
+// and MATHLIB.C (BoxOnPlaneSide, AngleVectors).
 import HexenAssets
+import HexenFoundation
 import HexenVM
 
 /// The level's solid geometry and where every entity sits in it.
@@ -14,12 +15,12 @@ struct CollisionWorld: Sendable {
 
     let map: BSPMap
     let hulls: MapHulls
-    let fields: ServerFields
+    let fields: CollisionFields
     private(set) var areas: AreaTree
     /// The visible world leaves, numbered from 0, that each entity's bounds touch.
     private(set) var touchedLeaves: [EntityID: [Int]] = [:]
 
-    init(map: BSPMap, fields: ServerFields) {
+    init(map: BSPMap, fields: CollisionFields) {
         self.map = map
         self.fields = fields
         hulls = MapHulls(map)
@@ -43,9 +44,11 @@ struct CollisionWorld: Sendable {
     // MARK: Traces
 
     /// `SV_HullForEntity`: the hull to sweep a box through, and the offset that puts the box's
-    /// coordinates into the hull's.
+    /// coordinates into the hull's. For a brush model the moving entity's `hull` picks the hull;
+    /// otherwise the box size does. A monster's box is never offset sideways.
     func hull(
-        of entity: EntityID, boxMinimum: SIMD3<Float>, boxMaximum: SIMD3<Float>, in store: EntityStore
+        of entity: EntityID, boxMinimum: SIMD3<Float>, boxMaximum: SIMD3<Float>, moving: EntityID,
+        in store: EntityStore
     ) throws(VirtualMachineError.Fault) -> (hull: HullTree, offset: SIMD3<Float>) {
         guard store.solid(entity, fields) == .bsp else {
             let hull = HullTree.box(
@@ -58,38 +61,72 @@ struct CollisionWorld: Sendable {
         guard (1...hulls.submodelCount).contains(modelIndex) else {
             throw .programError("MOVETYPE_PUSH with a non bsp model")
         }
-        let hull = hulls.hull(ofSubmodel: modelIndex - 1, forBoxSize: boxMaximum - boxMinimum)
-        return (hull, hull.clipMinimum - boxMinimum + store[entity, fields.origin])
+        let requested = fields.hull.map { Int(store[moving, $0].truncatedToInt32) } ?? 0
+        let choice: ClipHull
+        if requested != 0 {
+            guard let named = ClipHull(rawValue: requested - 1) else {
+                throw .programError("hull \(requested) is null")
+            }
+            choice = named
+        } else {
+            let allowsPentacles = Int(store[.world, fields.spawnFlags].truncatedToInt32) & 1 != 0
+            choice = MapHulls.hull(forBoxSize: boxMaximum - boxMinimum, allowsPentacleHull: allowsPentacles)
+        }
+        let hull = hulls.hull(choice, ofSubmodel: modelIndex - 1)
+        var offset = hull.clipMinimum - boxMinimum
+        if store.flags(moving, fields).contains(.monster) {
+            offset.x = 0
+            offset.y = 0
+        }
+        return (hull, offset + store[entity, fields.origin])
     }
 
-    /// `SV_ClipMoveToEntity`: sweeps a box against one entity alone.
+    /// `SV_ClipMoveToEntity`: sweeps a box against one entity alone. A brush model turned more than
+    /// a degree is traced in its own frame (`sys_quake2`, on by default).
     func clipMove(
         to entity: EntityID, from start: SIMD3<Float>, minimum: SIMD3<Float>, maximum: SIMD3<Float>,
-        to end: SIMD3<Float>, in store: EntityStore
+        to end: SIMD3<Float>, kind: MoveKind, moving: EntityID, in store: EntityStore
     ) throws(VirtualMachineError.Fault) -> TraceResult {
-        let (hull, offset) = try hull(of: entity, boxMinimum: minimum, boxMaximum: maximum, in: store)
-        var result = hull.trace(from: start - offset, to: end - offset)
-        if result.fraction != 1 {
-            result.endPosition += offset
-        } else {
-            result.endPosition = end
+        let (hull, offset) = try hull(of: entity, boxMinimum: minimum, boxMaximum: maximum, moving: moving, in: store)
+        var localStart = start - offset
+        var localEnd = end - offset
+        let angles = store[entity, fields.angles]
+        let isTurned = abs(angles.x) > 1 || abs(angles.y) > 1 || abs(angles.z) > 1
+        let isRotated = store.solid(entity, fields) == .bsp && isTurned
+        if isRotated {
+            localStart = Self.rotate(localStart, by: angles)
+            localEnd = Self.rotate(localEnd, by: angles)
         }
+        // Until something is hit, the end position is the world-space end, as C fills it in first.
+        var result = hull.trace(from: localStart, to: localEnd, unobstructedEnd: end)
+        if kind == .water && pointContents(at: result.endPosition) != .water {
+            result.endPosition = localStart
+            result.fraction = 0
+        }
+        if isRotated && result.fraction != 1 {
+            result.endPosition = Self.rotate(result.endPosition, by: SIMD3<Float>.zero - angles)
+            result.planeNormal = Self.rotate(result.planeNormal, by: SIMD3<Float>.zero - angles)
+        }
+        if result.fraction != 1 { result.endPosition += offset }
         if result.fraction < 1 || result.startSolid { result.entity = entity }
         return result
     }
 
     /// `SV_Move`: sweeps a box through the world and every solid entity near its path.
     ///
-    /// `passing` is never hit, nor are entities it owns or that own it. WinQuake passes the world
-    /// when HexenC traces from no entity, so those traces also skip everything the world owns.
+    /// `passing` is never hit, nor are entities it owns or that own it. HexenC that traces from no
+    /// entity passes the world, so those traces also skip everything the world owns. `passing` also
+    /// chooses the world's hull (`SV_HullForEntity`'s `move_ent`).
     func move(
         from start: SIMD3<Float>, minimum: SIMD3<Float>, maximum: SIMD3<Float>, to end: SIMD3<Float>,
         kind: MoveKind, passing: EntityID, in store: EntityStore
     ) throws(VirtualMachineError.Fault) -> TraceResult {
         var clip = MoveClip(
             start: start, end: end, minimum: minimum, maximum: maximum, kind: kind, passing: passing,
-            trace: try clipMove(to: .world, from: start, minimum: minimum, maximum: maximum, to: end, in: store))
-        if kind == .missile {
+            trace: try clipMove(
+                to: .world, from: start, minimum: minimum, maximum: maximum, to: end, kind: kind, moving: passing,
+                in: store))
+        if kind == .missile || kind == .phase {
             clip.monsterMinimum = SIMD3(repeating: -15)
             clip.monsterMaximum = SIMD3(repeating: 15)
         }
@@ -119,7 +156,7 @@ struct CollisionWorld: Sendable {
         for touch in node.solids {
             guard let solid = store.solid(touch, fields), solid != .notSolid, touch != clip.passing else { continue }
             guard solid != .trigger else { throw .programError("Trigger in clipping list") }
-            if clip.kind == .noMonsters && solid != .bsp { continue }
+            if (clip.kind == .noMonsters || clip.kind == .phase) && solid != .bsp { continue }
             guard clip.overlaps(store[touch, fields.absoluteMinimum], store[touch, fields.absoluteMaximum]) else {
                 continue
             }
@@ -129,7 +166,8 @@ struct CollisionWorld: Sendable {
             let isMonster = store.flags(touch, fields).contains(.monster)
             var trace = try clipMove(
                 to: touch, from: clip.start, minimum: isMonster ? clip.monsterMinimum : clip.minimum,
-                maximum: isMonster ? clip.monsterMaximum : clip.maximum, to: clip.end, in: store)
+                maximum: isMonster ? clip.monsterMaximum : clip.maximum, to: clip.end, kind: clip.kind, moving: touch,
+                in: store)
             if trace.allSolid || trace.startSolid || trace.fraction < clip.trace.fraction {
                 trace.entity = touch
                 trace.startSolid = trace.startSolid || clip.trace.startSolid
@@ -152,9 +190,7 @@ struct CollisionWorld: Sendable {
     mutating func link(_ entity: EntityID, in store: inout EntityStore) -> Bool {
         unlink(entity)
         guard !entity.isWorld, !store.isFree(entity) else { return false }
-        let origin = store[entity, fields.origin]
-        var minimum = origin + store[entity, fields.minimum]
-        var maximum = origin + store[entity, fields.maximum]
+        var (minimum, maximum) = Self.absoluteBounds(of: entity, in: store, fields)
         // Items are easier to pick up, even off shelves, with bounds grown sideways.
         let growth: SIMD3<Float> = store.flags(entity, fields).contains(.item) ? SIMD3(15, 15, 0) : SIMD3(repeating: 1)
         minimum -= growth
@@ -173,6 +209,24 @@ struct CollisionWorld: Sendable {
         let isTrigger = store[entity, fields.solid] == Float(SolidKind.trigger.rawValue)
         areas.insert(entity, minimum: minimum, maximum: maximum, isTrigger: isTrigger)
         return true
+    }
+
+    /// The box an entity fills: its bounds at its origin, or, for a turned brush model (QUAKE2RJ), a
+    /// cube reaching as far as its farthest bound in every direction.
+    static func absoluteBounds(
+        of entity: EntityID, in store: EntityStore, _ fields: CollisionFields
+    ) -> (SIMD3<Float>, SIMD3<Float>) {
+        let origin = store[entity, fields.origin]
+        let minimum = store[entity, fields.minimum]
+        let maximum = store[entity, fields.maximum]
+        guard store[entity, fields.solid] == Float(SolidKind.bsp.rawValue), store[entity, fields.angles] != .zero else {
+            return (origin + minimum, origin + maximum)
+        }
+        var reach: Float = 0
+        for axis in 0..<3 {
+            reach = max(reach, abs(minimum[axis]), abs(maximum[axis]))
+        }
+        return (origin - SIMD3(repeating: reach), origin + SIMD3(repeating: reach))
     }
 
     mutating func unlink(_ entity: EntityID) {

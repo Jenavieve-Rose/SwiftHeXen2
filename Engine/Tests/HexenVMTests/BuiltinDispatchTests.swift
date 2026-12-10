@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+import HexenTestSupport
 import HexenVM
 import Testing
 
@@ -11,7 +12,7 @@ private struct RecordingBuiltins: BuiltinProvider {
     }
 }
 
-/// A program declaring builtin slots 1 through 79 and a caller for each.
+/// A program declaring builtin slots 1 through 114 and a caller for each.
 private struct SlotProgram {
     let program: HexenProgram
     /// The function that calls slot `n` with three arguments, by slot.
@@ -22,28 +23,48 @@ private struct SlotProgram {
         var callers: [Int: Int] = [:]
         for slot in 1...Builtin.allCases.count {
             let reference = builder.reference(toFunction: builder.builtin("slot\(slot)", number: slot))
-            callers[slot] = builder.function("call\(slot)") { _ in [(.call3, reference, 0, 0), (.done, 0, 0, 0)] }
+            callers[slot] = builder.function("call\(slot)") { _ in
+                [ProgramBuilder.call(3, reference), (.done, 0, 0, 0)]
+            }
         }
         program = try builder.program()
         self.callers = callers
     }
 }
 
-/// T3.3: dispatch for every builtin slot, 0 through 78.
+/// T3.3: dispatch for every builtin slot. Raven's table has 114 slots; 0 through 106 are named
+/// and the QUAKE2-only ones after them hold `PF_Fixme`.
 @Suite("Builtin dispatch")
 struct BuiltinDispatchTests {
-    @Test("The enum names slots 0 through 78 with WinQuake's unassigned slots marked")
+    @Test("The enum names slots 0 through 113 with Raven's unassigned slots marked")
     func slotTable() {
-        #expect(Builtin.allCases.map(\.rawValue) == Array(0...78))
+        #expect(Builtin.allCases.map(\.rawValue) == Array(0...113))
         let unassigned = Builtin.allCases.filter { $0.provider == .none }.map(\.rawValue)
-        #expect(unassigned == [0, 5, 33, 39, 42, 50, 60, 61, 62, 63, 64, 65, 66, 71])
+        #expect(unassigned == [0, 39] + Array(107...113))
         let world = Builtin.allCases.filter { $0.provider == .world }.map(\.rawValue)
-        #expect(world == [16, 17, 32, 34, 40, 41, 44, 67])
-        #expect(Builtin.precacheModel2.hexenCName == "precache_model")
+        #expect(world == [16, 17, 22, 32, 33, 34, 40, 41, 44, 67, 82])
+        #expect(Builtin.precacheModel2.hexenCName == "precache_model2")
         #expect(Builtin.vectorToAngles.hexenCName == "vectoangles")
+        #expect(Builtin.localizedString.hexenCName == "getstring")
+        #expect(Builtin.stopSound.hexenCName == "stopSound")
+        #expect(Builtin.unassigned107.hexenCName == "#107")
     }
 
-    @Test("Each assigned slot reaches the provider as its own case", arguments: 1...78)
+    /// The names match the builtins the retail programs declare, slot for slot.
+    @Test(
+        "The retail programs declare each builtin under its HexenC name", .tags(.retailData),
+        .enabled(if: RetailData.isAvailable))
+    func retailNames() throws {
+        for program in try RetailProgram.loadBoth() {
+            for function in program.functions {
+                guard case .builtin(let number) = function.body else { continue }
+                let builtin = try #require(Builtin(rawValue: number), "slot \(number)")
+                #expect(builtin.hexenCName == function.name, "slot \(number)")
+            }
+        }
+    }
+
+    @Test("Each assigned slot reaches the provider as its own case", arguments: 1...113)
     func dispatch(slot: Int) throws {
         let slots = try SlotProgram()
         var machine = VirtualMachine(program: slots.program)
@@ -67,9 +88,9 @@ struct BuiltinDispatchTests {
         let slots = try SlotProgram()
         var machine = VirtualMachine(program: slots.program)
         var builtins = RecordingBuiltins()
-        let caller = FunctionReference(index: try #require(slots.callers[79]))
+        let caller = FunctionReference(index: try #require(slots.callers[114]))
         let error = #expect(throws: VirtualMachineError.self) { try machine.execute(caller, builtins: &builtins) }
-        #expect(error?.fault == .invalidBuiltin(79))
+        #expect(error?.fault == .invalidBuiltin(114))
     }
 
     @Test("Without a server, world and server builtins are reported unavailable")

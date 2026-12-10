@@ -72,7 +72,7 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
         self.levelBuiltins = levelBuiltins
         fields = try ServerFields(program)
         globals = try ServerGlobals(program)
-        world = CollisionWorld(map: map, fields: fields)
+        world = CollisionWorld(map: map, fields: try CollisionFields(program))
         self.levelName = levelName
         programCRC = program.crc
         self.levelBuiltins.consoleVariables = ServerSettings.defaults(merging: levelBuiltins.consoleVariables)

@@ -4,7 +4,7 @@ import HexenVM
 import Testing
 
 /// A program with the fields and globals the entity builtins use, calling one builtin.
-private struct BuiltinHarness {
+struct BuiltinHarness {
     var machine: VirtualMachine
     let classname: EntityField<StringReference>
     let angles: EntityField<SIMD3<Float>>
@@ -12,11 +12,12 @@ private struct BuiltinHarness {
     let yawSpeed: EntityField<Float>
     private let callers: [Builtin: Int]
 
-    init() throws {
+    init(temporarySlots: Int = 0) throws {
         var builder = ProgramBuilder()
         for (name, type) in [
             ("classname", HexenCType.string), ("angles", .vector), ("ideal_yaw", .float),
             ("yaw_speed", .float), ("origin", .vector), ("nextthink", .float), ("model", .string),
+            ("frame", .float), ("weaponframe", .float),
         ] {
             builder.field(name, type)
         }
@@ -28,11 +29,11 @@ private struct BuiltinHarness {
             let reference = builder.reference(toFunction: builder.builtin(builtin.hexenCName, number: builtin.rawValue))
             // `return` passes the builtin's result on; `done` would copy global 0 over it, as in C.
             callers[builtin] = builder.function("call_\(builtin)") { _ in
-                [(.call3, reference, 0, 0), (.return, HexenProgram.returnOffset, 0, 0)]
+                [ProgramBuilder.call(3, reference), (.return, HexenProgram.returnOffset, 0, 0)]
             }
         }
         let program = try builder.program()
-        machine = VirtualMachine(program: program)
+        machine = VirtualMachine(program: program, temporarySlots: temporarySlots)
         classname = try program.field("classname")
         angles = try program.field("angles")
         idealYaw = try program.field("ideal_yaw")
@@ -62,7 +63,7 @@ private struct BuiltinHarness {
 
 @Suite("Virtual machine builtins")
 struct StandardBuiltinTests {
-    @Test("ftos and vtos format as WinQuake's sprintf calls do")
+    @Test("ftos and vtos format as Raven's sprintf calls do")
     func textConversions() throws {
         var harness = try BuiltinHarness()
         try harness.call(.floatToString, Float(5))
@@ -74,7 +75,7 @@ struct StandardBuiltinTests {
         let first = harness.returned(as: StringReference.self)
         try harness.call(.vectorToString, SIMD3<Float>(1, 2.5, -3))
         #expect(try harness.returnedText() == "'  1.0   2.5  -3.0'")
-        // Both share WinQuake's one temporary buffer.
+        // Both share the engine's one temporary buffer.
         #expect(harness.returned(as: StringReference.self) == first)
     }
 
@@ -118,7 +119,9 @@ struct StandardBuiltinTests {
     @Test(
         "Rounding builtins",
         arguments: [
-            (Builtin.roundToInteger, Float(2.5), Float(3)), (.roundToInteger, -2.5, -3), (.roundToInteger, 0.4, 0),
+            // Raven's rint adds 0.1 before truncating, so it rounds only from .9 up.
+            (Builtin.roundToInteger, Float(2.5), Float(2)), (.roundToInteger, -2.5, -2), (.roundToInteger, 2.95, 3),
+            (.roundToInteger, -2.95, -3), (.roundToInteger, 0.4, 0),
             (.floor, -1.5, -2), (.ceiling, 1.2, 2), (.absoluteValue, -3, 3),
         ])
     func rounding(builtin: Builtin, value: Float, expected: Float) throws {
@@ -133,12 +136,13 @@ struct StandardBuiltinTests {
         var reference = HexenRandomGenerator()
         for _ in 0..<3 {
             try harness.call(.random)
-            #expect(harness.returned(as: Float.self) == Float(reference.next()) / Float(HexenRandomGenerator.maximum))
+            let expected = Float(Double(reference.next()) * (1.0 / Double(HexenRandomGenerator.maximum)))
+            #expect(harness.returned(as: Float.self) == expected)
         }
         #expect(harness.machine.random == reference)
     }
 
-    @Test("spawn, remove, find and nextent keep WinQuake's edict order")
+    @Test("spawn, remove, find and nextent keep the engine's edict order")
     func entityBookkeeping() throws {
         var harness = try BuiltinHarness()
         try harness.call(.spawn)

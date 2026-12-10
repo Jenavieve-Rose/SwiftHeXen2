@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Fault messages follow id Software's WinQuake pr_exec.c (PR_RunError) and pr_cmds.c.
+// Fault messages follow Raven's PR_EXEC.C (PR_RunError) and PR_CMDS.C.
 
 /// A fault while running HexenC, with the function and statement that raised it.
 ///
@@ -26,6 +26,12 @@ public struct VirtualMachineError: Error, Equatable, Sendable, CustomStringConve
         case noFreeEntities
         case missingDefinition(String)
         case wrongType(name: String, found: HexenCType)
+        /// A `fetchGlobal` index below zero or past the array's highest index.
+        case arrayIndexOutOfBounds(Int)
+        /// `caseEqual` or `caseRange` with no `switchFloat` before it in this call.
+        case caseWithoutSwitch
+        /// A `switch` on a vector, string, entity or function, which Raven never implemented.
+        case unsupportedSwitch(Opcode)
         /// HexenC called `error`, `objerror` or `break`, or a builtin rejected its arguments.
         case programError(String)
 
@@ -48,6 +54,9 @@ public struct VirtualMachineError: Error, Equatable, Sendable, CustomStringConve
             case .noFreeEntities: "ED_Alloc: no free edicts"
             case .missingDefinition(let name): "the program does not define \(name)"
             case .wrongType(let name, let found): "\(name) has type \(found)"
+            case .arrayIndexOutOfBounds(let index): "array index out of bounds: \(index)"
+            case .caseWithoutSwitch: "case without a switch"
+            case .unsupportedSwitch(let opcode): "\(opcode) not done yet!"
             case .programError(let message): message
             }
         }

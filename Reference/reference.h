@@ -42,6 +42,9 @@ char *strlwr(char *text);
 double Ref_Time(void);
 int Ref_Rand(void);
 #define rand Ref_Rand
+// Its range too: the engine scales rand() by 1.0/RAND_MAX, and macOS's RAND_MAX is 0x7fffffff.
+#undef RAND_MAX
+#define RAND_MAX 0x7fff
 // Raven's engine reads every number with the C library's atof. The shipped game linked Visual C++ 5's,
 // which reads decimals only: no hexadecimal (C99) and no inf or nan. Design doc D-12.
 double Ref_Atof(const char *text);
@@ -54,6 +57,15 @@ void Ref_SetPlayerClassGlobal(float playerClass);
 // Capture hooks, called from the engine through patches/30-capture-hooks.patch.
 void Ref_SpawnComplete(void);
 void Ref_HostStep(double frameDuration);
+
+// The spawn trace (capture_spawn.c), called through patches/40-spawn-trace.patch.
+void Ref_EntitiesLoading(void);
+void Ref_EntitiesLoaded(void);
+void Ref_SpawnEntity(int entity, const char *className);
+void Ref_BuiltinCall(int slot);
+void Ref_PointerWrite(int op, int address, const int *value, int words);
+void Ref_SpawnCapture(void);
+void Ref_RunHostFrame(void);
 
 // Console text, as Con_Printf formats it.
 void Ref_ConsolePrint(const char *text);

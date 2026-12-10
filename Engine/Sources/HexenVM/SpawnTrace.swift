@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The format matches Reference/capture.c (Ref_SpawnEntity, Ref_SpawnComplete), line for line.
+// The format matches Reference/capture_spawn.c (Ref_SpawnEntity, Ref_EntitiesLoaded), line for line.
+import Foundation
 import HexenFoundation
 
 /// The spawn trace of a level, in the C reference's format, printed by `hexentool spawn` and
 /// compared with the C engine by `Reference/verify_spawn.py`.
 ///
 /// Without fields: one `entity` line per spawn function run, then the model and sound
-/// precaches. With fields, also every builtin call and pointer store, the saved globals, every
-/// field of every edict, the sign-on bytes and the light styles.
+/// precaches and the music. With fields, also every spawn, builtin call and pointer store in
+/// order, the saved globals, every edict with its free flag and every field, the sign-on bytes and
+/// the light styles.
 public struct SpawnTrace: Sendable {
     public let lines: [String]
 
     public init(_ level: SpawnedLevel, includesFields: Bool) {
-        var lines = level.entities.map { "entity \($0.id) \($0.className)" }
+        var lines = level.entities.map { "entity \($0.id.index) \($0.className)" }
         lines += level.modelPrecache.dropFirst().map { "model \($0)" }
         lines += level.soundPrecache.dropFirst().map { "sound \($0)" }
+        lines += ["midi \(level.music.midiName)", "cd \(level.music.cdTrack)"]
         if includesFields {
             lines += level.trace ?? []
             lines += Self.globals(of: level.machine)
@@ -39,13 +42,17 @@ public struct SpawnTrace: Sendable {
             .map { "global \($0.name)=" + text(of: machine.globals.value(of: $0), in: machine) }
     }
 
+    /// Each edict, free or not, with its free flag and free time (C's `%.9g`), then each named field.
     private static func fields(of machine: VirtualMachine) -> [String] {
         let definitions = machine.program.fieldDefinitions.filter { !$0.name.isEmpty }
         return machine.entities.ids.flatMap { entity in
-            definitions.map { definition in
-                "field \(entity) \(definition.name)="
-                    + text(of: machine.entities.value(of: definition, for: entity), in: machine)
-            }
+            let freeTime = String(format: "%.9g", Double(machine.entities.freeTime(of: entity)))
+            let header = "edict \(entity.index) free=\(machine.entities.isFree(entity) ? 1 : 0) freetime=\(freeTime)"
+            return [header]
+                + definitions.map { definition in
+                    "field \(entity.index) \(definition.name)="
+                        + text(of: machine.entities.value(of: definition, for: entity), in: machine)
+                }
         }
     }
 

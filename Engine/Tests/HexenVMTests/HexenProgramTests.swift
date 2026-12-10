@@ -40,7 +40,7 @@ struct HexenProgramTests {
         builder.global("total", .float, initial: [Float(3).bitPattern], isSaved: true)
         let reference = builder.reference(toFunction: builder.builtin("vlen", number: 12))
         builder.function("main", parameters: [3, 1], extraLocals: 2) { _ in
-            [(.call0, reference, 0, 0), (.done, 0, 0, 0)]
+            [ProgramBuilder.call(0, reference), (.done, 0, 0, 0)]
         }
         return builder
     }
@@ -48,7 +48,7 @@ struct HexenProgramTests {
     @Test("A generated program decodes into typed records")
     func decodes() throws {
         let program = try Self.sample().program()
-        #expect(program.crc == HexenProgram.netQuakeCRC)
+        #expect(program.layout == .originalGame)
         #expect(program.statements.first?.opcode == .done)
         #expect(program.wordsPerEntity == 2)
         let main = try #require(program.function(named: "main").flatMap(program.function))
@@ -82,7 +82,7 @@ struct HexenProgramTests {
         let data = Self.sample().data
         let statements = sectionOffset(data, index: 0)
         // Statement 1 is `call0`; give it an unknown opcode, then a global past the end.
-        expectMalformed(data.replacing(UInt16(66), at: statements + 8), section: "statements", offset: statements + 10)
+        expectMalformed(data.replacing(UInt16(105), at: statements + 8), section: "statements", offset: statements + 10)
         expectMalformed(data.replacing(UInt16(60_000), at: statements + 10), section: "statements")
         // A jump outside the program.
         var builder = ProgramBuilder()
@@ -105,36 +105,49 @@ struct HexenProgramTests {
         expectMalformed(data.replacing(UInt8(65), at: strings), section: "strings")
     }
 
-    /// T3.4: the retail program's measured facts.
+    /// T3.4: the retail programs' measured facts. `progs2.dat` runs the maps `maplist.txt` names.
     @Test(
-        "Retail progs.dat facts", .tags(.retailData),
-        .disabled("Needs Phase 3: seeded from SwiftQuake, expects Quake retail data"))
-    func retailProgram() throws {
-        let program = try RetailProgram.load()
-        #expect(program.crc == 5927)
-        #expect(program.statements.count == 20_940)
-        #expect(program.functions.count == 2_091)
-        #expect(program.initialGlobals.count == 11_471)
-        #expect(program.wordsPerEntity == 195)
-        #expect(program.globalDefinitions.count == 4_287)
-        #expect(program.fieldDefinitions.count == 218)
-        for name in ["self", "other", "time", "mapname", "v_forward", "parm1"] {
+        "Retail progs.dat facts", .tags(.retailData), .enabled(if: RetailData.isAvailable),
+        arguments: [
+            ("progs.dat", 61_718, 1_634, 49_080), ("progs2.dat", 58_202, 1_477, 47_069),
+        ])
+    func retailProgram(file: String, statements: Int, functions: Int, globals: Int) throws {
+        let program = try RetailProgram.load(file)
+        #expect(program.layout == .originalGame)
+        #expect(program.statements.count == statements)
+        #expect(program.functions.count == functions)
+        #expect(program.initialGlobals.count == globals)
+        #expect(program.wordsPerEntity == 392)
+        for name in ["self", "other", "time", "mapname", "v_forward", "parm1", "cycle_wrapped", "randomclass"] {
             #expect(program.globalDefinition(named: name) != nil, "missing global \(name)")
         }
+        for name in ["frame", "weaponframe", "playerclass", "drawflags", "abslight", "hull"] {
+            #expect(program.fieldDefinition(named: name) != nil, "missing field \(name)")
+        }
         #expect(program.function(named: "worldspawn") != nil)
-        let builtinCount = program.functions.filter { if case .builtin = $0.body { true } else { false } }.count
-        #expect(builtinCount > 60)
+        #expect(program.globalDefinition(named: "cl_playerclass") == nil)
+    }
+
+    @Test(
+        "The mission pack's program has its own layout", .tags(.retailData, .missionPackData),
+        .enabled(if: RetailData.hasMissionPack))
+    func missionPackProgram() throws {
+        let program = try RetailProgram.load("progs.dat", game: "portals")
+        #expect(program.layout == .missionPack)
+        #expect(program.wordsPerEntity == 392)
+        #expect(program.globalDefinition(named: "cl_playerclass")?.type == .float)
     }
 }
 
-/// Loads the retail program and assets once per test.
+/// Loads the retail programs from the player's data.
 enum RetailProgram {
-    static func assets() throws -> GameAssets {
-        try GameAssets(directory: try #require(SeededQuakeData.directory))
+    static func load(_ name: String, game: String? = nil) throws -> HexenProgram {
+        let files = try GameFileSystem(directory: try #require(RetailData.directory), game: game)
+        let file = try files.file(name)
+        return try HexenProgram(data: file.contents, file: file.path)
     }
 
-    static func load() throws -> HexenProgram {
-        let file = try assets().files.file("progs.dat")
-        return try HexenProgram(data: file.contents, file: file.path)
+    static func loadBoth() throws -> [HexenProgram] {
+        try ["progs.dat", "progs2.dat"].map { try load($0) }
     }
 }

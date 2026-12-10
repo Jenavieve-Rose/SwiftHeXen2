@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Opcode numbering follows id Software's WinQuake pr_comp.h; semantics follow pr_exec.c.
+// Opcode numbering follows Raven's PR_COMP.H; semantics follow PR_EXEC.C (PR_ExecuteProgram).
 
 /// One HexenC instruction. The raw value is the opcode number stored in `progs.dat`.
 ///
-/// Arithmetic and comparisons read operands `a` and `b` and write `c`. Stores copy `a` into
-/// `b`. Branches use `a` or `b` as a statement offset relative to the branch itself.
+/// HeXen II keeps Quake's 66 instructions and adds 39: compound assignment, indexed global
+/// arrays, the animation instructions, bit set and clear, random numbers and `switch`. Arithmetic
+/// and comparisons read operands `a` and `b` and write `c`. Stores copy `a` into `b`. Branches use
+/// an operand as a statement offset relative to the branch itself. `Opcode+Operands.swift` says how
+/// each instruction uses its operands.
 public enum Opcode: UInt16, CaseIterable, Sendable {
     case done
     case multiplyFloats, dotProduct, multiplyFloatByVector, multiplyVectorByFloat
@@ -28,66 +31,40 @@ public enum Opcode: UInt16, CaseIterable, Sendable {
     case and, or
     case bitwiseAnd, bitwiseOr
 
-    /// How an instruction uses one of its three operands.
-    enum OperandUse: Equatable {
-        case unused
-        /// A global variable that is read or written, `width` words long.
-        case global(width: Int)
-        /// A signed offset from this statement to the next one to run.
-        case jumpOffset
-    }
-
-    /// The use of operands `a`, `b` and `c`, so a program can be validated before it runs.
-    var operandUses: (a: OperandUse, b: OperandUse, c: OperandUse) {
-        let scalar = OperandUse.global(width: 1)
-        let vector = OperandUse.global(width: 3)
-        switch self {
-        case .done, .return:
-            return (vector, .unused, .unused)
-        case .multiplyFloats, .divideFloats, .addFloats, .subtractFloats,
-            .equalFloats, .equalStrings, .equalEntities, .equalFunctions,
-            .notEqualFloats, .notEqualStrings, .notEqualEntities, .notEqualFunctions,
-            .lessOrEqual, .greaterOrEqual, .less, .greater, .and, .or, .bitwiseAnd, .bitwiseOr:
-            return (scalar, scalar, scalar)
-        case .dotProduct, .equalVectors, .notEqualVectors:
-            return (vector, vector, scalar)
-        case .multiplyFloatByVector:
-            return (scalar, vector, vector)
-        case .multiplyVectorByFloat:
-            return (vector, scalar, vector)
-        case .addVectors, .subtractVectors:
-            return (vector, vector, vector)
-        case .loadFloat, .loadString, .loadEntity, .loadField, .loadFunction, .address:
-            return (scalar, scalar, scalar)
-        case .loadVector:
-            return (scalar, scalar, vector)
-        case .storeFloat, .storeString, .storeEntity, .storeField, .storeFunction:
-            return (scalar, scalar, .unused)
-        case .storeVector:
-            return (vector, vector, .unused)
-        case .storeThroughPointerVector:
-            return (vector, scalar, .unused)
-        case .storeThroughPointerFloat, .storeThroughPointerString, .storeThroughPointerEntity,
-            .storeThroughPointerField, .storeThroughPointerFunction:
-            return (scalar, scalar, .unused)
-        case .notFloat, .notString, .notEntity, .notFunction:
-            return (scalar, .unused, scalar)
-        case .notVector:
-            return (vector, .unused, scalar)
-        case .jumpIfTrue, .jumpIfFalse:
-            return (scalar, .jumpOffset, .unused)
-        case .call0, .call1, .call2, .call3, .call4, .call5, .call6, .call7, .call8:
-            return (scalar, .unused, .unused)
-        case .state:
-            return (scalar, scalar, .unused)
-        case .jump:
-            return (.jumpOffset, .unused, .unused)
-        }
-    }
+    // HeXen II's additions.
+    case multiplyStoreFloat, multiplyStoreVector
+    case multiplyStoreThroughPointerFloat, multiplyStoreThroughPointerVector
+    case divideStoreFloat, divideStoreThroughPointerFloat
+    case addStoreFloat, addStoreVector, addStoreThroughPointerFloat, addStoreThroughPointerVector
+    case subtractStoreFloat, subtractStoreVector, subtractStoreThroughPointerFloat, subtractStoreThroughPointerVector
+    case fetchGlobalFloat, fetchGlobalVector, fetchGlobalString, fetchGlobalEntity, fetchGlobalFunction
+    case cycleState, cycleWeaponState
+    case thinkTime
+    case bitSet, bitSetThroughPointer, bitClear, bitClearThroughPointer
+    case randomFraction, randomUpTo, randomBetween
+    case randomVector, randomVectorUpTo, randomVectorBetween
+    case switchFloat, switchVector, switchString, switchEntity, switchFunction
+    case caseEqual, caseRange
 
     /// For the `call` instructions, how many arguments the caller placed in the parameter globals.
     var argumentCount: Int? {
         guard rawValue >= Self.call0.rawValue, rawValue <= Self.call8.rawValue else { return nil }
         return Int(rawValue - Self.call0.rawValue)
+    }
+
+    /// For instructions that write an entity field through a pointer, how many words they write.
+    var wordsStoredThroughPointer: Int? {
+        switch self {
+        case .storeThroughPointerVector, .multiplyStoreThroughPointerVector, .addStoreThroughPointerVector,
+            .subtractStoreThroughPointerVector:
+            3
+        case .storeThroughPointerFloat, .storeThroughPointerString, .storeThroughPointerEntity,
+            .storeThroughPointerField, .storeThroughPointerFunction, .multiplyStoreThroughPointerFloat,
+            .divideStoreThroughPointerFloat, .addStoreThroughPointerFloat, .subtractStoreThroughPointerFloat,
+            .bitSetThroughPointer, .bitClearThroughPointer:
+            1
+        default:
+            nil
+        }
     }
 }

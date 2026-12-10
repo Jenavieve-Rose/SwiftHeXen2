@@ -79,7 +79,7 @@ struct InterpreterFaultTests {
     func nullFunction() throws {
         var builder = ProgramBuilder()
         let none = builder.reference(toFunction: 0)
-        let entry = builder.function("caller") { _ in [(.call0, none, 0, 0)] }
+        let entry = builder.function("caller") { _ in [ProgramBuilder.call(0, none)] }
         let error = try fault(in: builder, entry: entry)
         #expect(error?.fault == .nullFunctionCall)
         #expect(error?.function == "caller")
@@ -95,11 +95,11 @@ struct InterpreterFaultTests {
         builder.function("depth", parameters: [1], extraLocals: 1) { local in
             [
                 (.lessOrEqual, local, zero, local + 1), (.jumpIfFalse, local + 1, 2, 0), (.return, 0, 0, 0),
-                (.subtractFloats, local, one, parameter), (.call1, reference, 0, 0), (.return, 0, 0, 0),
+                (.subtractFloats, local, one, parameter), ProgramBuilder.call(1, reference), (.return, 0, 0, 0),
             ]
         }
         let entry = builder.function("main") { _ in
-            [(.storeFloat, start, parameter, 0), (.call1, reference, 0, 0), (.done, 0, 0, 0)]
+            [(.storeFloat, start, parameter, 0), ProgramBuilder.call(1, reference), (.done, 0, 0, 0)]
         }
         if fits {
             _ = try run(builder, entry: entry)
@@ -114,7 +114,9 @@ struct InterpreterFaultTests {
     func localStackOverflow() throws {
         var builder = ProgramBuilder()
         let reference = builder.reference(toFunction: builder.nextFunctionIndex)
-        let entry = builder.function("large", extraLocals: 1500) { _ in [(.call0, reference, 0, 0), (.done, 0, 0, 0)] }
+        let entry = builder.function("large", extraLocals: 1500) { _ in
+            [ProgramBuilder.call(0, reference), (.done, 0, 0, 0)]
+        }
         let error = try fault(in: builder, entry: entry)
         #expect(error?.fault == .localStackOverflow(limit: VirtualMachine.localStackCapacity))
         #expect(error?.function == "large")
@@ -127,7 +129,7 @@ struct InterpreterFaultTests {
         let error = builder.reference(toFunction: builder.builtin("error", number: Builtin.error.rawValue))
         let message = builder.constant(string: "monster in a wall")
         let entry = builder.function("checkSpawn") { _ in
-            [(.storeString, message, HexenProgram.firstParameterOffset, 0), (.call1, error, 0, 0)]
+            [(.storeString, message, HexenProgram.firstParameterOffset, 0), ProgramBuilder.call(1, error)]
         }
         let thrown = try fault(in: builder, entry: entry)
         #expect(thrown?.fault == .programError("monster in a wall"))

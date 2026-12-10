@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import HexenFoundation
 
-/// A level after its entities spawned and before its first physics frame: what WinQuake's
+/// The music a map's world entity names: its `MIDI` and `CD` keys (`sv.midi_name`, `sv.cd_track`).
+public struct LevelMusic: Sendable, Equatable {
+    public var midiName = ""
+    public var cdTrack: UInt8 = 0
+
+    public init() {}
+}
+
+/// A level after its entities spawned and before its first physics frame: what Raven's
 /// `SV_SpawnServer` has built when `ED_LoadFromFile` returns.
 public struct SpawnedLevel: Sendable {
     /// One entity whose spawn function ran, in the order they ran.
@@ -23,10 +31,12 @@ public struct SpawnedLevel: Sendable {
     /// Builtin calls and pointer stores, when the spawner recorded them.
     public let trace: [String]?
     public let consoleVariables: [String: String]
+    public let music: LevelMusic
 
-    init(machine: VirtualMachine, entities: [Entity], builtins: LevelBuiltins) {
+    init(machine: VirtualMachine, entities: [Entity], music: LevelMusic, builtins: LevelBuiltins) {
         self.machine = machine
         self.entities = entities
+        self.music = music
         modelPrecache = builtins.modelPrecache
         soundPrecache = builtins.soundPrecache
         lightStyles = builtins.lightStyles.compactMapValues { try? machine.strings.string($0) }
