@@ -85,7 +85,7 @@ package struct ScreenOverlay: Sendable {
         bar.screenWidth = framebuffer.canvasWidth
         bar.screenHeight = framebuffer.canvasHeight
         bar.drawsBackgrounds = layout.drawsBarBackgrounds
-        if hud.intermission == nil, let view = layout.viewRect, layout.hudStyle == .classic {
+        if hud.intermission == 0, let view = layout.viewRect, layout.hudStyle == .classic {
             tileClear(
                 around: view, above: framebuffer.height - lineAdjust * framebuffer.overlayScale, into: &framebuffer)
         }
@@ -100,15 +100,13 @@ package struct ScreenOverlay: Sendable {
                 framebuffer.drawCharacter(UInt8(ascii: "+"), x: x, y: y, sheet: pictures.characters)
             }
         }
+        // HeXen II's intermission screens 1-12 (SCREEN.C, SB_IntermissionOverlay) are drawn in phase 7; until
+        // then any of them shows the scoreboard and the centre text.
         switch hud.intermission {
-        case .scoreboard:
+        case 1...:
             bar.drawIntermission(into: &framebuffer)
-        case .finale:
-            bar.drawFinale(into: &framebuffer)
             drawCenterText(hud, frameTime: frameTime, into: &framebuffer)
-        case .cutscene:
-            drawCenterText(hud, frameTime: frameTime, into: &framebuffer)
-        case nil:
+        default:
             drawPause(hud, into: &framebuffer)
             drawCenterText(hud, frameTime: frameTime, into: &framebuffer)
             if consoleLines(hud, screenHeight: framebuffer.canvasHeight) != framebuffer.canvasHeight {
@@ -166,11 +164,11 @@ package struct ScreenOverlay: Sendable {
         _ hud: HUDState, frameTime: Double, into framebuffer: inout IndexedFramebuffer
     ) {
         state.centerTimeRemaining = Float(Double(state.centerTimeRemaining) - frameTime)
-        guard state.centerTimeRemaining > 0 || hud.intermission != nil else { return }
+        guard state.centerTimeRemaining > 0 || hud.intermission != 0 else { return }
         let text = hud.centerText.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }
         let lineCount = text.count { $0 == UInt8(ascii: "\n") } + 1
         var remaining =
-            hud.intermission != nil
+            hud.intermission != 0
             ? Int(Int32(saturating: Self.finalePrintSpeed * (hud.time - hud.centerPrintTime))) : 9999
         var y = lineCount <= 4 ? Int(Int32(saturating: Double(framebuffer.canvasHeight) * 0.35)) : 48
         for line in text.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false) {

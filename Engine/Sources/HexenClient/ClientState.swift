@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The client's view of the game, after WinQuake's client_state_t (client.h). Everything here is cleared when
-// a new level starts, as `CL_ClearState` clears `cl`.
-
-/// What the screen shows instead of play when a level ends.
-public enum IntermissionKind: Int, Sendable, Codable {
-    /// The level-completed scoreboard.
-    case scoreboard = 1
-    /// The end-of-episode text.
-    case finale = 2
-    /// A scripted scene with centred text.
-    case cutscene = 3
-}
+// The client's view of the game, after Raven's client_state_t (CLIENT.H). Everything here is cleared when a
+// new level starts, as `CL_ClearState` clears `cl`.
 
 /// One player's scoreboard row.
 public struct PlayerScore: Sendable, Equatable, Codable {
@@ -18,6 +8,8 @@ public struct PlayerScore: Sendable, Equatable, Codable {
     public var frags = 0
     /// Shirt colour in the high four bits, pants in the low four.
     public var colors = 0
+    /// The player's class number, 0 until `svc_updateclass` names one; it picks the colour translation.
+    public var playerClass = 0
 
     public init() {}
 }
@@ -25,25 +17,28 @@ public struct PlayerScore: Sendable, Equatable, Codable {
 /// A tint blended over the palette (`cshift_t`).
 public struct ColorShift: Sendable, Equatable, Codable {
     public var color: SIMD3<Int>
-    /// How strongly the colour replaces the palette, out of 256.
+    /// How strongly the colour replaces the palette, out of 256. Above 10,000 the palette turns grey.
     public var percent: Int
 
     public static let none = ColorShift(color: .zero, percent: 0)
 }
 
-/// The four palette tints in the order WinQuake blends them (`CSHIFT_*`).
+/// The five palette tints in the order HeXen II blends them (`CSHIFT_*`).
 public enum ColorShiftChannel: Int, Sendable, CaseIterable {
     case contents = 0
     case damage = 1
     case bonus = 2
     case powerup = 3
+    /// Divine intervention; reserved, as the powerup code tints through `bonus`.
+    case intervention = 4
 }
 
-/// A sound the client was told to start or stop this frame, for the mixer.
+/// A sound the client was told to start, move or stop this frame, for the mixer.
 public enum SoundEvent: Sendable, Equatable {
     case start(SoundStart)
-    /// A sound the client starts itself, such as a ricochet; named by path because it is not precached.
+    /// A sound the client starts itself, such as a ricochet; named by path because it need not be precached.
     case local(path: String, origin: SIMD3<Float>)
+    case move(entity: Int, channel: Int, origin: SIMD3<Float>)
     case stop(entity: Int, channel: Int)
 }
 
@@ -58,27 +53,36 @@ public struct StaticEntity: Sendable, Equatable {
 public struct StaticSound: Sendable, Equatable {
     public var origin: SIMD3<Float>
     public var sound: Int
+    /// 0–255.
     public var volume: Int
-    public var attenuation: Float
+    /// Sent as a whole number, as `S_StaticSound` receives it.
+    public var attenuation: Int
 }
 
 /// The client's state for one level.
 struct ClientState: Sendable {
-    static let maximumStaticEntities = 128
+    /// `MAX_STATIC_ENTITIES`.
+    static let maximumStaticEntities = 256
 
     var world: ClientWorld?
     var maximumClients = 1
     var gameType = 0
     var scores: [PlayerScore] = [PlayerScore()]
 
-    /// Server entities by number; grows as higher numbers arrive (`cl.num_entities`).
-    var entities: [ClientEntity] = []
+    /// Server entities by number (`cl_entities`), all `MAX_EDICTS` of them.
+    var entities = (0..<GameClient.maximumEntities).map(ClientEntity.init(id:))
+    /// How many of them are in use (`cl.num_entities`): one past the highest number the server has named.
+    var entityCount = 0
     var staticEntities: [StaticEntity] = []
     var viewEntity = 0
+    var references = ReferenceFrames()
 
     var stats = ClientStats()
+    /// `cl.items`. HeXen II's `CL_ParseClientdata` assigns it from an uninitialised counter, which holds 3
+    /// after its axis loop; the status bar never reads it.
     var items: ItemFlags = []
     var itemPickupTimes = [Double](repeating: 0, count: ItemFlags.bitCount)
+    var status = PlayerStatus()
     var lightStyles = [String](repeating: "", count: ServerMessageParser.lightStyleCount)
 
     /// Server time of the newest message and of the one before (`cl.mtime`).
@@ -100,8 +104,10 @@ struct ClientState: Sendable {
     var punchAngles = SIMD3<Float>.zero
     var viewHeight: Float = 0
     var idealPitch: Float = 0
+    var idealRoll: Float = 0
     /// Pitch drift toward `idealPitch` (`cl.pitchvel`, `cl.driftmove`, `cl.nodrift`, `cl.laststop`).
     var pitchVelocity: Float = 0
+    var rollVelocity: Float = 0
     var driftMove: Float = 0
     var isDriftStopped = false
     var lastDriftStop: Double = 0
@@ -113,16 +119,23 @@ struct ClientState: Sendable {
     var isInWater = false
     var isPaused = false
 
-    var intermission: IntermissionKind?
+    /// The intermission screen, 0 when there is none (`cl.intermission`).
+    var intermission = 0
     var completedTime: Double = 0
     var centerText = ""
     var centerPrintTime: Double = 0
-    var showsSellScreen = false
     var cdTrack = 0
     var loopTrack = 0
-    /// When the status bar face last flinched.
-    var faceFlinchTime: Double = 0
+    var midiName = ""
+    /// The plaque's string number from 1, or 0 (`plaquemessage`).
+    var plaque = 0
+    /// When the status bar face stops flinching (`cl.faceanimtime`, a float).
+    var faceFlinchTime: Float = 0
     var colorShifts = [ColorShift](repeating: .none, count: ColorShiftChannel.allCases.count)
+    var previousColorShifts = [ColorShift](repeating: .none, count: ColorShiftChannel.allCases.count)
+
+    /// `cl.viewent`: the view weapon's draw flags and tint persist between frames, set by the server.
+    var viewWeapon = EntityPose(id: -1)
 
     var sounds: [SoundEvent] = []
     var staticSounds: [StaticSound] = []

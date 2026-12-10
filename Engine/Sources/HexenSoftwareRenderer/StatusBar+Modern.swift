@@ -199,7 +199,7 @@ extension StatusBar {
         } else {
             let health = hud.stats[.health]
             let level = max(0, health >= 100 ? 4 : health / 20)
-            name = hud.time <= hud.faceFlinchTime ? "face_p\(5 - level)" : "face\(5 - level)"
+            name = hud.time <= Double(hud.faceFlinchTime) ? "face_p\(5 - level)" : "face\(5 - level)"
         }
         drawModernPicture(name, x: corner.x, y: corner.y, into: &screen)
     }

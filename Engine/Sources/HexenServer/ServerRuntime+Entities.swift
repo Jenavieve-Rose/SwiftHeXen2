@@ -75,20 +75,19 @@ extension ServerRuntime {
         let baseline = baselines[entity] ?? EntityBaseline()
         let origin = entities[entity, fields.origin]
         let angles = entities[entity, fields.angles]
-        var bits: UpdateFlags = []
+        var bits: SeededUpdateFlags = []
         for axis in 0..<3 {
             let miss = origin[axis] - baseline.origin[axis]
-            if Double(miss) < -0.1 || Double(miss) > 0.1 { bits.insert(UpdateFlags.originAxes[axis]) }
-            if angles[axis] != baseline.angles[axis] { bits.insert(UpdateFlags.angleAxes[axis]) }
+            if Double(miss) < -0.1 || Double(miss) > 0.1 { bits.insert(SeededUpdateFlags.originAxes[axis]) }
+            if angles[axis] != baseline.angles[axis] { bits.insert(SeededUpdateFlags.angleAxes[axis]) }
         }
         if entities.moveType(entity, fields) == .step { bits.insert(.noInterpolation) }  // Monsters don't lerp.
         let state = [fields.colormap, fields.skin, fields.frame, fields.effects, fields.modelIndex].map {
             entities[entity, $0]
         }
         let baseState = [baseline.colormap, baseline.skin, baseline.frame, baseline.effects, baseline.modelIndex]
-        for (flag, (value, base)) in zip(
-            [UpdateFlags.colormap, .skin, .frame, .effects, .model], zip(state, baseState)) where value != Float(base)
-        {
+        let flags: [SeededUpdateFlags] = [.colormap, .skin, .frame, .effects, .model]
+        for (flag, (value, base)) in zip(flags, zip(state, baseState)) where value != Float(base) {
             bits.insert(flag)
         }
         if entity.index >= 256 { bits.insert(.longEntity) }
@@ -100,15 +99,15 @@ extension ServerRuntime {
         } else {
             message.write(UInt8(truncatingIfNeeded: entity.index))
         }
-        let byteFields: [(UpdateFlags, Float)] = [
+        let byteFields: [(SeededUpdateFlags, Float)] = [
             (.model, state[4]), (.frame, state[2]), (.colormap, state[0]), (.skin, state[1]), (.effects, state[3]),
         ]
         for (flag, value) in byteFields where bits.contains(flag) {
             message.write(UInt8(truncatingIfNeeded: value.truncatedToInt32))
         }
         for axis in 0..<3 {
-            if bits.contains(UpdateFlags.originAxes[axis]) { message.writeCoordinate(converting: origin[axis]) }
-            if bits.contains(UpdateFlags.angleAxes[axis]) { message.writeAngle(converting: angles[axis]) }
+            if bits.contains(SeededUpdateFlags.originAxes[axis]) { message.writeCoordinate(converting: origin[axis]) }
+            if bits.contains(SeededUpdateFlags.angleAxes[axis]) { message.writeAngle(converting: angles[axis]) }
         }
     }
 

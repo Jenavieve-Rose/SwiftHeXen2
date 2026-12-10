@@ -1,0 +1,23 @@
+# The Crusader walks into village1, looks about, then fires every weapon (design doc D-13).
+# Each line: host frames (0.05 s each) to run after the console text, a tab, then the text.
+# `impulse 9` gives every weapon and full mana and raises the fourth weapon; `impulse 2` to `4` pick one.
+40	playerclass 2; record crusader-village1 village1
+30	god; +forward
+20	-forward; +right
+10	-right; +attack
+20	-attack; +forward; +moveleft
+30	-moveleft; +lookup
+10	-lookup; +jump
+10	-jump; impulse 9
+30	+attack
+10	-attack; +left
+30	-left; +attack
+20	-attack; impulse 3
+30	+attack
+20	-attack; impulse 2; +lookdown
+30	-lookdown; +attack
+20	-attack; -forward; +back
+20	-back; impulse 4
+40	+attack
+10	-attack
+1	stop

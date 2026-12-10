@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Bit assignments from id Software's WinQuake protocol.h (U_*, SU_*, SND_*).
+// Bit assignments from Raven's PROTOCOL.H (U_*, SU_*, SND_*) with RJNET defined, as every build
+// configuration of the released engine defines it, and Server.h (EF_*).
 
-/// Which fields a compact entity update carries. The low seven bits come from the command byte itself.
+/// Which fields a compact entity update carries. The low seven bits come from the command byte itself;
+/// `moreBits` adds a second byte and `moreBits2` a third.
 public struct UpdateFlags: OptionSet, Sendable, Hashable {
-    public let rawValue: UInt16
-    public init(rawValue: UInt16) { self.rawValue = rawValue }
+    public let rawValue: UInt32
+    public init(rawValue: UInt32) { self.rawValue = rawValue }
 
     /// A second flag byte follows the command byte.
     public static let moreBits = UpdateFlags(rawValue: 1 << 0)
@@ -20,11 +22,20 @@ public struct UpdateFlags: OptionSet, Sendable, Hashable {
     public static let pitch = UpdateFlags(rawValue: 1 << 8)
     public static let roll = UpdateFlags(rawValue: 1 << 9)
     public static let model = UpdateFlags(rawValue: 1 << 10)
-    public static let colormap = UpdateFlags(rawValue: 1 << 11)
-    public static let skin = UpdateFlags(rawValue: 1 << 12)
-    public static let effects = UpdateFlags(rawValue: 1 << 13)
+    /// The entity starts again from nothing: its client copy and its reference state are cleared.
+    public static let clearEntity = UpdateFlags(rawValue: 1 << 11)
+    /// Sent by the server, read by no client: the client keeps entities on through reference frames.
+    public static let entityOff = UpdateFlags(rawValue: 1 << 13)
     /// The entity number is a short instead of a byte.
     public static let longEntity = UpdateFlags(rawValue: 1 << 14)
+    /// A third flag byte follows the second.
+    public static let moreBits2 = UpdateFlags(rawValue: 1 << 15)
+    /// The skin and draw flags, a byte each.
+    public static let skin = UpdateFlags(rawValue: 1 << 16)
+    public static let effects = UpdateFlags(rawValue: 1 << 17)
+    /// The scale and absolute light, a byte each.
+    public static let scale = UpdateFlags(rawValue: 1 << 18)
+    public static let colormap = UpdateFlags(rawValue: 1 << 19)
 
     /// The origin flag of each axis, x, y, z.
     public static let originAxes: [UpdateFlags] = [.originX, .originY, .originZ]
@@ -45,13 +56,17 @@ public struct ClientDataFlags: OptionSet, Sendable, Hashable {
     public static let velocityX = ClientDataFlags(rawValue: 1 << 5)
     public static let velocityY = ClientDataFlags(rawValue: 1 << 6)
     public static let velocityZ = ClientDataFlags(rawValue: 1 << 7)
-    public static let aimEntity = ClientDataFlags(rawValue: 1 << 8)
-    public static let items = ClientDataFlags(rawValue: 1 << 9)
+    public static let idealRoll = ClientDataFlags(rawValue: 1 << 8)
+    /// Reserved for the first status-change set; the status now travels in `svc_update_inv`.
+    public static let statusChanges1 = ClientDataFlags(rawValue: 1 << 9)
     public static let onGround = ClientDataFlags(rawValue: 1 << 10)
     public static let inWater = ClientDataFlags(rawValue: 1 << 11)
     public static let weaponFrame = ClientDataFlags(rawValue: 1 << 12)
     public static let armor = ClientDataFlags(rawValue: 1 << 13)
+    /// The weapon's model index, a short.
     public static let weapon = ClientDataFlags(rawValue: 1 << 14)
+    /// Reserved for the second status-change set, as `statusChanges1`.
+    public static let statusChanges2 = ClientDataFlags(rawValue: 1 << 15)
 
     public static let punchAxes: [ClientDataFlags] = [.punchPitch, .punchYaw, .punchRoll]
     public static let velocityAxes: [ClientDataFlags] = [.velocityX, .velocityY, .velocityZ]
@@ -64,17 +79,27 @@ public struct SoundFieldFlags: OptionSet, Sendable, Hashable {
 
     public static let volume = SoundFieldFlags(rawValue: 1 << 0)
     public static let attenuation = SoundFieldFlags(rawValue: 1 << 1)
+    /// The sound number byte counts from 255: precache slots 255 to 510.
+    public static let overflow = SoundFieldFlags(rawValue: 1 << 2)
 }
 
-/// Visual effects the server sets on an entity (`EF_*` in WinQuake's server.h).
+/// Visual effects the server sets on an entity (`EF_*` in Raven's Server.h).
 public struct EntityEffects: OptionSet, Sendable, Hashable, Codable {
     public let rawValue: UInt8
     public init(rawValue: UInt8) { self.rawValue = rawValue }
 
-    /// A sphere of particles orbiting the entity.
+    /// A sphere of particles orbiting the entity; HeXen II's client draws nothing for it.
     public static let brightField = EntityEffects(rawValue: 1 << 0)
     /// A short flash of light in front of the entity.
     public static let muzzleFlash = EntityEffects(rawValue: 1 << 1)
     public static let brightLight = EntityEffects(rawValue: 1 << 2)
     public static let dimLight = EntityEffects(rawValue: 1 << 3)
+    /// A light that takes light away.
+    public static let darkLight = EntityEffects(rawValue: 1 << 4)
+    /// Dark particles orbiting the entity.
+    public static let darkField = EntityEffects(rawValue: 1 << 5)
+    /// A steady light of fixed radius.
+    public static let light = EntityEffects(rawValue: 1 << 6)
+    /// The entity is linked but never drawn.
+    public static let noDraw = EntityEffects(rawValue: 1 << 7)
 }

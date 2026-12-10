@@ -46,8 +46,8 @@ extension ServerRuntime {
     }
 
     /// Which optional parts of `svc_clientdata` this player needs.
-    private func clientDataFlags(of entity: EntityID, in entities: EntityStore) -> ClientDataFlags {
-        var bits: ClientDataFlags = [.items, .weapon]
+    private func clientDataFlags(of entity: EntityID, in entities: EntityStore) -> SeededClientDataFlags {
+        var bits: SeededClientDataFlags = [.items, .weapon]
         if entities[entity, fields.viewOffset].z != HexenProtocol.defaultViewHeight { bits.insert(.viewHeight) }
         if entities[entity, fields.idealPitch] != 0 { bits.insert(.idealPitch) }
         if entities.flags(entity, fields).contains(.onGround) { bits.insert(.onGround) }
@@ -55,8 +55,8 @@ extension ServerRuntime {
         let punch = entities[entity, fields.punchAngle]
         let velocity = entities[entity, fields.velocity]
         for axis in 0..<3 {
-            if punch[axis] != 0 { bits.insert(ClientDataFlags.punchAxes[axis]) }
-            if velocity[axis] != 0 { bits.insert(ClientDataFlags.velocityAxes[axis]) }
+            if punch[axis] != 0 { bits.insert(SeededClientDataFlags.punchAxes[axis]) }
+            if velocity[axis] != 0 { bits.insert(SeededClientDataFlags.velocityAxes[axis]) }
         }
         if entities[entity, fields.weaponFrame] != 0 { bits.insert(.weaponFrame) }
         if entities[entity, fields.armorValue] != 0 { bits.insert(.armor) }
@@ -89,8 +89,8 @@ extension ServerRuntime {
         if bits.contains(.viewHeight) { char(entities[entity, fields.viewOffset].z) }
         if bits.contains(.idealPitch) { char(entities[entity, fields.idealPitch]) }
         for axis in 0..<3 {
-            if bits.contains(ClientDataFlags.punchAxes[axis]) { char(punch[axis]) }
-            if bits.contains(ClientDataFlags.velocityAxes[axis]) { char(velocity[axis] / 16) }
+            if bits.contains(SeededClientDataFlags.punchAxes[axis]) { char(punch[axis]) }
+            if bits.contains(SeededClientDataFlags.velocityAxes[axis]) { char(velocity[axis] / 16) }
         }
         message.write(items(of: entity, machine: machine))
         if bits.contains(.weaponFrame) { byte(entities[entity, fields.weaponFrame]) }

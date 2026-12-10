@@ -58,8 +58,8 @@ private struct CampaignRun {
     var table = header
 
     var isSignedOn: Bool { session.client.isSignedOn && session.server != nil }
-    /// `cl.intermission`: 0, or the kind of intermission.
-    var intermission: Int { session.client.hudState().intermission?.rawValue ?? 0 }
+    /// `cl.intermission`: 0, or the intermission screen.
+    var intermission: Int { session.client.hudState().intermission }
 
     /// `campaign_frames`: host frames at 60 a second. A level that stops reports the rows it reached.
     mutating func frames(_ count: Int) throws {

@@ -14,7 +14,7 @@ final class ClientFixture {
 
     init(demos: [String: Data] = [:], sounds: [String] = []) throws {
         let manager = FileManager.default
-        directory = manager.temporaryDirectory.appending(path: "quakeclient-\(UUID().uuidString)")
+        directory = manager.temporaryDirectory.appending(path: "hexenclient-\(UUID().uuidString)")
         for folder in ["gfx", "maps", "sound"] {
             try manager.createDirectory(at: directory.appending(path: folder), withIntermediateDirectories: true)
         }
@@ -27,8 +27,7 @@ final class ClientFixture {
             try manager.copyItem(
                 at: Self.fixtures.appending(path: "room.bsp"), to: directory.appending(path: "maps/\(name).bsp"))
         }
-        try manager.copyItem(
-            at: Self.fixtures.appending(path: "changelevel.dem"), to: directory.appending(path: "changelevel.dem"))
+        try DemoBuilder.changeLevel.write(to: directory.appending(path: "changelevel.dem"))
         for (name, data) in demos { try data.write(to: directory.appending(path: name)) }
         for name in sounds { try Self.silentWave.write(to: directory.appending(path: "sound/\(name)")) }
         assets = try GameAssets(directory: directory)
@@ -80,6 +79,41 @@ struct DemoBuilder {
     }
 }
 
+extension DemoBuilder {
+    /// Two levels in one recording, as the server sends a level change: `first` with light style 0 "abc" and
+    /// 75 health, then `reconnect`, `second` with "m" and 50, then the recording's disconnect.
+    static var changeLevel: Data {
+        var builder = DemoBuilder()
+        for (index, level) in [("first", "abc", 75), ("second", "m", 50)].enumerated() {
+            if index > 0 {  // The server's last frame: playback waits for its time, so `reconnect` runs first.
+                var reconnect = DatagramBuilder()
+                reconnect.time(Float(index) + 0.4)
+                reconnect.command(.stuffText)
+                reconnect.string("reconnect\n")
+                builder.record(reconnect.bytes)
+            }
+            var start = DatagramBuilder()
+            start.serverInfo(map: level.0)
+            start.command(.lightStyle)
+            start.byte(0)
+            start.string(level.1)
+            start.command(.updateStat)
+            start.byte(ClientStat.health.rawValue)
+            start.long(level.2)
+            start.signOn(through: 3)
+            let time = Float(index + 1)
+            start.time(time)
+            start.entityUpdate(entity: 1, model: 1, x: 0)
+            builder.record(start.bytes)
+            for step in 1...3 { builder.record(DatagramBuilder.step(time: time + Float(step) / 10)) }
+        }
+        var end = DatagramBuilder()
+        end.command(.disconnect)
+        builder.record(end.bytes)
+        return builder.data
+    }
+}
+
 /// Builds server datagrams message by message.
 struct DatagramBuilder {
     private var writer = NetworkMessageWriter()
@@ -97,9 +131,9 @@ struct DatagramBuilder {
 
     mutating func serverInfo(map: String, models: [String] = [], sounds: [String] = []) {
         command(.serverInfo)
-        long(15)
-        byte(1)
-        byte(0)
+        long(19)  // PROTOCOL_VERSION
+        byte(1)  // maxclients
+        byte(0)  // gametype: coop, so no king-of-the-hill short follows
         string(map)
         for model in ["maps/\(map).bsp"] + models { string(model) }
         string("")
@@ -140,7 +174,7 @@ struct DatagramBuilder {
         byte(0x80 | 0x01 | 0x02 | (yaw == nil ? 0 : 0x10))
         byte(0x04)  // The model flag, in the second flag byte.
         byte(entity)
-        byte(model)
+        short(model)  // HeXen II's model index is a short (Cl_parse.c, CL_ParseUpdate)
         try? writer.writeCoordinate(x)
         if let yaw { byte(Int(yaw * 256 / 360) & 255) }
     }

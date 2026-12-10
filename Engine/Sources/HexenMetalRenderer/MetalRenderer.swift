@@ -172,7 +172,7 @@ public final class MetalRenderer {
         try prepareTargets(for: layout)
         try prepareLevel(frame.world)
         guard let targets, let level else { throw .unavailable("render targets") }
-        let view = frameView(camera: frame.camera, intermission: frame.hud.intermission != nil, targets: targets)
+        let view = frameView(camera: frame.camera, intermission: frame.hud.intermission != 0, targets: targets)
         viewRect = view.projection.rect
         let plan = try FramePlan.build(frame, view: view, level: level, renderer: self, arena: arena)
         let screen = try composeLayer(frame, view: view, arena: arena)

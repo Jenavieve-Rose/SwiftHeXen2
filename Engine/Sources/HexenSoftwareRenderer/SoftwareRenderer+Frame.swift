@@ -73,7 +73,7 @@ extension SoftwareRenderer {
         frameCount += 1
         // A scaled status bar takes as many more rows of the screen (`sb_lines` times the scale).
         framebuffer.overlayScale = resolvedHUDScale
-        let intermission = frame.hud.intermission != nil
+        let intermission = frame.hud.intermission != 0
         let barLines = ViewProjection.statusBarLines(viewSize: settings.viewSize, intermission: intermission)
         projection = ViewProjection(
             viewSize: settings.viewSize, fieldOfView: frame.camera.fieldOfView.x, intermission: intermission,

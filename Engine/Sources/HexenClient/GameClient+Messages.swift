@@ -1,67 +1,76 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Message handling follows id Software's WinQuake cl_parse.c (CL_ParseServerMessage).
+// Message handling follows Raven's Cl_parse.c (CL_ParseServerMessage).
 import HexenCommands
+import HexenFoundation
 
 extension GameClient {
     mutating func apply(_ message: ServerMessage) throws {
         switch message {
-        case .nop, .version: break
+        case .nop, .version, .toggleStatusBar: break
         case .disconnect: isDisconnected = true
-        case .updateStat(let index, let value): try updateStat(index, to: value)
+        case .updateStat(let index, let value): state.stats.set(index: index, to: value)
         case .setView(let entity): state.viewEntity = try requireEntity(entity)
-        case .sound(let sound): try startSound(sound)
+        case .sound(let sound): state.sounds.append(.start(sound))
+        case .soundUpdatePosition(let entity, let channel, let origin):
+            state.sounds.append(.move(entity: entity, channel: channel, origin: origin))
+        case .stopSound(let entity, let channel): state.sounds.append(.stop(entity: entity, channel: channel))
         case .time(let time): try receiveServerTime(time)
         case .print(let text): appendPrinted(text)
+        case .centerPrint(let text): centerPrint(text)
         case .stuffText(let text): commands.append(text)
-        case .setAngle(let angles): state.viewAngles = angles
+        case .damage(let armor, let blood, let source): applyDamage(armor: armor, blood: blood, from: source)
         case .serverInfo(let info): try startLevel(info)
+        case .setAngle(let angles): state.viewAngles = angles
+        case .setAngleInterpolate(let angles): state.viewAngles = Self.turnedAnEighth(state.viewAngles, toward: angles)
         case .lightStyle(let index, let pattern): state.lightStyles[index] = pattern
+        default: try applyScoreboardOrEntity(message)
+        }
+    }
+
+    private mutating func applyScoreboardOrEntity(_ message: ServerMessage) throws {
+        switch message {
         case .updateName(let player, let name): state.scores[try requirePlayer(player)].name = name
+        case .updateClass(let player, let playerClass):
+            state.scores[try requirePlayer(player)].playerClass = playerClass
         case .updateFrags(let player, let frags): state.scores[try requirePlayer(player)].frags = frags
         case .updateColors(let player, let colors): state.scores[try requirePlayer(player)].colors = colors
-        case .clientData(let data): try applyClientData(data)
-        case .stopSound(let entity, let channel): state.sounds.append(.stop(entity: entity, channel: channel))
-        case .particle(let origin, let direction, let count, let color):
-            effects.runParticleEffect(
-                at: origin, direction: direction, count: count, color: color, time: state.time, random: &random)
-        case .damage(let armor, let blood, let source): applyDamage(armor: armor, blood: blood, from: source)
-        case .spawnStatic(let entity): try spawnStatic(entity)
+        case .updateKingOfHill(let entity): kingOfHill = entity
+        case .clientData(let data): applyClientData(data)
         case .spawnBaseline(let entity, let baseline): try setBaseline(baseline, of: entity)
-        case .temporaryEntity(let entity): spawnTemporaryEntity(entity)
+        case .spawnStatic(let entity): try spawnStatic(entity)
+        case .reference(let frame, let sequence): try receiveReference(frame: frame, sequence: sequence)
+        case .clearEdicts(let entities): try clearEdicts(entities)
+        case .entityUpdate(let update): try applyUpdate(update)
+        case .updateInventory(let update): state.status.apply(update)
+        default: try applyEffectOrScreen(message)
+        }
+    }
+
+    private mutating func applyEffectOrScreen(_ message: ServerMessage) throws {
+        switch message {
+        case .particles(let burst): runParticleBurst(burst)
+        case .rain(let rain): runRainEffect(rain)
+        case .temporaryEntity(let entity): try runTemporaryEntity(entity)
+        case .startEffect(let start): startEffect(start)
+        case .endEffect(let slot): endEffect(slot: slot)
         case .setPause(let isPaused): state.isPaused = isPaused
         case .signOnNumber(let stage): try advanceSignOn(to: stage)
-        case .centerPrint(let text): centerPrint(text)
         case .killedMonster: state.stats[.monsters] += 1
         case .foundSecret: state.stats[.secrets] += 1
         case .spawnStaticSound(let origin, let sound, let volume, let attenuation):
-            try spawnStaticSound(StaticSound(origin: origin, sound: sound, volume: volume, attenuation: attenuation))
-        case .intermission: endLevel(.scoreboard, text: nil)
-        case .finale(let text): endLevel(.finale, text: text)
-        case .cutscene(let text): endLevel(.cutscene, text: text)
-        case .achievement: break
+            state.staticSounds.append(
+                StaticSound(origin: origin, sound: sound, volume: volume, attenuation: attenuation))
         case .cdTrack(let track, let loop): (state.cdTrack, state.loopTrack) = (track, loop)
-        case .sellScreen: state.showsSellScreen = true
-        case .entityUpdate(let update): try applyUpdate(update)
+        case .midiName(let name): state.midiName = name
+        case .intermission(let screen):
+            state.intermission = screen
+            state.completedTime = state.time
+        case .setViewFlags(let flags): state.viewWeapon.drawFlags.insert(flags)
+        case .clearViewFlags(let flags): state.viewWeapon.drawFlags.remove(flags)
+        case .setViewTint(let shade): state.viewWeapon.colorShade = shade
+        case .plaque(let string): state.plaque = string
+        default: preconditionFailure("unhandled server message \(message)")
         }
-    }
-
-    private mutating func updateStat(_ index: Int, to value: Int) throws {
-        if index == ClientStat.weapon.rawValue { try requireModel(value) }
-        state.stats.set(index: index, to: value)
-    }
-
-    private mutating func startSound(_ sound: SoundStart) throws {
-        try requireSound(sound.sound)
-        // `CL_ParseStartSoundPacket` accepts entity numbers up to and including MAX_EDICTS.
-        guard (0...Self.maximumEntities).contains(sound.entity) else {
-            throw ProtocolViolation("sound on entity \(sound.entity)")
-        }
-        state.sounds.append(.start(sound))
-    }
-
-    private mutating func spawnStaticSound(_ sound: StaticSound) throws {
-        try requireSound(sound.sound)
-        state.staticSounds.append(sound)
     }
 
     private mutating func receiveServerTime(_ time: Float) throws {
@@ -90,34 +99,40 @@ extension GameClient {
         state.centerPrintTime = state.time
     }
 
-    private mutating func endLevel(_ kind: IntermissionKind, text: String?) {
-        state.intermission = kind
-        state.completedTime = state.time
-        if let text { centerPrint(text) }
+    /// `svc_setangle_interpolate`: each angle moves an eighth of the way toward the server's, both first
+    /// brought into -180...180 by Cl_parse.c's own normalisation.
+    static func turnedAnEighth(_ current: SIMD3<Float>, toward target: SIMD3<Float>) -> SIMD3<Float> {
+        var result = current
+        for axis in 0..<3 {
+            var delta = normalized(target[axis]) - normalized(current[axis])
+            if delta > 180 {
+                delta += -360
+            } else if delta < -180 {
+                delta += 360
+            }
+            result[axis] = normalized(current[axis] + delta / 8)
+        }
+        return result
     }
 
-    private mutating func spawnTemporaryEntity(_ entity: TemporaryEntity) {
-        let sound = effects.spawn(entity, time: state.time, random: &random)
-        if let sound { state.sounds.append(.local(path: sound.path, origin: sound.origin)) }
+    /// Cl_parse.c's angle normalisation. Its second test is `<= 360`, so every angle below 360 first gains a
+    /// whole number of turns before the ±180 fold.
+    private static func normalized(_ angle: Float) -> Float {
+        var angle = angle
+        if angle >= 360 {
+            angle -= 360 * Float(Int(angle / 360))
+        } else if angle <= 360 {
+            angle += 360 * Float(1 + Int(-angle / 360))
+        }
+        if angle > 180 {
+            angle = -360 + angle
+        } else if angle < -180 {
+            angle = 360 + angle
+        }
+        return angle
     }
 
     // MARK: Checks that need the client's state
-
-    func requireModel(_ index: Int) throws {
-        let count = state.world?.models.count ?? 1
-        guard (0..<count).contains(index) else { throw ProtocolViolation("model \(index) was not precached") }
-    }
-
-    func requireColormap(_ colormap: Int) throws {
-        guard (0...state.maximumClients).contains(colormap) else {
-            throw ProtocolViolation("colormap \(colormap) is past maxclients \(state.maximumClients)")
-        }
-    }
-
-    private func requireSound(_ index: Int) throws {
-        let count = state.world?.soundNames.count ?? 1
-        guard (0..<count).contains(index) else { throw ProtocolViolation("sound \(index) was not precached") }
-    }
 
     func requireEntity(_ entity: Int) throws -> Int {
         guard (0..<Self.maximumEntities).contains(entity) else {

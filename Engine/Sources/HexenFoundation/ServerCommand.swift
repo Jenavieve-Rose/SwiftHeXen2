@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Command numbers from id Software's WinQuake protocol.h (svc_*).
+// Command numbers from Raven's PROTOCOL.H (svc_*), protocol 19.
 
-/// The first byte of every server-to-client message in protocol 15.
+/// The first byte of every server-to-client message in protocol 19.
 ///
 /// A byte with the top bit set is not a command but a compact entity update; see `UpdateFlags`.
 public enum ServerCommand: UInt8, Sendable, CaseIterable {
@@ -26,7 +26,7 @@ public enum ServerCommand: UInt8, Sendable, CaseIterable {
     case particle = 18
     case damage = 19
     case spawnStatic = 20
-    case spawnBinary = 21
+    case rainEffect = 21
     case spawnBaseline = 22
     case temporaryEntity = 23
     case setPause = 24
@@ -36,18 +36,45 @@ public enum ServerCommand: UInt8, Sendable, CaseIterable {
     case foundSecret = 28
     case spawnStaticSound = 29
     case intermission = 30
+    /// Defined, but `CL_ParseServerMessage` comments its case out: a client that receives it stops.
     case finale = 31
     case cdTrack = 32
+    /// Defined, but its client case is commented out, as `finale`'s is.
     case sellScreen = 33
-    case cutscene = 34
-    /// The 2021 re-release's `svc_achievement`, which its mission-pack progs send on finding a secret. WinQuake 1.09
-    /// never had it; the string is read and ignored, as Quakespasm does.
-    case achievement = 52
+    case particle2 = 34
+    /// Defined, but its client case is commented out, as `finale`'s is.
+    case cutscene = 35
+    case midiName = 36
+    case updateClass = 37
+    case particle3 = 38
+    case particle4 = 39
+    case setViewFlags = 40
+    case clearViewFlags = 41
+    case startEffect = 42
+    case endEffect = 43
+    case plaque = 44
+    case particleExplosion = 45
+    case setViewTint = 46
+    case reference = 47
+    case clearEdicts = 48
+    case updateInventory = 49
+    case setAngleInterpolate = 50
+    case updateKingOfHill = 51
+    case toggleStatusBar = 52
+    case soundUpdatePosition = 53
 
     /// The byte that marks a compact entity update rather than a command.
     public static let entityUpdateMarker: UInt8 = 0x80
 
-    /// The name WinQuake gives the command, for diagnostics.
+    /// The commands a protocol 19 client refuses: `bad` and the three whose cases Raven commented out.
+    public var isAcceptedByClients: Bool {
+        switch self {
+        case .bad, .finale, .sellScreen, .cutscene: false
+        default: true
+        }
+    }
+
+    /// The name `svc_strings` gives the command, for diagnostics.
     public var protocolName: String {
         switch self {
         case .updateStat: "svc_updatestat"
@@ -62,7 +89,7 @@ public enum ServerCommand: UInt8, Sendable, CaseIterable {
         case .stopSound: "svc_stopsound"
         case .updateColors: "svc_updatecolors"
         case .spawnStatic: "svc_spawnstatic"
-        case .spawnBinary: "svc_spawnbinary"
+        case .rainEffect: "svc_raineffect"
         case .spawnBaseline: "svc_spawnbaseline"
         case .temporaryEntity: "svc_temp_entity"
         case .setPause: "svc_setpause"
@@ -73,24 +100,42 @@ public enum ServerCommand: UInt8, Sendable, CaseIterable {
         case .spawnStaticSound: "svc_spawnstaticsound"
         case .cdTrack: "svc_cdtrack"
         case .sellScreen: "svc_sellscreen"
+        case .midiName: "svc_midi_name"
+        case .updateClass: "svc_updateclass"
+        case .setViewFlags: "svc_set_view_flags"
+        case .clearViewFlags: "svc_clear_view_flags"
+        case .startEffect: "svc_start_effect"
+        case .endEffect: "svc_end_effect"
+        case .particleExplosion: "svc_particle_explosion"
+        case .setViewTint: "svc_set_view_tint"
+        case .clearEdicts: "svc_clear_edicts"
+        case .updateInventory: "svc_update_inv"
+        case .setAngleInterpolate: "svc_setangle_interpolate"
+        case .updateKingOfHill: "svc_update_kingofhill"
+        case .toggleStatusBar: "svc_toggle_statbar"
+        case .soundUpdatePosition: "svc_sound_update_pos"
         default: "svc_\(self)"
         }
     }
 }
 
-/// What a client sends its server (`clc_*` in protocol.h).
+/// What a client sends its server (`clc_*` in PROTOCOL.H).
 public enum ClientCommand: UInt8, Sendable, CaseIterable {
     case bad = 0
     case nop = 1
     case disconnect = 2
     case move = 3
     case stringCommand = 4
+    /// The inventory slot the player selected.
+    case inventorySelect = 5
+    /// The acknowledgement of a reference frame (`svc_reference`).
+    case frame = 6
 }
 
-/// Constants of protocol 15 that both ends share (protocol.h, quakedef.h).
+/// Constants of protocol 19 that both ends share (PROTOCOL.H, Quakedef.h).
 public enum HexenProtocol {
     /// `PROTOCOL_VERSION`.
-    public static let version: Int32 = 15
+    public static let version: Int32 = 19
     /// `MAX_DATAGRAM`: the largest unreliable message.
     public static let maximumDatagram = 1024
     /// `NET_MAXMESSAGE` (`NET.H`): the largest message the transport carries, and the size of a
@@ -107,4 +152,9 @@ public enum HexenProtocol {
     /// `GAME_COOP` and `GAME_DEATHMATCH` in `svc_serverinfo`.
     public static let cooperativeGame: UInt8 = 0
     public static let deathmatchGame: UInt8 = 1
+    /// `MAX_EDICTS`: entity numbers run below this.
+    public static let maximumEntities = 600
+    /// `MAX_MODELS` and `MAX_SOUNDS`: precache slots, slot 0 included.
+    public static let maximumModels = 512
+    public static let maximumSounds = 512
 }

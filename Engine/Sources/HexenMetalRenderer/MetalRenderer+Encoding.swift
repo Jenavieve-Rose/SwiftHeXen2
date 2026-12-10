@@ -132,7 +132,7 @@ extension MetalRenderer {
         -> ScreenLayer
     {
         let lines = ViewProjection.statusBarLines(
-            viewSize: settings.viewSize, intermission: frame.hud.intermission != nil)
+            viewSize: settings.viewSize, intermission: frame.hud.intermission != 0)
         let layer = drawLayer(frame.hud, lines: lines, viewRect: view.projection.rect)
         let rect = view.projection.rect
         let scale = view.renderScale
@@ -175,7 +175,7 @@ extension MetalRenderer {
         bare.layout.drawsBarBackgrounds = false
         overlay.draw(hud, lineAdjust: lines, notifyTime: settings.notifyTime, into: &dark)
         second.draw(hud, lineAdjust: lines, notifyTime: settings.notifyTime, into: &light)
-        guard display.hudStyle != .classic, hud.intermission == nil else {
+        guard display.hudStyle != .classic, hud.intermission == 0 else {
             return Self.composeValues(dark: dark.pixels, light: light.pixels)
         }
         var bareDark = IndexedFramebuffer(width: canvas.width, height: canvas.height)

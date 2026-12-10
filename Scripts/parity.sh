@@ -9,7 +9,9 @@
 # capture: the clock trace, the console and command traces, and the variable and command catalogues
 # the Swift tests compare with (T1.1, T1.2, A1.1). Phase 3 adds the spawn traces: every level in
 # Reference/verify_spawn.py spawned by the C engine and by `hexentool spawn`, compared byte for byte
-# (the phase's exit gate is demo1 in all four classes). Each later phase that proves parity adds its
+# (the phase's exit gate is demo1 in all four classes). Phase 4 adds the demos: three recorded by the
+# C engine from scripted input and pinned, then played by both engines at normal pace and as a timedemo
+# and compared at every message boundary and every 20 host frames (T4.8, T4.9). Each later phase that proves parity adds its
 # comparison here, in phase order.
 #
 # Needs the retail data (SWIFTHEXEN2_DATA, or GameData/data1 beside the project): the original
@@ -22,3 +24,4 @@ python3 "$root/Reference/verify_progdefs.py" "$@"
 python3 "$root/Reference/verify_first_frame.py" "$@"
 python3 "$root/Reference/verify_host.py" "$@"
 python3 "$root/Reference/verify_spawn.py" "$@"
+python3 "$root/Reference/verify_replay.py"

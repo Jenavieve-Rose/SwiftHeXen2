@@ -88,8 +88,8 @@ extension FrameBuilder {
     // The player's colours plus one, for an entity that names a scoreboard slot.
     private func playerColors(_ pose: EntityPose) -> UInt32 {
         let scores = frame.hud.scores
-        guard pose.colormap > 0, pose.colormap <= scores.count else { return 0 }
-        return UInt32(truncatingIfNeeded: scores[pose.colormap - 1].colors + 1)
+        guard let slot = pose.playerSlot, scores.indices.contains(slot) else { return 0 }
+        return UInt32(truncatingIfNeeded: scores[slot].colors + 1)
     }
 
     private mutating func addSprite(_ sprite: SpriteModel, pose: EntityPose) throws(MetalRendererError) {

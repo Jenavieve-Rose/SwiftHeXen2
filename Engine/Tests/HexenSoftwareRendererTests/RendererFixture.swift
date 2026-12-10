@@ -68,9 +68,9 @@ final class RendererFixture {
     static var roomDemo: Data {
         var start = NetworkMessageWriter()
         start.write(ServerCommand.serverInfo.rawValue)
-        start.write(Int32(15))
-        start.write(UInt8(1))
-        start.write(UInt8(0))
+        start.write(Int32(19))  // PROTOCOL_VERSION in Raven's PROTOCOL.H.
+        start.write(UInt8(1))  // maxclients.
+        start.write(UInt8(0))  // gametype: coop, so no king-of-the-hill short follows.
         for text in ["room", "maps/qrefroom.bsp", "", ""] { try? start.writeString(text) }
         for stage in UInt8(1)...3 {
             start.write(ServerCommand.signOnNumber.rawValue)
@@ -91,6 +91,7 @@ final class RendererFixture {
         return demo.data
     }
 
-    /// A compact update for entity 1 with the world model, which ends the sign-on.
-    private static let entityUpdate: [UInt8] = [0x80 | 0x01, 0x04, 1, 1]
+    /// A compact update for entity 1 with the world model, which ends the sign-on. HeXen II's model index is a
+    /// short (Cl_parse.c, CL_ParseUpdate).
+    private static let entityUpdate: [UInt8] = [0x80 | 0x01, 0x04, 1, 1, 0]
 }

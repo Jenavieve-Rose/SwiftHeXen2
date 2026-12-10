@@ -141,7 +141,7 @@ struct SaveAndResumeTests {
     }
 
     /// Plays e1m1 a little, lets the player come to rest and saves to `s0`; returns the player as saved.
-    private func playAndSave(assets: GameAssets, saves: SaveDirectory) throws -> PlayerStatus {
+    private func playAndSave(assets: GameAssets, saves: SaveDirectory) throws -> HexenServer.PlayerStatus {
         var session = try ScriptedPlay.retailSession(assets: assets)
         session.saveDirectory = saves
         try run(&session) { $0.client.isSignedOn }

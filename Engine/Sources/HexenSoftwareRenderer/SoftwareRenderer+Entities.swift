@@ -68,8 +68,8 @@ extension SoftwareRenderer {
 
     /// The colormap an entity's skin is shaded through: the standard one, or a player's colour translation.
     func colormap(forEntity entity: EntityPose, isViewModel: Bool) -> [UInt8] {
-        guard !isViewModel, entity.colormap > 0, entity.colormap <= scores.count else { return colormap }
-        let colors = scores[entity.colormap - 1].colors
+        guard !isViewModel, let slot = entity.playerSlot, scores.indices.contains(slot) else { return colormap }
+        let colors = scores[slot].colors
         if let cached = translations[colors] { return cached }
         let translated = Self.translation(of: colormap, colors: colors)
         translations[colors] = translated

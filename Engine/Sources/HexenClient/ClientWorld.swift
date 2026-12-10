@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Precache loading follows id Software's WinQuake cl_parse.c (CL_ParseServerInfo).
+// Precache loading follows Raven's Cl_parse.c (CL_ParseServerInfo) and MODEL.C (Mod_ForName).
 import Foundation
 import HexenAssets
 import HexenFoundation
@@ -36,16 +36,19 @@ public struct ClientWorld: Sendable {
     public let identity = UUID()
     public let levelName: String
     public let map: BSPMap
-    /// Indexed like `modelNames`; slot 0 is `nil`.
-    public let models: [ClientModel?]
-    public let modelNames: [String]
+    /// Indexed like `modelNames`; slot 0 is `nil`. Models the client loads itself for effects follow the
+    /// server's precaches.
+    public private(set) var models: [ClientModel?]
+    public private(set) var modelNames: [String]
+    /// How many models the server precached; the rest were loaded on demand.
+    public let precachedModelCount: Int
     /// Indexed like `soundNames`; `nil` for slot 0 and for sounds that failed to load.
     public let sounds: [SoundEffect?]
     public let soundNames: [String]
-    /// Sounds that could not be loaded. WinQuake prints them and plays on without them.
+    /// Sounds that could not be loaded. HeXen II plays on without them.
     public let missingSounds: [String]
 
-    /// Loads every precache. A missing or broken model stops the client, as it does in WinQuake.
+    /// Loads every precache. A missing or broken model stops the client, as `Model %s not found` does.
     init(info: ServerInfo, assets: GameAssets, generation: Int) throws {
         guard info.modelNames.count > 1, info.modelNames[1].hasSuffix(".bsp") else {
             throw ProtocolViolation("model 1 must be the world map")
@@ -67,6 +70,7 @@ public struct ClientWorld: Sendable {
         self.map = map
         self.models = models
         modelNames = info.modelNames
+        precachedModelCount = info.modelNames.count
         self.sounds = sounds
         soundNames = info.soundNames
         missingSounds = missing
@@ -90,8 +94,18 @@ public struct ClientWorld: Sendable {
         throw ProtocolViolation("unknown model type: \(path)")
     }
 
-    /// The precache index of a model path, for temporary entities that name their model.
+    /// The index of a model path, precached or loaded on demand.
     func modelIndex(of path: String) -> Int? {
         modelNames.firstIndex(of: path)
+    }
+
+    /// `Mod_ForName`: the index of `path`, loading it and adding it to the list if it is new. `nil` when the
+    /// file is missing or broken.
+    mutating func loadModel(_ path: String, from assets: GameAssets) -> Int? {
+        if let index = modelIndex(of: path) { return index }
+        guard let model = try? Self.loadModel(path, world: map, from: assets) else { return nil }
+        models.append(model)
+        modelNames.append(path)
+        return models.count - 1
     }
 }

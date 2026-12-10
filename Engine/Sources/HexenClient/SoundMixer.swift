@@ -110,6 +110,18 @@ public struct SoundMixer: Sendable {
         channels[index].sound = nil
     }
 
+    /// S_UpdateSoundPos (HeXen II's SND_DMA.C): the entity channel's sound moves to `origin`.
+    /// It searches the dynamic channels after the ambients.
+    public mutating func moveSound(entity: Int, channel entityChannel: Int, to origin: SIMD3<Float>) {
+        let dynamic = Self.ambientChannelCount..<(Self.ambientChannelCount + Self.dynamicChannelCount)
+        guard
+            let index = channels[dynamic].firstIndex(where: {
+                $0.entity == entity && $0.entityChannel == entityChannel
+            })
+        else { return }
+        channels[index].origin = origin
+    }
+
     /// S_StopAllSounds: every channel is cleared and the statics forgotten.
     public mutating func stopAllSounds() {
         channelCount = Self.firstStaticChannel

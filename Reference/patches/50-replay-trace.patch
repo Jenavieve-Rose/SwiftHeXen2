@@ -1,0 +1,51 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/cl_parse.c
++++ b/cl_parse.c
+@@ -1420,7 +1420,9 @@
+ 		if (msg_badread)
+ 			Host_Error ("CL_ParseServerMessage: Bad server message");
+ 
++		Ref_MessageStart (msg_readcount);	// reference: the replay trace
+ 		cmd = MSG_ReadByte ();
++		Ref_MessageCommand (cmd);
+ 
+ 		if (cmd == -1)
+ 		{
+--- a/cl_demo.c
++++ b/cl_demo.c
+@@ -161,6 +161,7 @@
+ 				CL_StopPlayback ();
+ 				return 0;
+ 			}
++			Ref_DemoRecord (net_message.cursize);	// reference: the replay trace
+ //		}
+ 
+ //		if (cls.demorecording)
+--- a/r_main.c
++++ b/r_main.c
+@@ -1177,6 +1177,13 @@
+ 
+ 	R_SetupFrame ();
+ 
++	if (Ref_SkipsDrawing ())
++	{	// reference: replay keeps only what drawing changes: dead particles and the contents tint
++		R_DrawParticles ();
++		V_SetContentsColor (r_viewleaf->contents);
++		return;
++	}
++
+ #ifdef PASSAGES
+ SetVisibilityByPassages ();
+ #else
+--- a/d_part.c
++++ b/d_part.c
+@@ -41,6 +41,9 @@
+ 	short	*pz;
+ 	int		i, izi, pix, count, u, v;
+ 
++	if (Ref_SkipsDrawing ())
++		return;	// reference: replay draws nothing
++
+ // transform point
+ 	VectorSubtract (pparticle->org, r_origin, local);
+ 

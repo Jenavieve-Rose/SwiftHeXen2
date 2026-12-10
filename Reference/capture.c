@@ -16,7 +16,18 @@ static uint32_t random_calls;
 static byte active_palette[768];
 
 // Visual C++'s rand(), so a seeded run draws the numbers the Windows build would.
+#ifdef REF_RANDOM_CALLERS
+#include <dlfcn.h>
+int Ref_ReplayFrame(void);
+#endif
 int Ref_Rand(void) {
+#ifdef REF_RANDOM_CALLERS
+    static int printed;
+    Dl_info info;
+    if (Ref_ReplayFrame() == atoi(getenv("REF_RANDOM_CALLERS")) && printed++ < 4000 &&
+        dladdr(__builtin_return_address(0), &info))
+        fprintf(stderr, "rand from %s\n", info.dli_sname ? info.dli_sname : "?");
+#endif
     random_state = random_state * 214013u + 2531011u;
     ++random_calls;
     return (random_state >> 16) & 32767;
@@ -76,10 +87,16 @@ static FILE *output(const char *name) {
     return file;
 }
 
-void Ref_RunHostFrame(void) {
-    wall_clock += HOST_FRAME_SECONDS;
-    Host_Frame(HOST_FRAME_SECONDS);
+void Ref_RunHostFrameOf(double seconds) {
+    wall_clock += seconds;
+    Host_Frame(seconds);
 }
+
+void Ref_RunHostFrame(void) { Ref_RunHostFrameOf(HOST_FRAME_SECONDS); }
+
+// The replay capture's checkpoint reads these (capture_demo.c).
+void Ref_CopyPalette(byte *destination) { memcpy(destination, active_palette, sizeof(active_palette)); }
+uint32_t Ref_RandomState(void) { return random_state; }
 
 // The spawn capture restarts the generator where ED_LoadFromFile begins (capture_spawn.c).
 void Ref_RestartRandom(void) { random_state = 1; }
@@ -148,6 +165,8 @@ int main(int argc, char **argv) {
     if (!strcmp(mode, "first-frame")) first_frame();
     else if (!strcmp(mode, "host")) Ref_HostCapture();
     else if (!strcmp(mode, "spawn")) Ref_SpawnCapture();
-    else Sys_Error("Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame, host, spawn");
+    else if (!strcmp(mode, "record-demo")) Ref_RecordDemoCapture();
+    else if (!strcmp(mode, "replay")) Ref_ReplayCapture();
+    else Sys_Error("Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame, host, spawn, record-demo, replay");
     return 0;
 }

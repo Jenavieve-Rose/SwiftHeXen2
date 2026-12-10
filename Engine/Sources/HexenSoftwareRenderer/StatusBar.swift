@@ -104,7 +104,7 @@ struct StatusBar {
         if items.contains(.invulnerability) { return drawPicture("face_invul2", x: 112, y: 0, into: &screen) }
         let health = hud.stats[.health]
         let level = health >= 100 ? 4 : health / 20
-        let flinches = hud.time <= hud.faceFlinchTime
+        let flinches = hud.time <= Double(hud.faceFlinchTime)
         drawPicture(flinches ? "face_p\(5 - level)" : "face\(5 - level)", x: 112, y: 0, into: &screen)
     }
 

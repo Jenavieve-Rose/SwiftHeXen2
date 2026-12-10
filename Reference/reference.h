@@ -74,4 +74,12 @@ void Ref_ConsolePrint(const char *text);
 void Ref_RegisterHostCommands(void);
 void Ref_HostCapture(void);
 
+// The demo capture modes (capture_demo.c), called through patches/50-replay-trace.patch.
+int Ref_SkipsDrawing(void);
+void Ref_DemoRecord(int size);
+void Ref_MessageStart(int offset);
+void Ref_MessageCommand(int command);
+void Ref_RecordDemoCapture(void);
+void Ref_ReplayCapture(void);
+
 #endif

@@ -1,38 +1,52 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Field order follows id Software's WinQuake cl_parse.c (CL_ParseUpdate, CL_ParseBaseline,
-// CL_ParseClientdata, CL_ParseServerInfo, CL_ParseStartSoundPacket) and cl_tent.c (CL_ParseTEnt).
+// Field order follows Raven's Cl_parse.c (CL_ParseUpdate, CL_ParseBaseline, CL_ParseClientdata,
+// CL_ParseServerInfo, CL_ParseStartSoundPacket).
 import HexenFoundation
 
 extension ServerMessageParser {
-    /// The most precache entries a server may send, slot 0 included (`MAX_MODELS`, `MAX_SOUNDS`).
-    public static let maximumPrecacheCount = 256
     /// Precache paths are copied into 64-byte buffers (`MAX_QPATH`).
     public static let maximumPathLength = 63
 
-    mutating func entityUpdate(lowFlags: UInt16) throws(ProtocolViolation) -> EntityUpdate {
+    mutating func entityUpdate(lowFlags: UInt32) throws(ProtocolViolation) -> EntityUpdate {
         var flags = UpdateFlags(rawValue: lowFlags).union(.signal)
-        if flags.contains(.moreBits) { flags.formUnion(UpdateFlags(rawValue: UInt16(try byte()) << 8)) }
+        if flags.contains(.moreBits) { flags.formUnion(UpdateFlags(rawValue: UInt32(try byte()) << 8)) }
+        if flags.contains(.moreBits2) { flags.formUnion(UpdateFlags(rawValue: UInt32(try byte()) << 16)) }
         var update = EntityUpdate()
         update.flags = flags
         update.entity = flags.contains(.longEntity) ? try short() : try byte()
-        if flags.contains(.model) { update.model = try byte() }
+        if flags.contains(.model) {
+            let model = try short()
+            guard model < HexenProtocol.maximumModels else { throw ProtocolViolation("CL_ParseModel: bad modnum") }
+            update.model = model
+        }
         if flags.contains(.frame) { update.frame = try byte() }
         if flags.contains(.colormap) { update.colormap = try byte() }
-        if flags.contains(.skin) { update.skin = try byte() }
+        if flags.contains(.skin) {
+            update.skin = try byte()
+            update.drawFlags = DrawFlags(rawValue: UInt8(try byte()))
+        }
         if flags.contains(.effects) { update.effects = EntityEffects(rawValue: UInt8(try byte())) }
         for axis in 0..<3 {
             if flags.contains(UpdateFlags.originAxes[axis]) { update.origin[axis] = try coordinate() }
             if flags.contains(UpdateFlags.angleAxes[axis]) { update.angles[axis] = try angle() }
         }
+        if flags.contains(.scale) {
+            update.scale = try byte()
+            update.absoluteLight = try byte()
+        }
         return update
     }
 
+    /// A baseline or static entity: every field, in `CL_ParseBaseline`'s order.
     mutating func entityState() throws(ProtocolViolation) -> EntityState {
         var state = EntityState()
-        state.model = try byte()
+        state.model = try short()
         state.frame = try byte()
         state.colormap = try byte()
         state.skin = try byte()
+        state.scale = try byte()
+        state.drawFlags = DrawFlags(rawValue: UInt8(try byte()))
+        state.absoluteLight = try byte()
         for axis in 0..<3 {
             state.origin[axis] = try coordinate()
             state.angles[axis] = try angle()
@@ -41,25 +55,18 @@ extension ServerMessageParser {
     }
 
     mutating func clientData() throws(ProtocolViolation) -> ClientData {
-        let flags = ClientDataFlags(rawValue: try unsignedShort())
         var data = ClientData()
-        if flags.contains(.viewHeight) { data.viewHeight = try char() }
-        if flags.contains(.idealPitch) { data.idealPitch = try char() }
+        data.flags = ClientDataFlags(rawValue: try unsignedShort())
+        if data.flags.contains(.viewHeight) { data.viewHeight = try char() }
+        if data.flags.contains(.idealPitch) { data.idealPitch = try char() }
+        if data.flags.contains(.idealRoll) { data.idealRoll = try char() }
         for axis in 0..<3 {
-            if flags.contains(ClientDataFlags.punchAxes[axis]) { data.punchAngles[axis] = try char() }
-            if flags.contains(ClientDataFlags.velocityAxes[axis]) { data.velocity[axis] = try char() * 16 }
+            if data.flags.contains(ClientDataFlags.punchAxes[axis]) { data.punchAngles[axis] = try char() }
+            if data.flags.contains(ClientDataFlags.velocityAxes[axis]) { data.velocity[axis] = try char() * 16 }
         }
-        // The item bits are always present; the server always sets `items` in the flags.
-        data.items = ItemFlags(rawValue: UInt32(truncatingIfNeeded: try long()))
-        data.isOnGround = flags.contains(.onGround)
-        data.isInWater = flags.contains(.inWater)
-        if flags.contains(.weaponFrame) { data.weaponFrame = try byte() }
-        if flags.contains(.armor) { data.armor = try byte() }
-        if flags.contains(.weapon) { data.weaponModel = try byte() }
-        data.health = try short()
-        data.ammo = try byte()
-        for index in 0..<4 { data.ammoCounts[index] = try byte() }
-        data.activeWeapon = try byte()
+        if data.flags.contains(.weaponFrame) { data.weaponFrame = try byte() }
+        if data.flags.contains(.armor) { data.armor = try byte() }
+        if data.flags.contains(.weapon) { data.weaponModel = try short() }
         return data
     }
 
@@ -68,24 +75,23 @@ extension ServerMessageParser {
         var info = ServerInfo()
         info.maximumClients = try byte()
         guard (1...Self.maximumClients).contains(info.maximumClients) else {
-            throw ProtocolViolation("bad maxclients \(info.maximumClients)")
+            throw ProtocolViolation("bad maxclients (\(info.maximumClients)) from server")
         }
         info.gameType = try byte()
+        if info.gameType == Int(HexenProtocol.deathmatchGame) { info.kingOfHill = try short() }
         info.levelName = try string()
-        info.modelNames = try precacheList(kind: "model")
-        info.soundNames = try precacheList(kind: "sound")
+        info.modelNames = try precacheList(kind: "model", capacity: HexenProtocol.maximumModels)
+        info.soundNames = try precacheList(kind: "sound", capacity: HexenProtocol.maximumSounds)
         return info
     }
 
     /// A list of paths ended by an empty string, returned with the empty slot 0 in front.
-    private mutating func precacheList(kind: String) throws(ProtocolViolation) -> [String] {
+    private mutating func precacheList(kind: String, capacity: Int) throws(ProtocolViolation) -> [String] {
         var names = [""]
         while true {
             let name = try string()
             if name.isEmpty { return names }
-            guard names.count < Self.maximumPrecacheCount else {
-                throw ProtocolViolation("server sent too many \(kind) precaches")
-            }
+            guard names.count < capacity else { throw ProtocolViolation("server sent too many \(kind) precaches") }
             guard name.unicodeScalars.count <= Self.maximumPathLength else {
                 throw ProtocolViolation("\(kind) precache path is too long: \(name)")
             }
@@ -101,39 +107,12 @@ extension ServerMessageParser {
         let channel = try short()
         sound.entity = channel >> 3
         sound.channel = channel & 7
-        sound.sound = try byte()
+        sound.sound = try byte() + (fields.contains(.overflow) ? 255 : 0)
+        // CL_ParseStartSoundPacket accepts entity numbers up to and including MAX_EDICTS.
+        guard sound.entity <= HexenProtocol.maximumEntities else {
+            throw ProtocolViolation("CL_ParseStartSoundPacket: ent = \(sound.entity)")
+        }
         sound.origin = try position()
         return sound
-    }
-
-    mutating func temporaryEntity() throws(ProtocolViolation) -> TemporaryEntity {
-        let code = try byte()
-        guard let kind = TemporaryEntityKind(rawValue: UInt8(code)) else {
-            throw ProtocolViolation("unknown temporary entity \(code)")
-        }
-        switch kind {
-        case .lightning1, .lightning2, .lightning3, .beam:
-            let beam: BeamKind =
-                switch kind {
-                case .lightning1: .lightning1
-                case .lightning2: .lightning2
-                case .lightning3: .lightning3
-                default: .grapple
-                }
-            return .beam(beam, entity: try short(), start: try position(), end: try position())
-        case .explosion: return .explosion(origin: try position())
-        case .tarbabyExplosion: return .tarbabyExplosion(origin: try position())
-        case .lavaSplash: return .lavaSplash(origin: try position())
-        case .teleport: return .teleportSplash(origin: try position())
-        case .coloredExplosion:
-            let origin = try position()
-            let colorStart = try byte()
-            let colorLength = try byte()
-            // `R_ParticleExplosion2` takes the colour modulo the length.
-            guard colorLength > 0 else { throw ProtocolViolation("explosion colour range is empty") }
-            return .coloredExplosion(origin: origin, colorStart: colorStart, colorLength: colorLength)
-        case .spike, .superSpike, .gunshot, .wizardSpike, .knightSpike:
-            return .impact(kind, origin: try position())
-        }
     }
 }

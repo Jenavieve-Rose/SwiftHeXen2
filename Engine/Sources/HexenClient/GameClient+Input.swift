@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake cl_input.c (CL_AdjustAngles, CL_BaseMove, CL_SendMove),
+// Follows Raven's CL_INPUT.C (CL_AdjustAngles, CL_BaseMove, CL_SendMove),
 // cl_main.c (CL_SignonReply, CL_SendCmd), cmd.c (Cmd_ForwardToServer) and view.c (V_DriftPitch,
 // V_StartPitchDrift, V_StopPitchDrift) and in_win.c (IN_MouseMove). `host_frametime` is a double.
 import HexenCommands
@@ -24,11 +24,13 @@ extension GameClient {
 
     /// `CL_SignonReply`: what the client says at each sign-on stage.
     mutating func replyToSignOn() {
+        if signOn == Self.signedOn { isLoadingScreenUp = false }  // SCR_EndLoadingPlaque.
         guard source == .localServer || source == .remoteServer else { return }
         switch signOn {
         case 1: forwardToServer("prespawn")
         case 2:
             forwardToServer("name \"\(identity.name)\"\n")
+            forwardToServer("playerclass \(identity.playerClass)\n")
             forwardToServer("color \(identity.color >> 4) \(identity.color & 15)\n")
             forwardToServer("spawn " + identity.spawnParameters)
         case 3: forwardToServer("begin")
@@ -40,7 +42,7 @@ extension GameClient {
 
     /// `CL_BaseMove` and `CL_SendMove`: turns the view by the held buttons and builds this
     /// frame's `clc_move`. Returns `nil` before sign-on and for the first two moves of a level,
-    /// which WinQuake does not send.
+    /// which HeXen II does not send.
     public mutating func makeMove(
         controls: inout some MoveControls, settings: MoveSettings, impulse: UInt8, frameTime: Double,
         mouse: SIMD2<Float> = .zero
@@ -148,6 +150,31 @@ extension GameClient {
         state.pitchVelocity = 0
     }
 
+    /// `V_DriftRoll`: the view roll eases toward the server's ideal roll at `v_centerrollspeed`, 125.
+    mutating func driftRoll(frameTime: Double) {
+        guard !usesRecordedAngles else { return }
+        let delta = state.idealRoll - state.viewAngles.z
+        guard delta != 0 else {
+            state.rollVelocity = 0
+            return
+        }
+        var move = Float(frameTime * Double(state.rollVelocity))
+        state.rollVelocity = Float(Double(state.rollVelocity) + frameTime * 125)
+        if delta > 0 {
+            if move > delta {
+                state.rollVelocity = 0
+                move = delta
+            }
+            state.viewAngles.z += move
+        } else {
+            if move > -delta {
+                state.rollVelocity = 0
+                move = -delta
+            }
+            state.viewAngles.z -= move
+        }
+    }
+
     /// `V_DriftPitch`: on the ground, the view pitch eases toward the server's ideal pitch;
     /// after a mouse look it waits until the player has run forward for `v_centermove` seconds.
     public mutating func driftPitch(settings: MoveSettings, frameTime: Double) {
@@ -157,7 +184,8 @@ extension GameClient {
             return
         }
         if state.isDriftStopped {  // Don't count small mouse motion.
-            if abs(state.lastForwardMove) < settings.forwardSpeed {
+            // HeXen II scales the threshold by the haste factor the server sends (`cl.v.hasted`).
+            if abs(state.lastForwardMove) < state.status[.hasted] * settings.forwardSpeed - 10 {
                 state.driftMove = 0
             } else {
                 state.driftMove = Float(Double(state.driftMove) + frameTime)
@@ -210,8 +238,10 @@ extension GameClient {
         signOn = 0
     }
 
-    /// `Host_Reconnect_f`.
+    /// `Host_Reconnect_f`: particles go, the loading plaque goes up if the game was on, and sign-on restarts.
     public mutating func reconnect() {
+        particles.removeAll()
+        if isSignedOn { isLoadingScreenUp = true }
         signOn = 0
     }
 
@@ -230,5 +260,5 @@ extension GameClient {
 extension GameClient {
     /// Whether the screen shows the player's view this frame, so the view pitch drifts
     /// (`V_RenderView` runs `V_CalcRefdef` only when signed on, not paused and not at intermission).
-    public var showsPlayerView: Bool { isSignedOn && state.intermission == nil && !state.isPaused }
+    public var showsPlayerView: Bool { isSignedOn && state.intermission == 0 && !state.isPaused }
 }

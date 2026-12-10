@@ -48,11 +48,14 @@ public struct MoveSettings: Sendable, Equatable {
 public struct PlayerIdentity: Sendable, Equatable {
     public var name = "player"
     public var color = 0
+    /// `cl_playerclass`: 1 Paladin, 2 Crusader, 3 Necromancer, 4 Assassin, 5 Demoness.
+    public var playerClass = 1
     public var spawnParameters = ""
 
-    public init(name: String = "player", color: Int = 0, spawnParameters: String = "") {
+    public init(name: String = "player", color: Int = 0, playerClass: Int = 1, spawnParameters: String = "") {
         self.name = name
         self.color = color
+        self.playerClass = playerClass
         self.spawnParameters = spawnParameters
     }
 }

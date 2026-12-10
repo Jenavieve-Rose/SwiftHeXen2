@@ -91,7 +91,7 @@ struct DemoPlaybackTests {
         #expect(try paced.playToEnd().count > 20)
     }
 
-    @Test("An explosion's particles and light expire on time")
+    @Test("An explosion's particles expire on time, and it makes no light")
     func effectsExpire() throws {
         var explosion = DatagramBuilder()
         explosion.temporaryEntity(.explosion)
@@ -102,11 +102,10 @@ struct DemoPlaybackTests {
         let first = try #require(frames.firstIndex { !$0.particles.isEmpty })
         let start = frames[first].hud.time
         #expect(frames[first].particles.count == 1024)
-        let light = try #require(frames[first].lights.first)
-        #expect(light.radius > 300 && light.radius <= 350)
+        // CL_TENT.C's TE_EXPLOSION breaks before Quake's light and sound, so neither is made.
+        #expect(frames[first].lights.isEmpty)
         for frame in frames[first...] {
             let age = frame.hud.time - start
-            if age > 0.5 + 1e-3 { #expect(frame.lights.isEmpty, "light alive at \(age) s") }
             if age > 5 + 1e-3 { #expect(frame.particles.isEmpty, "particles alive at \(age) s") }
         }
         #expect(frames[first + 1].particles.count <= 1024)

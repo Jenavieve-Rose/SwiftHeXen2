@@ -63,7 +63,7 @@ public struct GameAudio: Sendable {
             let effect = mixerSound(at: sound.sound, in: frame.world)
             output +=
                 mixer.addStaticSound(
-                    effect, origin: sound.origin, volume: Float(sound.volume), attenuation: sound.attenuation * 64)
+                    effect, origin: sound.origin, volume: Float(sound.volume), attenuation: Float(sound.attenuation))
                 ?? ""
         }
         staticSoundsAdded = frame.staticSounds.count
@@ -91,6 +91,8 @@ public struct GameAudio: Sendable {
         case .local(let path, let origin):
             // cl_tent.c plays effect sounds on entity -1, channel 0.
             mixer.startSound(sound(named: path), entity: -1, channel: 0, origin: origin, volume: 1, attenuation: 1)
+        case .move(let entity, let channel, let origin):
+            mixer.moveSound(entity: entity, channel: channel, to: origin)
         case .stop(let entity, let channel):
             mixer.stopSound(entity: entity, channel: channel)
         }

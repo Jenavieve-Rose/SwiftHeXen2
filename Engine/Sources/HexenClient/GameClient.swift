@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The client half of a host frame, after id Software's WinQuake cl_main.c, cl_parse.c and host.c.
+// The client half of a host frame, after Raven's CL_MAIN.C, Cl_parse.c and HOST.C.
 import HexenAssets
 import HexenCommands
 import HexenFoundation
 
-/// A NetQuake protocol 15 client: it applies server messages and turns the result into `RenderFrame`s.
+/// A HeXen II protocol 19 client: it applies server messages and turns the result into `RenderFrame`s.
 ///
 /// Each host frame calls `beginFrame(delta:)`, then `receive(_:observer:)` for every message that arrived, then
-/// `makeFrame()`. The client owns the random generator that WinQuake's host and client effects share.
+/// `makeFrame()`. The client owns the random generator that HeXen II's host and client effects share.
 public struct GameClient: Sendable {
     /// Entity numbers run below this (`MAX_EDICTS`).
-    public static let maximumEntities = 600
+    public static let maximumEntities = HexenProtocol.maximumEntities
     /// The sign-on stage at which the client is in the game (`SIGNONS`).
     public static let signedOn = 4
 
@@ -37,17 +37,35 @@ public struct GameClient: Sendable {
     let assets: GameAssets
     public internal(set) var source: MessageSource
     var state = ClientState()
-    var effects = EffectsSystem()
+    /// `R_PART.C`'s particles.
+    var particles = ParticleSystem()
+    /// `CL_TENT.C`'s streams.
+    var streams = StreamSystem()
+    /// `cl_dlights`.
+    var lights = DynamicLights()
+    /// `cl_effect.c`'s 256 effect slots and their entities.
+    var clientEffects = ClientEffects()
+    /// Where the camera was when the last frame was drawn (`r_origin`). Particles and effects update before
+    /// the view, so they see the previous frame's camera, as in `_Host_Frame`.
+    var lastCameraOrigin = SIMD3<Float>.zero
+    /// The entities to draw this frame (`cl_visedicts`), filled by the relink, streams and effects.
+    var visibleEntities: [EntityPose] = []
+    /// `sv_kingofhill`: the king of the hill's entity number in deathmatch, or -1. A global in C, so it
+    /// survives level changes.
+    public internal(set) var kingOfHill = 0
+    /// `scr_disabled_for_loading`: `reconnect` put the loading plaque up, so the screen, and with it the view
+    /// and the palette, stop updating until sign-on completes again.
+    var isLoadingScreenUp = false
     var view = ViewCalculator()
     var commands = CommandBuffer()
     var levelCount = 0
 
-    /// The sign-on stage, 0 to `signedOn` (`cls.signon`). It survives level changes, as in WinQuake.
+    /// The sign-on stage, 0 to `signedOn` (`cls.signon`). It survives level changes, as in HeXen II.
     public internal(set) var signOn = 0
     public internal(set) var isDisconnected = false
     /// Host frames run so far (`host_framecount`).
     public internal(set) var frameNumber = 0
-    /// WinQuake's one `rand()`. A host running a local server shares it with the server.
+    /// HeXen II's one `rand()`. A host running a local server shares it with the server.
     public var random = HexenRandomGenerator()
     /// The name and color the client signs on with.
     public var identity = PlayerIdentity()
@@ -81,7 +99,9 @@ public struct GameClient: Sendable {
     /// `svc_cdtrack`: the music track the level asked for, and the one to loop after it (0 for none).
     public var musicTrack: (track: Int, loop: Int) { (state.cdTrack, state.loopTrack) }
     /// `cl.intermission != 0`.
-    public var isAtIntermission: Bool { state.intermission != nil }
+    public var isAtIntermission: Bool { state.intermission != 0 }
+    /// The player's status as `svc_update_inv` last set it (`cl.v`).
+    public var status: PlayerStatus { state.status }
 
     /// Starts a host frame: draws the per-frame random number, runs queued console commands and advances time.
     public mutating func beginFrame(delta: Double) {
@@ -141,14 +161,16 @@ public struct GameClient: Sendable {
         }
     }
 
-    /// Runs a console command the client owns: `bf`, `reconnect` or `v_cshift`. Returns `false`
-    /// for any other command.
+    /// Runs a console command the client owns: `bf`, `df`, `wf`, `v_cshift` or `reconnect`.
+    /// Returns `false` for any other command.
     @discardableResult
     public mutating func runConsoleCommand(_ words: [String]) -> Bool {
         switch words.first?.lowercased() {
         case "bf": state[shift: .bonus] = PaletteBlender.bonusFlash
-        case "reconnect": signOn = 0
-        case "v_cshift": view.setEmptyShift(words: words.dropFirst())
+        case "df": state[shift: .bonus] = PaletteBlender.darkFlash
+        case "wf": state[shift: .bonus] = PaletteBlender.whiteFlash
+        case "v_cshift": view.palette.setEmptyShift(words: words.dropFirst())
+        case "reconnect": reconnect()
         default: return false
         }
         return true

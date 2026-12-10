@@ -5,19 +5,22 @@ import HexenAssets
 public struct HUDState: Sendable, Equatable {
     public var time: Double
     public var stats: ClientStats
+    /// The player's status from `svc_update_inv`: health, mana, inventory, armour and the rest of `cl.v`.
+    public var status: PlayerStatus
     public var items: ItemFlags
     /// When each item bit was last picked up, for the status bar's flash.
     public var itemPickupTimes: [Double]
-    public var faceFlinchTime: Double
+    public var faceFlinchTime: Float
+    /// Names, frags, colours and classes; a renderer draws each player in their class's colours.
     public var scores: [PlayerScore]
     public var gameType: Int
     public var levelName: String
-    public var intermission: IntermissionKind?
+    /// The intermission screen (`cl.intermission`): 0 for none, 1 to 12 for the hub and ending screens.
+    public var intermission: Int
     public var completedTime: Double
     public var centerText: String
     public var centerPrintTime: Double
     public var isPaused: Bool
-    public var showsSellScreen: Bool
     /// How far down the console reaches, out of 200 lines.
     public var consoleHeight: Float
     /// Recent console output, oldest first.
@@ -30,6 +33,10 @@ public struct HUDState: Sendable, Equatable {
     public var screen = ScreenInput()
     /// The mission pack being played, whose weapons and items the status bar draws.
     public var missionPack: MissionPack?
+    /// The program string the plaque shows, by number from 1 (`plaquemessage`); 0 for none.
+    public var plaque = 0
+    /// `sv_kingofhill`: the king of the hill's entity number, or -1.
+    public var kingOfHill = -1
     /// `teamplay` on this machine: *Rogue*'s bar shows team colours behind the face for values 4 to 6.
     public var teamPlay: Float = 0
 }
@@ -44,18 +51,20 @@ public struct RenderFrame: Sendable {
     public let potentiallyVisibleSet: PotentiallyVisibleSet
     /// Every entity with a model, by number: the world, the player and the rest.
     public let entities: [EntityPose]
-    /// Moving entities and beam segments to draw, at most 256 (`cl_visedicts`). The player is left out.
+    /// Moving entities, stream segments and effect entities to draw, at most 256 (`cl_visedicts`). The player
+    /// is left out. Each pose carries its scale, draw flags (translucency, light style, scale anchor), absolute
+    /// light, tint and, for players, the slot whose class colours it wears.
     public let visibleEntities: [EntityPose]
     public let staticEntities: [StaticEntity]
     /// The weapon in front of the camera, if the player holds one.
     public let viewWeapon: EntityPose?
-    /// False when the weapon is hidden: the player is dead or invisible.
+    /// False when the weapon is hidden: the player is dead.
     public let drawsViewWeapon: Bool
     public let lights: [DynamicLight]
     public let particles: [Particle]
     /// The brightness of each of the 64 light styles this frame; 256 is normal.
     public let lightStyleValues: [Int]
-    /// 256 RGB triples with the damage, bonus, contents and powerup tints applied.
+    /// 256 RGB triples with the contents, damage, bonus and powerup tints applied.
     public var palette: [UInt8]
     /// How far between the last two server messages the entities were placed, 0 to 1.
     public let interpolationFraction: Float

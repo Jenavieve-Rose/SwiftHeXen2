@@ -95,6 +95,11 @@ extension ServerRuntime {
                     } catch {
                         return badRead()
                     }
+                case .inventorySelect, .frame:
+                    // SV_USER.C reads one byte (the inventory slot) or two (the acknowledged reference frame
+                    // and sequence). The server phase stores them; until then they are read and dropped.
+                    let count = command == Int8(ClientCommand.frame.rawValue) ? 2 : 1
+                    for _ in 0..<count where (try? reader.read(UInt8.self)) == nil { return badRead() }
                 case .bad, nil:
                     print("SV_ReadClientMessage: unknown command char\n")
                     return false
