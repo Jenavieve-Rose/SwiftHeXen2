@@ -38,6 +38,7 @@ extension GameClient {
             view.placeCamera(viewInput(delta: delta), player: &player, weapon: &state.viewWeapon)
             state.entities[state.viewEntity].pose = player
         }
+        measureViewLighting()
         lastCameraOrigin = view.camera.origin
         if let map = state.world?.map {
             let leaf = map.leafIndex(containing: view.camera.origin)

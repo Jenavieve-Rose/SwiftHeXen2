@@ -89,6 +89,7 @@ public struct LevelSpawner: Sendable {
         var machine = VirtualMachine(
             program: program, clientSlots: settings.clientSlots, temporarySlots: settings.temporarySlots)
         machine.random = random
+        try Self.lift { () throws(VirtualMachineError.Fault) in try loadLocalizedStrings(into: &machine) }
         let mapPath = "maps/\(name).bsp"
         var host = try makeHost(
             LevelBuiltins(
@@ -218,5 +219,15 @@ public struct LevelSpawner: Sendable {
         ]
         variables.merge(settings.consoleVariables) { _, configured in configured }
         return variables
+    }
+
+    /// `PR_LoadStrings`: the level's machine gets `strings.txt` before anything spawns.
+    private func loadLocalizedStrings(into machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
+        guard let resources else { return }
+        do {
+            machine.loadLocalizedStrings(try resources.localizedStrings())
+        } catch {
+            throw .programError("PR_LoadStrings: couldn't load strings.txt: \(error)")
+        }
     }
 }

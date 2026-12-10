@@ -17,6 +17,8 @@ struct CollisionWorld: Sendable {
     let hulls: MapHulls
     let fields: CollisionFields
     private(set) var areas: AreaTree
+    /// `sys_quake2`: whether a turned brush model is traced in its own frame (SV_ClipMoveToEntity).
+    var rotatesBrushModels = true
     /// The visible world leaves, numbered from 0, that each entity's bounds touch.
     private(set) var touchedLeaves: [EntityID: [Int]] = [:]
 
@@ -37,8 +39,9 @@ struct CollisionWorld: Sendable {
             ? .water : contents
     }
 
+    /// The point hull is the rendering tree, whose children never wrap, so it always names its contents.
     func truePointContents(at point: SIMD3<Float>) -> BSPContents {
-        hulls.worldPointHull.contents(at: point)
+        hulls.worldPointHull.contents(at: point) ?? .empty
     }
 
     // MARK: Traces
@@ -61,11 +64,13 @@ struct CollisionWorld: Sendable {
         guard (1...hulls.submodelCount).contains(modelIndex) else {
             throw .programError("MOVETYPE_PUSH with a non bsp model")
         }
-        let requested = fields.hull.map { Int(store[moving, $0].truncatedToInt32) } ?? 0
+        // WORLD.C tests the float before it truncates `hull - 1`, so a fraction between 0 and 1 picks hull 0.
+        let requested = fields.hull.map { store[moving, $0] } ?? 0
         let choice: ClipHull
         if requested != 0 {
-            guard let named = ClipHull(rawValue: requested - 1) else {
-                throw .programError("hull \(requested) is null")
+            let index = Int((requested - 1).truncatedToInt32)
+            guard let named = ClipHull(rawValue: index) else {
+                throw .programError("hull \(index + 1) is null")
             }
             choice = named
         } else {
@@ -82,7 +87,7 @@ struct CollisionWorld: Sendable {
     }
 
     /// `SV_ClipMoveToEntity`: sweeps a box against one entity alone. A brush model turned more than
-    /// a degree is traced in its own frame (`sys_quake2`, on by default).
+    /// a degree is traced in its own frame while `sys_quake2` is on, as it is by default.
     func clipMove(
         to entity: EntityID, from start: SIMD3<Float>, minimum: SIMD3<Float>, maximum: SIMD3<Float>,
         to end: SIMD3<Float>, kind: MoveKind, moving: EntityID, in store: EntityStore
@@ -92,7 +97,7 @@ struct CollisionWorld: Sendable {
         var localEnd = end - offset
         let angles = store[entity, fields.angles]
         let isTurned = abs(angles.x) > 1 || abs(angles.y) > 1 || abs(angles.z) > 1
-        let isRotated = store.solid(entity, fields) == .bsp && isTurned
+        let isRotated = rotatesBrushModels && store.solid(entity, fields) == .bsp && isTurned
         if isRotated {
             localStart = Self.rotate(localStart, by: angles)
             localEnd = Self.rotate(localEnd, by: angles)
@@ -231,38 +236,6 @@ struct CollisionWorld: Sendable {
 
     mutating func unlink(_ entity: EntityID) {
         areas.remove(entity)
-    }
-
-    /// `SV_FindTouchedLeafs`: the non-solid world leaves the bounds reach, at most 16.
-    private func findTouchedLeaves(
-        _ child: BSPChild, _ minimum: SIMD3<Float>, _ maximum: SIMD3<Float>, into leaves: inout [Int]
-    ) {
-        switch child {
-        case .leaf(let index):
-            guard map.leaves[index].contents != .solid, leaves.count < Self.maximumLeavesPerEntity else { return }
-            leaves.append(index - 1)
-        case .node(let index):
-            let node = map.nodes[index]
-            let sides = Self.boxSides(minimum, maximum, of: map.planes[node.planeIndex])
-            if sides & 1 != 0 { findTouchedLeaves(node.front, minimum, maximum, into: &leaves) }
-            if sides & 2 != 0 { findTouchedLeaves(node.back, minimum, maximum, into: &leaves) }
-        }
-    }
-
-    /// `BOX_ON_PLANE_SIDE`: 1 when the box is in front of the plane, 2 behind, 3 across it.
-    static func boxSides(_ minimum: SIMD3<Float>, _ maximum: SIMD3<Float>, of plane: BSPMap.Plane) -> Int {
-        if let axis = plane.kind.axis {
-            if plane.distance <= minimum[axis] { return 1 }
-            return plane.distance >= maximum[axis] ? 2 : 3
-        }
-        let normal = plane.normal
-        let near = SIMD3<Float>.zero.replacing(with: minimum, where: normal .< 0)
-            .replacing(with: maximum, where: normal .>= 0)
-        let far = SIMD3<Float>.zero.replacing(with: maximum, where: normal .< 0)
-            .replacing(with: minimum, where: normal .>= 0)
-        let nearDistance = normal.x * near.x + normal.y * near.y + normal.z * near.z
-        let farDistance = normal.x * far.x + normal.y * far.y + normal.z * far.z
-        return (nearDistance >= plane.distance ? 1 : 0) | (farDistance < plane.distance ? 2 : 0)
     }
 }
 

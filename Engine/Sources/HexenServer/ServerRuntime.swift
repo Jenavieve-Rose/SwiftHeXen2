@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// State follows id Software's WinQuake server.h (server_t, server_static_t); calls into HexenC
-// follow world.c (SV_TouchLinks) and sv_phys.c (SV_RunThink, SV_Impact).
+// State follows Raven's Server.h (server_t, server_static_t); calls into HexenC follow WORLD.C
+// (SV_TouchLinks) and SV_PHYS.C (SV_RunThink, SV_Impact).
 import HexenAssets
 import HexenFoundation
 import HexenVM
@@ -26,7 +26,9 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
     let programCRC: Int
     /// `svs.serverflags`: episode runes kept across levels; HexenC sees them as `serverflags`.
     var serverFlags: Float = 0
-    var settings: ServerSettings
+    var settings: ServerSettings {
+        didSet { world.rotatesBrushModels = settings[.quake2Features] != 0 }
+    }
 
     /// `sv.time`, in seconds; a level starts at 1.
     var time: Double = 1
@@ -45,7 +47,21 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
     /// `sv.reliable_datagram`: reliable messages for every client.
     var reliableDatagram = NetworkMessageWriter()
     /// `ent->baseline` of each entity, made when the level starts.
-    var baselines: [EntityID: EntityBaseline] = [:]
+    var baselines: [EntityID: NetworkEntityState] = [:]
+    /// `ent->baseline.ClearCount`.
+    var clearCounts = ClearCounts()
+    /// `info_mask` and `info_mask2` (Host_cmd.c): the objectives HexenC has shown.
+    var objectiveMasks: [UInt32] = [0, 0]
+    /// The two `static` counters of SV_WriteClientdataToMessage, shared by every client: every third
+    /// call forces one more client-data field, in turn, so a lost datagram is repaired.
+    var clientDataRefresh = (count: 0, field: 0)
+    let statusFields: PlayerStatusFields
+    /// `sv.cd_track` and `sv.midi_name`, from the worldspawn keys `CD` and `MIDI`.
+    var music = LevelMusic()
+    /// `sv_kingofhill`: the player holding the hill in that deathmatch mode, sent in the server info.
+    var kingOfTheHill = 0
+    /// `sv.startspot`: where a level change asked the player to start.
+    var startSpot = ""
     /// `sv.lastcheck`, `sv.lastchecktime` and `checkpvs` for `checkclient`.
     var lastCheckedClient = 0
     var lastCheckTime: Double = 0
@@ -72,11 +88,13 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
         self.levelBuiltins = levelBuiltins
         fields = try ServerFields(program)
         globals = try ServerGlobals(program)
+        statusFields = try PlayerStatusFields(program)
         world = CollisionWorld(map: map, fields: try CollisionFields(program))
         self.levelName = levelName
         programCRC = program.crc
         self.levelBuiltins.consoleVariables = ServerSettings.defaults(merging: levelBuiltins.consoleVariables)
         settings = ServerSettings(self.levelBuiltins.consoleVariables)
+        world.rotatesBrushModels = settings[.quake2Features] != 0
     }
 
     /// `pr_global_struct->time = sv.time`.
@@ -118,24 +136,14 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
         consoleOutput += text
     }
 
-    /// `SV_ModelIndex`: the precache slot of a model; the empty name is slot 0.
-    func modelIndex(of name: String) throws(VirtualMachineError.Fault) -> Int {
+    /// `SV_ModelIndex`: the precache slot of a model; the empty name is slot 0. HeXen II prints a
+    /// model that is not precached and uses slot 0, where WinQuake stops the game.
+    mutating func modelIndex(of name: String) -> Int {
         guard !name.isEmpty else { return 0 }
         guard let index = levelBuiltins.modelPrecache.firstIndex(of: name) else {
-            throw .programError("SV_ModelIndex: model \(name) not precached")
+            print("SV_ModelIndex: model \(name) not precached\n")
+            return 0
         }
         return index
     }
-}
-
-/// What a client is told about an entity before any update (`entity_state_t` baseline).
-/// The scalar fields are `int` in C, so each was truncated from its float when the baseline was made.
-struct EntityBaseline: Sendable, Equatable {
-    var origin = SIMD3<Float>.zero
-    var angles = SIMD3<Float>.zero
-    var modelIndex: Int32 = 0
-    var frame: Int32 = 0
-    var colormap: Int32 = 0
-    var skin: Int32 = 0
-    var effects: Int32 = 0
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Dispatch follows Raven's PR_CMDS.C (pr_builtin[]). The spawn-time builtins live in
-// HexenVM's LevelBuiltins; this adds linking, collision queries and messages to clients.
+// Dispatch follows Raven's Pr_cmds.c (pr_builtin[]). The spawn-time builtins live in HexenVM's
+// LevelBuiltins; this adds linking, collision queries and messages to clients.
 import HexenAssets
 import HexenFoundation
 import HexenVM
@@ -29,17 +29,19 @@ extension ServerRuntime {
         case .lightStyle: try lightStyle(machine: &machine)
         case .setConsoleVariable: try setConsoleVariable(machine: &machine)
         case .traceLine: try traceLine(machine: &machine)
+        case .traceArea: try traceArea(machine: &machine)
         case .checkClient: try checkClient(machine: &machine)
         case .walkMove: try performWalkMove(machine: &machine)
         case .dropToFloor: try dropToFloor(machine: &machine)
         case .checkBottom:
             let entity = try machine.entities.validated(machine.globals.argument(0))
-            machine.globals.setReturnValue(try hasGroundBelow(entity, machine: machine) ? Float(1) : 0)
+            machine.globals.setReturnValue(try hasGroundBelow(entity, machine: &machine) ? Float(1) : 0)
         case .pointContents:
             let contents = world.pointContents(at: machine.globals.argument(0))
             machine.globals.setReturnValue(Float(contents.rawValue))
         case .aim: try aim(machine: &machine)
         case .moveToGoal: try moveToGoal(machine: &machine)
+        case .moveStep: try performMoveStep(machine: &machine)
         default: try callMessageBuiltin(builtin, machine: &machine)
         }
     }
@@ -53,6 +55,7 @@ extension ServerRuntime {
     private mutating func callMessageBuiltin(
         _ builtin: Builtin, machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) {
+        if try callHexenMessageBuiltin(builtin, machine: &machine) { return }
         switch builtin {
         case .sound: try sound(machine: &machine)
         case .broadcastPrint: try broadcastPrint(machine: machine)
@@ -65,14 +68,23 @@ extension ServerRuntime {
             .writeEntity:
             try write(builtin, machine: &machine)
         case .setSpawnParameters: try setSpawnParameters(machine: &machine)
-        case .changeLevel:
-            guard !isChangeLevelIssued else { return }
-            isChangeLevelIssued = true
-            hostCommands += "changelevel \(try machine.strings.string(machine.globals.argument(0)))\n"
+        case .changeLevel: try changeLevel(machine: machine)
         case .findRadius: try findRadius(machine: &machine)
         case .entityPrint, .coreDump: break  // Debugging dumps print to the console only.
         default: try levelBuiltins.perform(builtin, machine: &machine)
         }
+    }
+
+    /// PF_changelevel (QUAKE2RJ): `changelevel map spot` for a new unit or episode, otherwise
+    /// `changelevel2 map spot`, which keeps the levels of the hub. Only the first call a frame counts.
+    private mutating func changeLevel(machine: VirtualMachine) throws(VirtualMachineError.Fault) {
+        guard !isChangeLevelIssued else { return }
+        isChangeLevelIssued = true
+        let level = try machine.strings.string(machine.globals.argument(0))
+        let spot = try machine.strings.string(machine.globals.argument(1))
+        let newUnitOrEpisode: Int32 = 16 | 32  // SFL_NEW_UNIT and SFL_NEW_EPISODE (Server.h).
+        let isNewUnit = machine.globals[globals.serverFlags].truncatedToInt32 & newUnitOrEpisode != 0
+        hostCommands += "\(isNewUnit ? "changelevel" : "changelevel2") \(level) \(spot)\n"
     }
 
     /// PF_lightstyle: record the style, and once the level runs, send it to every client.

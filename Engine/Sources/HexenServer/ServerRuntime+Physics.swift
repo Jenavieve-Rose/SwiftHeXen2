@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake sv_phys.c (SV_Physics, SV_CheckVelocity, SV_RunThink, ClipVelocity,
-// SV_FlyMove, SV_AddGravity, SV_PushEntity). `host_frametime` and `sv.time` are doubles in C, and
+// Follows Raven's SV_PHYS.C (SV_Physics, SV_CheckVelocity, SV_RunThink, ClipVelocity, SV_AddGravity,
+// SV_PushEntity), which keeps WinQuake's sv_phys.c but for move chains, phasing and the new move types. `host_frametime` and `sv.time` are doubles in C, and
 // STOP_EPSILON and the 0.7 floor slope are double constants, so those expressions use Double.
 import HexenFoundation
 import HexenVM
@@ -13,7 +13,8 @@ extension ServerRuntime {
     /// A surface steeper than this is a wall; flatter is a floor.
     static let floorNormal = 0.7
 
-    /// `SV_Physics`: `StartFrame`, then every entity's movement in number order, then the clock.
+    /// `SV_Physics`: `StartFrame`, then every entity's movement in number order, each followed by the
+    /// entities chained to it, then the clock.
     mutating func runPhysics(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         machine.globals[globals.selfEntity] = .world
         machine.globals[globals.other] = .world
@@ -24,13 +25,47 @@ extension ServerRuntime {
             let entity = EntityID(index)
             index += 1
             guard !machine.entities.isFree(entity) else { continue }
+            let chain = machine.entities[entity, fields.moveChain]
+            let before = (machine.entities[entity, fields.origin], machine.entities[entity, fields.angles])
             if machine.globals[globals.forceRetouch] != 0 {
                 try link(entity, touchingTriggers: true, machine: &machine)
             }
             try runPhysics(of: entity, machine: &machine)
+            if chain != .world { try moveChain(of: entity, from: before, first: chain, machine: &machine) }
         }
         if machine.globals[globals.forceRetouch] != 0 { machine.globals[globals.forceRetouch] -= 1 }
         time += frameTime
+    }
+
+    /// The move chain of `SV_Physics`: up to ten entities chained from a moved one move by as much, and turn
+    /// with it when they ask to. They are not relinked; `chainmoved` runs without the time being set. C reads
+    /// the mover even when it freed itself, and `ED_Free` zeroed its origin.
+    private mutating func moveChain(
+        of entity: EntityID, from before: (origin: SIMD3<Float>, angles: SIMD3<Float>), first: EntityID,
+        machine: inout VirtualMachine
+    ) throws(VirtualMachineError.Fault) {
+        let origin = machine.entities[entity, fields.origin]
+        let angles = machine.entities[entity, fields.angles]
+        let originMoved = origin != before.origin
+        guard originMoved || angles != before.angles else { return }
+        let move = origin - before.origin
+        let turn = angles - before.angles
+        var link = first
+        for _ in 0..<10 {
+            guard !machine.entities.isFree(link) else { break }
+            machine.entities[link, fields.origin] = move + machine.entities[link, fields.origin]
+            if machine.entities.flags(link, fields).contains(.moveChainAngle) {
+                machine.entities[link, fields.angles] = turn + machine.entities[link, fields.angles]
+            }
+            let callback = machine.entities[link, fields.chainMoved]
+            if originMoved && !callback.isNone {
+                machine.globals[globals.selfEntity] = link
+                machine.globals[globals.other] = entity
+                try run(callback, machine: &machine)
+            }
+            link = machine.entities[link, fields.moveChain]
+            if link == .world { break }
+        }
     }
 
     private mutating func runPhysics(of entity: EntityID, machine: inout VirtualMachine)
@@ -43,8 +78,8 @@ extension ServerRuntime {
         case .push: try runPusher(entity, machine: &machine)
         case MoveType.none?: _ = try runThink(entity, machine: &machine)
         case .noClip: try runNoClip(entity, machine: &machine)
-        case .step: try runStep(entity, machine: &machine)
-        case .toss, .bounce, .fly, .flyMissile: try runToss(entity, machine: &machine)
+        case .step, .pushPull: try runStep(entity, machine: &machine)
+        case .toss, .bounce, .bounceMissile, .fly, .flyMissile, .swim: try runToss(entity, machine: &machine)
         default:
             throw .programError(
                 "SV_Physics: bad movetype \(machine.entities[entity, fields.moveType].truncatedToInt32)")
@@ -117,26 +152,48 @@ extension ServerRuntime {
     }
 
     /// `SV_PushEntity`: moves an entity by `push` without sliding, links it with touches and
-    /// runs the impact with whatever stopped it.
+    /// runs the impact with whatever stopped it. A bouncing entity stuck in something does not move
+    /// at all. A phased entity passes through monsters and walking players, touching each on the way.
     mutating func pushEntity(
         _ entity: EntityID, by push: SIMD3<Float>, machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) -> TraceResult {
         let entities = machine.entities
         let origin = entities[entity, fields.origin]
-        let kind: MoveKind
-        if entities.moveType(entity, fields) == .flyMissile {
-            kind = .missile
-        } else if [.trigger, .notSolid].contains(entities.solid(entity, fields)) {
-            kind = .noMonsters
+        let moveType = entities.moveType(entity, fields)
+        let kind = moveKind(of: entity, moveType: moveType, entities: entities)
+        let minimum = entities[entity, fields.minimum]
+        let maximum = entities[entity, fields.maximum]
+        var trace = try world.move(
+            from: origin, minimum: minimum, maximum: maximum, to: origin + push, kind: kind, passing: entity,
+            in: entities)
+        if entities.solid(entity, fields) != .phase {
+            if moveType == .bounce && (trace.allSolid || trace.startSolid) {
+                trace.fraction = 0
+                return trace
+            }
+            machine.entities[entity, fields.origin] = trace.endPosition
+        } else if let hit = trace.entity,
+            entities.flags(hit, fields).contains(.monster) || entities.moveType(hit, fields) == .walk
+        {
+            let impactPoint = trace.endPosition
+            trace = try world.move(
+                from: origin, minimum: minimum, maximum: maximum, to: origin + push, kind: .phase, passing: entity,
+                in: entities)
+            machine.entities[entity, fields.origin] = impactPoint
+            try impact(entity, hit, machine: &machine)
+            machine.entities[entity, fields.origin] = trace.endPosition
         } else {
-            kind = .normal
+            machine.entities[entity, fields.origin] = trace.endPosition
         }
-        let trace = try world.move(
-            from: origin, minimum: entities[entity, fields.minimum], maximum: entities[entity, fields.maximum],
-            to: origin + push, kind: kind, passing: entity, in: entities)
-        machine.entities[entity, fields.origin] = trace.endPosition
         try link(entity, touchingTriggers: true, machine: &machine)
         if let other = trace.entity { try impact(entity, other, machine: &machine) }
         return trace
+    }
+
+    /// The trace kind `SV_PushEntity` moves an entity with: missiles, non-solids, swimmers and the rest.
+    private func moveKind(of entity: EntityID, moveType: MoveType?, entities: EntityStore) -> MoveKind {
+        if moveType == .flyMissile || moveType == .bounceMissile { return .missile }
+        if [.trigger, .notSolid].contains(entities.solid(entity, fields)) { return .noMonsters }
+        return moveType == .swim ? .water : .normal
     }
 }

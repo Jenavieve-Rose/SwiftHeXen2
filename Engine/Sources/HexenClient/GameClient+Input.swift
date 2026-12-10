@@ -48,25 +48,12 @@ extension GameClient {
         mouse: SIMD2<Float> = .zero
     ) -> [UInt8]? {
         guard isSignedOn else { return nil }
-        adjustAngles(controls: &controls, settings: settings, frameTime: frameTime)
-        var move = SIMD3<Float>.zero  // Forward, side and up.
-        if controls.isHeld(.strafe) {
-            move.y += settings.sideSpeed * controls.keyState(.turnRight)
-            move.y -= settings.sideSpeed * controls.keyState(.turnLeft)
-        }
-        move.y += settings.sideSpeed * controls.keyState(.moveRight)
-        move.y -= settings.sideSpeed * controls.keyState(.moveLeft)
-        move.z += settings.upSpeed * controls.keyState(.moveUp)
-        move.z -= settings.upSpeed * controls.keyState(.moveDown)
-        if !controls.isHeld(.keyboardLook) {
-            move.x += settings.forwardSpeed * controls.keyState(.forward)
-            move.x -= settings.backSpeed * controls.keyState(.back)
-        }
-        if controls.isHeld(.speed) { move *= settings.moveSpeedKey }
-        state.lastForwardMove = move.x
-        applyMouse(mouse, to: &move, controls: controls, settings: settings)
-
+        let move = baseMove(controls: &controls, settings: settings, frameTime: frameTime, mouse: mouse)
         var message = NetworkMessageWriter()
+        // HeXen II acknowledges the reference frame it holds before every move (`clc_frame`).
+        message.write(ClientCommand.frame.rawValue)
+        message.write(UInt8(truncatingIfNeeded: state.references.referenceFrame))
+        message.write(UInt8(truncatingIfNeeded: state.references.currentSequence))
         message.write(ClientCommand.move.rawValue)
         message.writeFloat(Float(state.serverTime))  // For the server's ping times.
         for axis in 0..<3 { message.writeAngle(converting: state.viewAngles[axis]) }
@@ -74,10 +61,43 @@ extension GameClient {
         var buttons: UInt8 = 0
         if controls.takePress(.attack) { buttons |= 1 }
         if controls.takePress(.jump) { buttons |= 2 }
+        if controls.isHeld(.crouch) { buttons |= 4 }
         message.write(buttons)
         message.write(impulse)
+        message.write(lightLevel)
         state.moveMessageCount += 1
         return state.moveMessageCount > 2 ? message.bytes : nil
+    }
+
+    /// `CL_BaseMove` and `IN_Move`: the forward, side and up speeds of this frame. HeXen II fixes the
+    /// forward and back speeds at 200 and the side speed at 225, runs with the speed key or
+    /// `cl_forwardspeed` above 200 unless hasted, and scales everything by the haste factor. A
+    /// player held in another camera (`cl.v.cameramode`) neither turns nor moves.
+    private mutating func baseMove(
+        controls: inout some MoveControls, settings: MoveSettings, frameTime: Double, mouse: SIMD2<Float>
+    ) -> SIMD3<Float> {
+        var move = SIMD3<Float>.zero  // Forward, side and up.
+        if state.status[.cameraMode] == 0 {
+            adjustAngles(controls: &controls, settings: settings, frameTime: frameTime)
+            if controls.isHeld(.strafe) {
+                move.y += 225 * controls.keyState(.turnRight)
+                move.y -= 225 * controls.keyState(.turnLeft)
+            }
+            move.y += 225 * controls.keyState(.moveRight)
+            move.y -= 225 * controls.keyState(.moveLeft)
+            move.z += settings.upSpeed * controls.keyState(.moveUp)
+            move.z -= settings.upSpeed * controls.keyState(.moveDown)
+            if !controls.isHeld(.keyboardLook) {
+                move.x += 200 * controls.keyState(.forward)
+                move.x -= 200 * controls.keyState(.back)
+            }
+            let hasted = state.status[.hasted]
+            if (settings.forwardSpeed > 200 || controls.isHeld(.speed)) && hasted <= 1 { move *= settings.moveSpeedKey }
+            if hasted != 0 { move *= hasted }
+        }
+        state.lastForwardMove = move.x
+        applyMouse(mouse, to: &move, controls: controls, settings: settings)
+        return move
     }
 
     /// `CL_AdjustAngles`: turning and looking with the keyboard. Yaw is wrapped every frame.

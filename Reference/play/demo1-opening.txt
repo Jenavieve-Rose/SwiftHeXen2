@@ -1,0 +1,7 @@
+# T6.4: the Paladin starts Blackmarsh (demo1), runs forward, turns and fires, 120 frames once signed on.
+# Each line: host frames (0.05 s each) to run after the console text, a tab, then the text.
+40	playerclass 1; map demo1
+40	+forward
+20	+right
+20	-right; +attack
+40	-attack; -forward

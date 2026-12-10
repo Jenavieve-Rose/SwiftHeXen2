@@ -35,6 +35,9 @@ extension ConsoleVariable {
     public static let statusBarOpacity = ConsoleVariable("scr_sbaralpha", defaultValue: "0.75", isArchived: true)
     /// The software renderer's 2D scale: 1 is pixel for pixel, 0 the largest whole number.
     public static let softwareHUDScale = ConsoleVariable("sw_hudscale", defaultValue: "1", isArchived: true)
+    /// Spatial sound: 1 places each sound in the world around the listener (headphones or speakers),
+    /// 0 is WinQuake's stereo panning.
+    public static let spatialSound = ConsoleVariable("snd_spatial", defaultValue: "0", isArchived: true)
     /// The window's drawable in pixels, kept current by the app for the video menu.
     public static let drawableWidth = ConsoleVariable("vid_width", defaultValue: "0")
     public static let drawableHeight = ConsoleVariable("vid_height", defaultValue: "0")
@@ -48,7 +51,8 @@ extension ConsoleVariable {
     public static let macDriverVariables: [ConsoleVariable] = [
         videoMode, defaultVideoMode, defaultWindowedVideoMode, noPageFlip, videoWaitOverride, configuredWidth,
         configuredHeight, stretchByTwo, windowedMouse, frameDelay, integerScale, fullScreen, fillWindow,
-        renderResolution, hudStyle, hudScale, statusBarOpacity, softwareHUDScale, drawableWidth, drawableHeight,
+        renderResolution, hudStyle, hudScale, statusBarOpacity, softwareHUDScale, spatialSound, drawableWidth,
+        drawableHeight,
         crosshairOffsetX, crosshairOffsetY, wheelPicksWeapons,
     ]
 }

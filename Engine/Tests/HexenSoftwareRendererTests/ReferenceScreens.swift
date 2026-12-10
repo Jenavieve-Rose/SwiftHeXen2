@@ -52,12 +52,12 @@ struct ReferenceScreens {
 }
 
 extension ReferenceScreens {
-    /// crusader-village1's frame 900 shows "A magical barrier blocks your way" in the centre of the screen.
+    /// crusader-village1's frame 1700 shows "A magical barrier blocks your way" in the centre of the screen.
     static let centerPrintDemo = "crusader-village1"
-    static let centerPrintFrame = 900
-    /// A message lasts `scr_centertime`, 2 seconds or 120 frames, so one still shown at frame 900 was printed
+    static let centerPrintFrame = 1700
+    /// A message lasts `scr_centertime`, 2 seconds or 120 frames, so one still shown at frame 1700 was printed
     /// after this frame: drawing from here gives the same message, and the same time left, as drawing them all.
-    static let centerPrintStart = 760
+    static let centerPrintStart = 1560
 
     /// Plays to the centre print, drawing only from `centerPrintStart`.
     func playToCenterPrint(_ renderer: SoftwareRenderer) throws {

@@ -110,6 +110,7 @@ static int precache_count(char **names, int capacity) {
 // Server time when SV_SpawnServer last finished, after its two settling frames. Zero before any spawn.
 static double spawn_time;
 void Ref_SpawnComplete(void) { spawn_time = sv.time; }
+double Ref_SpawnTime(void) { return spawn_time; }
 
 void Ref_AliasCapture(void);  // capture_alias.c
 
@@ -171,6 +172,9 @@ int main(int argc, char **argv) {
     else if (!strcmp(mode, "replay")) Ref_ReplayCapture();
     else if (!strcmp(mode, "frame")) Ref_FrameCapture();
     else if (!strcmp(mode, "alias")) Ref_AliasCapture();
-    else Sys_Error("Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame, host, spawn, record-demo, replay, frame, alias");
+    else if (!strcmp(mode, "play")) Ref_PlayCapture();
+    else if (!strcmp(mode, "traces")) Ref_TraceCapture();
+    else Sys_Error(
+        "Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame, host, spawn, record-demo, replay, frame, alias, play, traces");
     return 0;
 }

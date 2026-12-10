@@ -1,0 +1,39 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/world.c
++++ b/world.c
+@@ -331,6 +331,7 @@
+ 		pr_global_struct->self = EDICT_TO_PROG(touch);
+ 		pr_global_struct->other = EDICT_TO_PROG(ent);
+ 		pr_global_struct->time = sv.time;
++		Ref_PlayTouch (touch, ent);	// reference: the play capture's contacts
+ 		PR_ExecuteProgram (touch->v.touch);
+ 
+ 		pr_global_struct->self = old_self;
+--- a/sv_phys.c
++++ b/sv_phys.c
+@@ -149,6 +149,7 @@
+ 	{
+ 		pr_global_struct->self = EDICT_TO_PROG(e1);
+ 		pr_global_struct->other = EDICT_TO_PROG(e2);
++		Ref_PlayTouch (e1, e2);	// reference: the play capture's contacts
+ 		PR_ExecuteProgram (e1->v.touch);
+ 	}
+ 	
+@@ -156,6 +157,7 @@
+ 	{
+ 		pr_global_struct->self = EDICT_TO_PROG(e2);
+ 		pr_global_struct->other = EDICT_TO_PROG(e1);
++		Ref_PlayTouch (e2, e1);	// reference: the play capture's contacts
+ 		PR_ExecuteProgram (e2->v.touch);
+ 	}
+ 
+--- a/draw.c
++++ b/draw.c
+@@ -1174,6 +1174,9 @@
+ 	byte		*pbuf;
+ 	int temp[2048], *pos;
+ 
++	if (Ref_SkipsFade ())
++		return;	// reference: the play capture draws nothing, the fade's random numbers included
++
+ 	VID_UnlockBuffer ();

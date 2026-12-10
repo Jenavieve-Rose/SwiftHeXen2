@@ -29,8 +29,8 @@ public struct LevelBuiltins: LevelBuiltinHost, Sendable {
         lightStyles[style] = pattern
     }
 
-    /// `sv.Effects`: the effect slots `starteffect` hands out.
-    public internal(set) var effects = [EffectSlot?](repeating: nil, count: maximumEffects)
+    /// `sv.Effects`: the effect slots `starteffect` hands out. A hub level that is returned to gets its saved slots back (SV_LoadEffects).
+    public var effects = [EffectSlot?](repeating: nil, count: maximumEffects)
     /// `sv.signon`: static entities and ambient sounds for clients joining the level.
     public var signon = NetworkMessageWriter()
     public var consoleVariables: [String: String]
@@ -104,8 +104,11 @@ public struct LevelBuiltins: LevelBuiltinHost, Sendable {
                 consoleVariables[name] = try machine.strings.string(machine.globals.argument(1))
             }
         case .makeStatic: try makeStatic(in: &machine)
-        case .startEffect: try startEffect(in: &machine)
-        case .endEffect: try endEffect(in: &machine)
+        case .startEffect:
+            // While a level spawns, `time` holds `sv.time` exactly (1).
+            let time = machine.globals[try require(machine.systemGlobals.time, "time")]
+            try startEffect(in: &machine, at: Double(time))
+        case .endEffect: _ = try endEffect(in: &machine)
         case .ambientSound: try ambientSound(in: &machine)
         case .sound: try checkSound(machine)
         // Con_DPrintf prints only with `developer` set.

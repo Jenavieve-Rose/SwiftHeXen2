@@ -5,9 +5,9 @@ import Testing
 
 @testable import HexenServer
 
-/// T6.3: a door carrying two riders on retail `e1m1`. When the second rider cannot move, the
+/// T6.3: a door carrying two riders on retail `demo1`. When the second rider cannot move, the
 /// door, its clock and the rider already pushed all go back, and the door's `blocked` runs.
-@Suite("Pushers", .tags(.retailData), .disabled("Needs Phase 6: seeded from SwiftQuake, expects Quake retail data"))
+@Suite("Pushers", .tags(.retailData), .enabled(if: RetailData.isAvailable))
 struct PusherTests {
     struct Scene {
         var level: RetailServer
@@ -17,16 +17,16 @@ struct PusherTests {
         let riderOrigins: [SIMD3<Float>]
     }
 
-    /// A closed door that reverses when blocked, rising one unit a frame, with two boxes riding
+    /// A closed door made to reverse when blocked, rising one unit a frame, with two boxes riding
     /// it in the open start room.
     static func scene() throws -> Scene {
         var level = try RetailServer()
         try level.signOn()
         let wait = try level.program.field("wait", as: Float.self)
-        let door = try #require(
-            level.server.entities(ofClass: "door").first {
-                level.server.machine.entities[$0, wait] >= 0 && !level.server[$0, \.blocked].isNone
-            })
+        let door = try #require(level.server.entities(ofClass: "door").first { !level.server[$0, \.blocked].isNone })
+        // Blackmarsh's doors never return (`wait -1`), and HeXen II's `door_blocked` (DOORS.HC) reverses only a
+        // door that does, blocked by something alive.
+        level.server.machine.entities[door, wait] = 0
         level.server[door, \.velocity] = SIMD3(0, 0, 60)
         level.server[door, \.nextThink] = level.server[door, \.localTime] + 100
         let start = level.server[EntityID(1), \.origin]
@@ -35,6 +35,7 @@ struct PusherTests {
             let rider = try level.server.spawnBox(at: start + offset)
             #expect(try !level.server.isStuck(rider))
             level.server.setFlags(.onGround, of: rider)
+            level.server[rider, \.health] = 100
             level.server[rider, \.groundEntity] = door
             riders.append(rider)
         }

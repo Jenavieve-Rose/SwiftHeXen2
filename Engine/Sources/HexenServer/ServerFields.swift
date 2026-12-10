@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Names follow id Software's WinQuake progdefs.h (entvars_t).
+// Names follow Raven's PROGDEFS.H (entvars_t).
 import HexenVM
 
 /// The entity fields the server reads and writes, resolved by name when a level starts.
 ///
-/// A program that lacks one cannot run a level, so every field but the two optional ones is
-/// required: WinQuake checks the same thing with the CRC of `progdefs.h`.
+/// A program that lacks one cannot run a level: HeXen II checks the same thing with the CRC of
+/// `progdefs.h`. Both retail layouts (CRC 38488 and 26905) declare every field here.
 struct ServerFields: Sendable {
     typealias Number = EntityField<Float>
     typealias Vector = EntityField<SIMD3<Float>>
@@ -19,15 +19,20 @@ struct ServerFields: Sendable {
     let frame: Number, skin: Number, effects: Number, minimum: Vector, maximum: Vector, size: Vector
     let touch: Function, think: Function, blocked: Function, nextThink: Number
     let groundEntity: Entity, health: Number, frags: Number, weapon: Number, weaponModel: Text
-    let weaponFrame: Number, currentAmmo: Number, shells: Number, nails: Number, rockets: Number
-    let cells: Number, items: Number, takeDamage: Number, chain: Entity, viewOffset: Vector
+    let weaponFrame: Number, takeDamage: Number, chain: Entity, viewOffset: Vector
     let attackButton: Number, jumpButton: Number, impulse: Number, fixAngle: Number, viewAngle: Vector
     let idealPitch: Number, netName: Text, enemy: Entity, flags: Number, colormap: Number, team: Number
-    let teleportTime: Number, armorValue: Number, waterLevel: Number, waterType: Number
+    let teleportTime: Number, waterLevel: Number, waterType: Number
     let idealYaw: Number, goalEntity: Entity, damageTaken: Number, damageSaved: Number
-    let damageInflictor: Entity, owner: Entity, moveDirection: Vector, message: Text, sounds: Number
-    /// Mission pack fields, looked up the way `GetEdictFieldValue` does.
-    let gravity: Number?, items2: Number?
+    let damageInflictor: Entity, owner: Entity, moveDirection: Vector, message: Number, sounds: Number
+    // HeXen II's additions.
+    let scale: Number, drawFlags: Number, absoluteLight: Number, hull: Number, use: Function
+    let playerClass: Number, idealRoll: Number, hoverHeight: Number, moreFlags: Number, lightLevel: Number
+    let friction: Number, spawnFlags: Number, inventory: Number, cameraMode: Entity, moveChain: Entity
+    let chainMoved: Function, crouchButton: Number, level: Number, hasted: Number, armorValue: Number
+    let statsRestored: Number, items: Number
+    /// `gravity` is HexenC's own field (ENTITY.HC); the engine finds it by name (`GetEdictFieldValue`).
+    let gravity: Number?
 
     init(_ program: HexenProgram) throws(VirtualMachineError.Fault) {
         modelIndex = try program.field("modelindex")
@@ -60,16 +65,11 @@ struct ServerFields: Sendable {
         weapon = try program.field("weapon")
         weaponModel = try program.field("weaponmodel")
         weaponFrame = try program.field("weaponframe")
-        currentAmmo = try program.field("currentammo")
-        shells = try program.field("ammo_shells")
-        nails = try program.field("ammo_nails")
-        rockets = try program.field("ammo_rockets")
-        cells = try program.field("ammo_cells")
-        items = try program.field("items")
         takeDamage = try program.field("takedamage")
         chain = try program.field("chain")
         viewOffset = try program.field("view_ofs")
         attackButton = try program.field("button0")
+        crouchButton = try program.field("button1")
         jumpButton = try program.field("button2")
         impulse = try program.field("impulse")
         fixAngle = try program.field("fixangle")
@@ -81,7 +81,6 @@ struct ServerFields: Sendable {
         colormap = try program.field("colormap")
         team = try program.field("team")
         teleportTime = try program.field("teleport_time")
-        armorValue = try program.field("armorvalue")
         waterLevel = try program.field("waterlevel")
         waterType = try program.field("watertype")
         idealYaw = try program.field("ideal_yaw")
@@ -92,8 +91,28 @@ struct ServerFields: Sendable {
         owner = try program.field("owner")
         moveDirection = try program.field("movedir")
         message = try program.field("message")
-        sounds = try program.field("sounds")
+        sounds = try program.field("soundtype")
+        scale = try program.field("scale")
+        drawFlags = try program.field("drawflags")
+        absoluteLight = try program.field("abslight")
+        hull = try program.field("hull")
+        items = try program.field("items")
+        use = try program.field("use")
+        playerClass = try program.field("playerclass")
+        idealRoll = try program.field("idealroll")
+        hoverHeight = try program.field("hoverz")
+        moreFlags = try program.field("flags2")
+        lightLevel = try program.field("light_level")
+        friction = try program.field("friction")
+        spawnFlags = try program.field("spawnflags")
+        inventory = try program.field("inventory")
+        cameraMode = try program.field("cameramode")
+        moveChain = try program.field("movechain")
+        chainMoved = try program.field("chainmoved")
+        level = try program.field("level")
+        hasted = try program.field("hasted")
+        armorValue = try program.field("armorvalue")
+        statsRestored = try program.field("stats_restored")
         gravity = try? program.field("gravity")
-        items2 = try? program.field("items2")
     }
 }

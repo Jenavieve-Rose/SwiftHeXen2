@@ -19,7 +19,13 @@
 # the opaque forms of the translucent writers) on seeded synthetic inputs, every index compared (T5.7); the
 # same program re-writes the translucent-writer fixture the Swift tests draw again (T5.2). A synthetic alias
 # model under entity scale and absolute light is then drawn by the C engine and compared with its fixture
-# (T5.3). Each later phase that proves parity adds its comparison here, in phase order.
+# (T5.3). Phase 6 adds hull traces: eight moves through each of demo1's six clipping hulls, by `hull` field
+# and by size, pinned for the Swift test (T6.1); and local play: the C engine plays four scripted Blackmarsh
+# runs with its own server (the 120-tick opening; a run that fights, dies, restarts and leaves for Barbican;
+# a trip to Barbican and back through the hub with changelevel2; and a walk up to spiders that see the lit
+# player and bite) and `hexentool play` plays them too; every host frame's player state, view-model light
+# and every trigger contact is compared (T6.4 to T6.6, chunk 6.7).
+# Each later phase that proves parity adds its comparison here, in phase order.
 #
 # Needs the retail data (SWIFTHEXEN2_DATA, or GameData/data1 beside the project): the original
 # Host_Init reads its palette, pictures and default.cfg from the packs. The data is hash-checked
@@ -35,3 +41,5 @@ python3 "$root/Reference/verify_replay.py"
 python3 "$root/Reference/verify_frames.py"
 python3 "$root/Reference/verify_translations.py"
 python3 "$root/Reference/verify_alias_scale.py"
+python3 "$root/Reference/verify_traces.py"
+python3 "$root/Reference/verify_play.py"

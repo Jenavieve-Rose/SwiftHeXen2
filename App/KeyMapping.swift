@@ -21,11 +21,21 @@ enum KeyMapping {
     /// The Quake key for a key-down or key-up event, unshifted, as WinQuake's scan-code table gives it.
     static func key(for event: NSEvent) -> Key? {
         if let key = special[event.keyCode] { return key }
-        guard let scalar = event.charactersIgnoringModifiers?.lowercased().unicodeScalars.first,
+        let printed = event.charactersIgnoringModifiers?.lowercased().unicodeScalars.first
+        guard let scalar = printed ?? positional[event.keyCode].flatMap({ Unicode.Scalar($0) }),
             scalar.isASCII, (33...126).contains(scalar.value)
         else { return nil }
         return Key(number: UInt8(scalar.value))
     }
+
+    /// What a US keyboard prints on each key, for events that carry no characters (some synthesized
+    /// input does), as WinQuake's `scantokey` maps scan codes.
+    private static let positional: [UInt16: String] = {
+        let keys = "asdfhgzxcv?bqweryt123465=97-80]ou[ip?lj'k;\\,/nm."
+        var table: [UInt16: String] = [:]
+        for (code, character) in keys.enumerated() where character != "?" { table[UInt16(code)] = String(character) }
+        return table
+    }()
 
     /// The modifier keys Quake binds: shift, control and option (as alt). Command stays with the Mac.
     static let modifiers: [(flag: NSEvent.ModifierFlags, key: Key)] = [

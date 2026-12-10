@@ -8,7 +8,7 @@ import Testing
 /// A6.2: a touch function that removes another trigger while the area walk is under way.
 /// WinQuake kept a pointer to the next trigger and could follow it into freed memory.
 @Suite(
-    "Touch removal", .tags(.retailData), .disabled("Needs Phase 6: seeded from SwiftQuake, expects Quake retail data"))
+    "Touch removal", .tags(.retailData), .enabled(if: RetailData.isAvailable))
 struct TouchRemovalTests {
     @Test("A trigger that kills the next one in the walk: the walk goes on and skips it")
     func removalDuringTouches() throws {

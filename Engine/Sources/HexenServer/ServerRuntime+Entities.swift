@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake sv_main.c (SV_AddToFatPVS, SV_FatPVS, SV_WriteEntitiesToClient,
-// SV_CleanupEnts, SV_CreateBaseline).
+// Follows Raven's SV_MAIN.C (SV_AddToFatPVS, SV_FatPVS, SV_CleanupEnts, SV_CreateBaseline). The
+// entity updates are in ServerRuntime+EntityUpdates.swift.
 import HexenAssets
 import HexenFoundation
 import HexenVM
@@ -45,72 +45,6 @@ extension ServerRuntime {
         }
     }
 
-    /// `SV_WriteEntitiesToClient`: an update for every entity the client might see, with only
-    /// the fields that differ from its baseline.
-    mutating func writeEntities(
-        for client: EntityID, to message: inout NetworkMessageWriter, machine: VirtualMachine
-    ) throws(VirtualMachineError.Fault) {
-        let entities = machine.entities
-        let visible = try fatVisibility(from: entities[client, fields.origin] + entities[client, fields.viewOffset])
-        for index in 1..<entities.count {
-            let entity = EntityID(index)
-            if entity != client {
-                // Ignore entities without a visible model, and those outside the visible set.
-                guard entities[entity, fields.modelIndex] != 0,
-                    try !machine.strings.isEmpty(entities[entity, fields.model])
-                else { continue }
-                let leaves = world.touchedLeaves[entity] ?? []
-                guard leaves.contains(where: { visible[$0 >> 3] & (1 << ($0 & 7)) != 0 }) else { continue }
-            }
-            if HexenProtocol.maximumDatagram - message.count < 16 {
-                print("packet overflow\n")
-                return
-            }
-            writeUpdate(of: entity, to: &message, entities: entities)
-        }
-    }
-
-    /// One entity's update record.
-    private func writeUpdate(of entity: EntityID, to message: inout NetworkMessageWriter, entities: EntityStore) {
-        let baseline = baselines[entity] ?? EntityBaseline()
-        let origin = entities[entity, fields.origin]
-        let angles = entities[entity, fields.angles]
-        var bits: SeededUpdateFlags = []
-        for axis in 0..<3 {
-            let miss = origin[axis] - baseline.origin[axis]
-            if Double(miss) < -0.1 || Double(miss) > 0.1 { bits.insert(SeededUpdateFlags.originAxes[axis]) }
-            if angles[axis] != baseline.angles[axis] { bits.insert(SeededUpdateFlags.angleAxes[axis]) }
-        }
-        if entities.moveType(entity, fields) == .step { bits.insert(.noInterpolation) }  // Monsters don't lerp.
-        let state = [fields.colormap, fields.skin, fields.frame, fields.effects, fields.modelIndex].map {
-            entities[entity, $0]
-        }
-        let baseState = [baseline.colormap, baseline.skin, baseline.frame, baseline.effects, baseline.modelIndex]
-        let flags: [SeededUpdateFlags] = [.colormap, .skin, .frame, .effects, .model]
-        for (flag, (value, base)) in zip(flags, zip(state, baseState)) where value != Float(base) {
-            bits.insert(flag)
-        }
-        if entity.index >= 256 { bits.insert(.longEntity) }
-        if bits.rawValue >= 256 { bits.insert(.moreBits) }
-        message.write(UInt8(truncatingIfNeeded: bits.union(.signal).rawValue))
-        if bits.contains(.moreBits) { message.write(UInt8(truncatingIfNeeded: bits.rawValue >> 8)) }
-        if bits.contains(.longEntity) {
-            message.write(Int16(truncatingIfNeeded: entity.index))
-        } else {
-            message.write(UInt8(truncatingIfNeeded: entity.index))
-        }
-        let byteFields: [(SeededUpdateFlags, Float)] = [
-            (.model, state[4]), (.frame, state[2]), (.colormap, state[0]), (.skin, state[1]), (.effects, state[3]),
-        ]
-        for (flag, value) in byteFields where bits.contains(flag) {
-            message.write(UInt8(truncatingIfNeeded: value.truncatedToInt32))
-        }
-        for axis in 0..<3 {
-            if bits.contains(SeededUpdateFlags.originAxes[axis]) { message.writeCoordinate(converting: origin[axis]) }
-            if bits.contains(SeededUpdateFlags.angleAxes[axis]) { message.writeAngle(converting: angles[axis]) }
-        }
-    }
-
     /// `SV_CleanupEnts`: a muzzle flash lasts one frame.
     func clearMuzzleFlashes(_ entities: inout EntityStore) {
         for index in 1..<entities.count {
@@ -121,7 +55,7 @@ extension ServerRuntime {
     }
 
     /// `SV_CreateBaseline`: what each entity looks like when the level starts, sent in the
-    /// sign-on message so updates need only the differences.
+    /// sign-on message so updates need only the differences. Player slots get no model here.
     mutating func createBaselines(machine: VirtualMachine) throws(VirtualMachineError.Fault) {
         let entities = machine.entities
         for index in 0..<entities.count {
@@ -129,20 +63,31 @@ extension ServerRuntime {
             guard !entities.isFree(entity) else { continue }
             let isClient = index > 0 && index <= maxClients
             if index > maxClients && entities[entity, fields.modelIndex] == 0 { continue }
-            var baseline = EntityBaseline()
+            var baseline = NetworkEntityState()
             baseline.origin = entities[entity, fields.origin]
             baseline.angles = entities[entity, fields.angles]
-            baseline.frame = entities[entity, fields.frame].truncatedToInt32
-            baseline.skin = entities[entity, fields.skin].truncatedToInt32
-            baseline.colormap = isClient ? Int32(index) : 0
-            let model = isClient ? "progs/player.mdl" : try machine.strings.string(entities[entity, fields.model])
-            baseline.modelIndex = Int32(try modelIndex(of: model))
+            baseline.frame = NetworkEntityState.byte(entities[entity, fields.frame])
+            baseline.skin = NetworkEntityState.byte(entities[entity, fields.skin])
+            baseline.scale = NetworkEntityState.scaleByte(entities[entity, fields.scale])
+            baseline.drawFlags = NetworkEntityState.byte(entities[entity, fields.drawFlags])
+            baseline.absoluteLight = NetworkEntityState.lightByte(entities[entity, fields.absoluteLight])
+            if isClient {
+                baseline.colormap = UInt8(index)
+            } else {
+                let model = try machine.strings.string(entities[entity, fields.model])
+                baseline.modelIndex = Int16(truncatingIfNeeded: modelIndex(of: model))
+            }
             baselines[entity] = baseline
+            clearCounts.markBaseline(index)
             var signon = NetworkMessageWriter()
             signon.write(ServerCommand.spawnBaseline.rawValue)
             signon.write(Int16(truncatingIfNeeded: index))
-            for value in [baseline.modelIndex, baseline.frame, baseline.colormap, baseline.skin] {
-                signon.write(UInt8(truncatingIfNeeded: value))
+            signon.write(baseline.modelIndex)
+            for value in [
+                baseline.frame, baseline.colormap, baseline.skin, baseline.scale, baseline.drawFlags,
+                baseline.absoluteLight,
+            ] {
+                signon.write(value)
             }
             for axis in 0..<3 {
                 signon.writeCoordinate(converting: baseline.origin[axis])

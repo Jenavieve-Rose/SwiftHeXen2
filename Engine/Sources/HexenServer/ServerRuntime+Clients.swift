@@ -1,49 +1,48 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake sv_main.c (SV_ConnectClient, SV_SendServerinfo,
-// SV_SaveSpawnparms) and sv_user.c (SV_ReadClientMessage, SV_ReadClientMove).
+// Follows Raven's SV_MAIN.C (SV_ConnectClient, SV_SendServerinfo, SV_SaveSpawnparms) and
+// SV_USER.C (SV_ReadClientMessage, SV_ReadClientMove).
 import HexenCommands
 import HexenFoundation
 import HexenNetworking
 import HexenVM
 
 extension ServerRuntime {
-    /// `SV_ConnectClient`: fills a slot for a new connection, asks HexenC for fresh spawn
-    /// parameters and sends the server info.
+    /// `SV_ConnectClient`: fills a slot for a new connection and sends the server info. HeXen II
+    /// runs no SetNewParms, so the spawn parameters stay zero unless a saved game set them.
     mutating func connectClient(_ index: Int, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
-        // A loaded game keeps the parameters the save gave the slot (SV_ConnectClient).
         let loadedParameters = clients[index].spawnParameters
         clients[index] = ClientSlot()
         clients[index].name = "unconnected"
         clients[index].isActive = true
-        if isLoadedGame {
-            clients[index].spawnParameters = loadedParameters
-        } else {
-            try run(machine.globals[globals.setNewParameters], machine: &machine)
-            clients[index].spawnParameters = globals.spawnParameters.map { machine.globals[$0] }
-        }
+        if isLoadedGame { clients[index].spawnParameters = loadedParameters }
         try sendServerInfo(to: index, machine: machine)
     }
 
-    /// `SV_SendServerinfo`: the version banner, protocol, precache lists, CD track and view
-    /// entity, then sign-on stage 1.
+    /// `SV_SendServerinfo`: the version banner, protocol, game type, level title, precache
+    /// lists, CD track, MIDI name and view entity, then sign-on stage 1.
     mutating func sendServerInfo(to index: Int, machine: VirtualMachine) throws(VirtualMachineError.Fault) {
         var message = NetworkMessageWriter()
         message.write(ServerCommand.print.rawValue)
-        message.writeString(bytes: [2] + Array("\nVERSION 1.09 SERVER (\(programCRC) CRC)".utf8))
+        message.writeString(bytes: [2] + Array("\nVERSION 1.12 SERVER (\(programCRC) CRC)".utf8))
         message.write(ServerCommand.serverInfo.rawValue)
         message.write(HexenProtocol.version)
         message.write(UInt8(maxClients))
-        let isDeathmatch = settings[.coop] == 0 && settings[.deathmatch] != 0
-        message.write(isDeathmatch ? HexenProtocol.deathmatchGame : HexenProtocol.cooperativeGame)
-        message.writeString(bytes: try machine.strings.bytes(of: machine.entities[.world, fields.message]))
+        if settings[.coop] == 0 && settings[.deathmatch] != 0 {
+            message.write(HexenProtocol.deathmatchGame)
+            message.write(Int16(kingOfTheHill))
+        } else {
+            message.write(HexenProtocol.cooperativeGame)
+        }
+        message.writeString(bytes: try levelTitle(machine: machine))
         for model in levelBuiltins.modelPrecache.dropFirst() { message.writeString(bytes: Array(model.utf8)) }
         message.write(UInt8(0))
         for sound in levelBuiltins.soundPrecache.dropFirst() { message.writeString(bytes: Array(sound.utf8)) }
         message.write(UInt8(0))
-        let track = UInt8(truncatingIfNeeded: machine.entities[.world, fields.sounds].truncatedToInt32)
         message.write(ServerCommand.cdTrack.rawValue)
-        message.write(track)
-        message.write(track)
+        message.write(music.cdTrack)
+        message.write(music.cdTrack)
+        message.write(ServerCommand.midiName.rawValue)
+        message.writeString(bytes: Array(music.midiName.utf8))
         message.write(ServerCommand.setView.rawValue)
         message.write(Int16(index + 1))
         message.write(ServerCommand.signOnNumber.rawValue)
@@ -53,15 +52,20 @@ extension ServerRuntime {
         clients[index].isSpawned = false
     }
 
-    /// `SV_SaveSpawnparms`: before a level change, HexenC packs each player's items and health
-    /// into the spawn parameters the next level starts them with.
+    /// The world's `message` names a line of `strings.txt`; a level without one shows its `netname`.
+    private func levelTitle(machine: VirtualMachine) throws(VirtualMachineError.Fault) -> [UInt8] {
+        let number = machine.entities[.world, fields.message]
+        let lines = machine.localizedStrings
+        if number > 0 && number <= Float(lines.count) {
+            return Array(try machine.strings.bytes(of: lines[Int(number.truncatedToInt32) - 1]))
+        }
+        return Array(try machine.strings.bytes(of: machine.entities[.world, fields.netName]))
+    }
+
+    /// `SV_SaveSpawnparms`: before a level change, only the server flags are kept; HeXen II's
+    /// SetChangeParms call is commented out.
     mutating func saveSpawnParameters(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         serverFlags = machine.globals[globals.serverFlags]
-        for index in clients.indices where clients[index].isActive {
-            machine.globals[globals.selfEntity] = EntityID(index + 1)
-            try run(machine.globals[globals.setChangeParameters], machine: &machine)
-            clients[index].spawnParameters = globals.spawnParameters.map { machine.globals[$0] }
-        }
     }
 
     /// `SV_ReadClientMessage`: runs every message the client sent since the last frame.
@@ -79,33 +83,46 @@ extension ServerRuntime {
                 return false
             case .message(let message): received = message
             }
-            var reader = NetworkMessageReader(received.bytes)
-            while !reader.isAtEnd {
-                guard clients[index].isActive else { return false }
-                guard let command = try? reader.read(Int8.self) else { return badRead() }
-                switch ClientCommand(rawValue: UInt8(bitPattern: command)) {
-                case .nop: break
-                case .stringCommand:
-                    guard let line = try? reader.readString() else { return badRead() }
-                    try runClientCommand(line, from: index, machine: &machine)
-                case .disconnect: return false
-                case .move:
-                    do {
-                        try readMove(from: &reader, for: index, machine: &machine)
-                    } catch {
-                        return badRead()
-                    }
-                case .inventorySelect, .frame:
-                    // SV_USER.C reads one byte (the inventory slot) or two (the acknowledged reference frame
-                    // and sequence). The server phase stores them; until then they are read and dropped.
-                    let count = command == Int8(ClientCommand.frame.rawValue) ? 2 : 1
-                    for _ in 0..<count where (try? reader.read(UInt8.self)) == nil { return badRead() }
-                case .bad, nil:
-                    print("SV_ReadClientMessage: unknown command char\n")
-                    return false
+            guard try runCommands(in: received.bytes, from: index, machine: &machine) else { return false }
+        }
+    }
+
+    /// The commands in one message from the client. Returns `false` when the client disconnected
+    /// or sent something unreadable.
+    private mutating func runCommands(
+        in bytes: [UInt8], from index: Int, machine: inout VirtualMachine
+    ) throws(VirtualMachineError.Fault) -> Bool {
+        var reader = NetworkMessageReader(bytes)
+        while !reader.isAtEnd {
+            guard clients[index].isActive else { return false }
+            guard let command = try? reader.read(Int8.self) else { return badRead() }
+            switch ClientCommand(rawValue: UInt8(bitPattern: command)) {
+            case .nop: break
+            case .stringCommand:
+                guard let line = try? reader.readString() else { return badRead() }
+                try runClientCommand(line, from: index, machine: &machine)
+            case .disconnect: return false
+            case .move:
+                do {
+                    try readMove(from: &reader, for: index, machine: &machine)
+                } catch {
+                    return badRead()
                 }
+            case .inventorySelect:
+                guard let slot = try? reader.read(UInt8.self) else { return badRead() }
+                machine.entities[EntityID(index + 1), fields.inventory] = Float(slot)
+            case .frame:
+                guard let frame = try? reader.read(UInt8.self), let sequence = try? reader.read(UInt8.self) else {
+                    return badRead()
+                }
+                clients[index].frames.lastFrame = frame
+                clients[index].frames.lastSequence = sequence
+            case .bad, nil:
+                print("SV_ReadClientMessage: unknown command char\n")
+                return false
             }
         }
+        return true
     }
 
     private mutating func badRead() -> Bool {
@@ -113,7 +130,8 @@ extension ServerRuntime {
         return false
     }
 
-    /// `SV_ReadClientMove`: view angles, movement and buttons from a `clc_move`.
+    /// `SV_ReadClientMove`: view angles, movement, buttons (attack, jump and crouch), impulse and
+    /// the light level the client sees the player in.
     private mutating func readMove(
         from reader: inout NetworkMessageReader, for index: Int, machine: inout VirtualMachine
     ) throws(NetworkMessageError) {
@@ -128,7 +146,12 @@ extension ServerRuntime {
         let buttons = try reader.read(UInt8.self)
         machine.entities[entity, fields.attackButton] = Float(buttons & 1)
         machine.entities[entity, fields.jumpButton] = Float((buttons & 2) >> 1)
+        let crouched: Int32 = 4096  // FL2_CROUCHED (Server.h).
+        let moreFlags = machine.entities[entity, fields.moreFlags].truncatedToInt32
+        machine.entities[entity, fields.moreFlags] = Float(
+            buttons & 4 != 0 ? moreFlags | crouched : moreFlags & ~crouched)
         let impulse = try reader.read(UInt8.self)
         if impulse != 0 { machine.entities[entity, fields.impulse] = Float(impulse) }
+        machine.entities[entity, fields.lightLevel] = Float(try reader.read(UInt8.self))
     }
 }

@@ -101,5 +101,5 @@ private struct CollisionWorldProbe {
         hull = MapHulls(map).worldPointHull
     }
 
-    func contents(at point: SIMD3<Float>) -> BSPContents { hull.contents(at: point) }
+    func contents(at point: SIMD3<Float>) -> BSPContents? { hull.contents(at: point) }
 }

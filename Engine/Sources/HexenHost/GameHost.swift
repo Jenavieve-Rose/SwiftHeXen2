@@ -146,7 +146,10 @@ public struct GameHost: Sendable {
         else { return nil }
 
         var work = FrameWork()
-        for stage in role.stagesBeforeTicks { run(stage, duration: clock.filteredDuration, &work, &runner) }
+        for stage in role.stagesBeforeTicks {
+            run(stage, duration: clock.filteredDuration, &work, &runner)
+            if let duration = runner.takeReplacedFrameDuration() { clock.replaceFilteredDuration(with: duration) }
+        }
         clock.planTicks(isAdaptive: interpreter.variables.number(.adaptiveTick) != 0)
         for _ in 0..<clock.tickCount {
             for stage in role.tickStages { run(stage, duration: clock.tickDuration, &work, &runner) }

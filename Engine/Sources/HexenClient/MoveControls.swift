@@ -5,6 +5,8 @@
 public enum MoveButton: Sendable, CaseIterable {
     case moveUp, moveDown, turnLeft, turnRight, forward, back, lookUp, lookDown
     case strafe, moveLeft, moveRight, speed, attack, jump, keyboardLook, mouseLook
+    /// HeXen II's `+crouch`: bit 4 of the move's buttons while held.
+    case crouch
 }
 
 /// Where the client reads its buttons. The host keeps them; reading one clears what happened

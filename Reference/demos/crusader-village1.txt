@@ -1,5 +1,7 @@
 # The Crusader walks into village1, looks about, then fires every weapon (design doc D-13).
 # Each line: host frames (0.05 s each) to run after the console text, a tab, then the text.
+# Last he flies with noclip to the magical barrier (trigger_once *33, strings.txt line 9) and walks into it,
+# so the centre print shows: before friction worked (design doc D-27) he slid there.
 # `impulse 9` gives every weapon and full mana and raises the fourth weapon; `impulse 2` to `4` pick one.
 40	playerclass 2; record crusader-village1 village1
 30	god; +forward
@@ -20,4 +22,11 @@
 20	-back; impulse 4
 40	+attack
 10	-attack
+1	cl_yawspeed 684; +left
+12	-left; cl_yawspeed 140; noclip; +forward; +moveup
+60	-moveup
+20	-forward; noclip
+1	cl_yawspeed 1416; +right
+60	-right; cl_yawspeed 140; +forward
+20	-forward
 1	stop

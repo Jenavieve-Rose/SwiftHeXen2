@@ -7,9 +7,16 @@ import HexenVM
 extension GameServer {
     /// `sv.name`.
     public var levelName: String { runtime.levelName }
+    /// `sv.startspot`: the spot a level change named, kept for `restart`.
+    public var startSpot: String { runtime.startSpot }
     /// `sv.time`.
     public var time: Double { runtime.time }
     public var isPaused: Bool { runtime.isPaused }
+
+    /// Whether the client in this slot has spawned (`client->spawned`).
+    public func isClientSpawned(_ index: Int) -> Bool {
+        runtime.clients.indices.contains(index) && runtime.clients[index].isSpawned
+    }
 
     /// WinQuake's one `rand()`, which the host, client and server share. The host lends it to
     /// the server for each frame.
@@ -54,12 +61,13 @@ extension GameServer {
     public var playerTouches: [EntityID] { runtime.playerTouches }
 }
 
-/// What the scripted checks read of a player.
+/// What the scripted checks read of a player: where it stands and every numeric field that
+/// `svc_update_inv` sends (health, mana, level, inventory counts and the rest).
 public struct PlayerStatus: Sendable, Equatable {
     public var origin: SIMD3<Float>
-    public var health: Float
-    public var shells: Float
-    public var items: Float
+    public var values: [StatusField: Float]
+
+    public var health: Float { values[.health] ?? 0 }
 }
 
 extension GameServer {
@@ -67,8 +75,8 @@ extension GameServer {
         let fields = runtime.fields
         let entities = machine.entities
         return PlayerStatus(
-            origin: entities[entity, fields.origin], health: entities[entity, fields.health],
-            shells: entities[entity, fields.shells], items: entities[entity, fields.items])
+            origin: entities[entity, fields.origin],
+            values: runtime.statusFields.numbers.mapValues { entities[entity, $0] })
     }
 
     /// The entity's `classname`, or the empty string when it has none.

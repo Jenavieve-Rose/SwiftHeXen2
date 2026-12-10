@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The drivers of Reference/capture.c (encounter, route and Ref_EncounterTouch), run on the Swift
-// session so the two engines can be compared row by row.
+// The driver of Reference/capture_play.c (Ref_PlayCapture, walk_route, write_row, Ref_PlayTouch),
+// run on the Swift session so the two engines can be compared row by row.
 import Foundation
 import HexenAssets
 import HexenClient
@@ -8,44 +8,33 @@ import HexenFoundation
 import HexenServer
 import HexenVM
 
-/// Plays retail `e1m1` from a script at 60 host frames a second and records the player.
+/// Plays retail HeXen II from a script of console steps, a server tick per host frame, and records
+/// the player after every frame and the triggers, buttons and doors it touches.
 public enum ScriptedPlay {
-    public static let frameDuration: Float = 1.0 / 60
-
-    /// A route leg: walk toward `target` until within `radius` and below `maximumHeight`.
-    /// A leg whose height limit is 4096 jumps now and then to get over steps.
-    public struct Waypoint: Sendable, Equatable {
-        public var target: SIMD2<Float>
-        public var radius: Float
-        public var maximumHeight: Float
-
-        /// Reads the route table: a header line, then `x y radius max_z` per leg.
-        public static func parse(_ text: String) throws(ScriptError) -> [Waypoint] {
-            let numbers = text.split(separator: "\n").dropFirst().joined(separator: " ")
-                .split(whereSeparator: \.isWhitespace).map { Float($0) }
-            guard numbers.count.isMultiple(of: 4), !numbers.isEmpty else { throw ScriptError("Invalid route") }
-            var legs: [Waypoint] = []
-            for start in stride(from: 0, to: numbers.count, by: 4) {
-                guard let x = numbers[start], let y = numbers[start + 1], let radius = numbers[start + 2],
-                    let height = numbers[start + 3]
-                else { throw ScriptError("Invalid route") }
-                legs.append(Waypoint(target: [x, y], radius: radius, maximumHeight: height))
-            }
-            return legs
-        }
-    }
+    /// One host frame of `play`: one server tick.
+    public static let frameDuration: Float = 0.05
+    /// The frames a route leg may take before the run is called stalled.
+    static let legFrameLimit = 600
 
     public struct ScriptError: Error, Sendable, CustomStringConvertible {
         public let description: String
         init(_ description: String) { self.description = description }
     }
 
-    /// A session at the start of a retail game: `hexen.rc` runs, then `+map e1m1`. Only the
-    /// scripts inside the pack files run, as in the C reference's run folder, so a player's own
-    /// `config.cfg` (always run, say) cannot change the result.
-    public static func retailSession(assets: GameAssets) throws -> GameSession {
+    /// `captures/play.tsv` and `captures/contacts.tsv`.
+    public struct Record: Sendable, Equatable {
+        public static let header =
+            "frame\tmap\ttime\tx\ty\tz\tvx\tvy\tvz\tpitch\tyaw\troll\thealth\tbluemana\tgreenmana\texperience"
+            + "\tlevel\tclass\tweapon\tflags\tvials\ttorch\tlight\n"
+        public var table = header
+        public var contacts = ""
+    }
+
+    /// A session with the retail start-up: `hexen.rc` runs from the packs only, so a player's own
+    /// `config.cfg` cannot change the result, and no map is given.
+    public static func retailSession(assets: GameAssets, launchArguments: [String] = []) throws -> GameSession {
         var session = try GameSession(assets: assets)
-        session.start(scripts: PackScriptsOnly(files: assets.files), launchArguments: ["+map", "e1m1"])
+        session.start(scripts: PackScriptsOnly(files: assets.files), launchArguments: launchArguments)
         return session
     }
 
@@ -60,33 +49,90 @@ public enum ScriptedPlay {
         }
     }
 
-    /// The player's row in the C capture's format.
-    static func row(_ prefix: String, server: GameServer) -> String {
-        let status = server.status(of: EntityID(1))
-        let fields = [
-            String(format: "%.9g", Double(status.origin.x)), String(format: "%.9g", Double(status.origin.y)),
-            String(format: "%.9g", Double(status.origin.z)), String(Int32(saturating: status.health)),
-            String(Int32(saturating: status.shells)), String(Int32(saturating: status.items)), server.levelName,
-        ]
-        return ([prefix] + fields).joined(separator: "\t") + "\n"
+    /// Ref_PlayCapture: closes the menu `hexen.rc` opened, then runs each step of `steps` (a frame
+    /// count, a tab and console text; `#` lines are comments). A step `route <name>` walks the route
+    /// table `routes` gives for that name instead.
+    public static func play(
+        steps: String, routes: (String) throws -> String, assets: GameAssets
+    ) throws -> Record {
+        var run = PlayRun(session: try retailSession(assets: assets))
+        run.session.recordsPlayerTouches = true
+        run.session.enqueue("togglemenu\n")
+        for line in steps.split(separator: "\n", omittingEmptySubsequences: false) {
+            guard !line.hasPrefix("#"), let tab = line.firstIndex(of: "\t") else { continue }
+            let frames = Int(HexenNumber.leadingInteger(of: String(line[..<tab])))
+            let command = String(line[line.index(after: tab)...])
+            if command.hasPrefix("route ") {
+                let name = String(command.dropFirst("route ".count))
+                try run.walk(try Waypoint.parse(routes(name)), named: name, frameLimit: frames)
+                continue
+            }
+            run.session.enqueue(command + "\n")
+            for _ in 0..<frames { try run.frame() }
+        }
+        return run.record
+    }
+}
+
+/// A play capture in progress.
+struct PlayRun {
+    var session: GameSession
+    var record = ScriptedPlay.Record()
+    var frameNumber = 0
+    /// `touched[]`: entity numbers already recorded, kept across levels as the C array is.
+    var touched: Set<Int> = []
+    var touchesRead = 0
+    var touchLevel = ""
+
+    /// `signed_on`: the server is running, the client signed on and the first slot spawned.
+    var isSignedOn: Bool { session.client.isSignedOn && session.server?.isClientSpawned(0) == true }
+
+    /// `run_frame`: a host frame, then a row once signed on.
+    mutating func frame() throws {
+        session.advance(by: ScriptedPlay.frameDuration)
+        if let error = session.lastError { throw ScriptedPlay.ScriptError(error) }
+        noteContacts()
+        frameNumber += 1
+        if isSignedOn, let server = session.server { record.table += Self.row(frameNumber, server: server) }
     }
 
-    /// The encounter: once signed on, run forward; fire from the 61st frame; 120 rows.
-    public static func encounter(assets: GameAssets) throws -> String {
-        var session = try retailSession(assets: assets)
-        var table = "tick\tx\ty\tz\thealth\tshells\titems\tmap\n"
-        var played = 0
-        for _ in 0..<600 where played < 120 {
-            if session.client.isSignedOn, let server = session.server {
-                if played == 0 { session.enqueue("+forward\n") }
-                if played == 61 { session.enqueue("+attack\n") }
-                table += row(String(played), server: server)
-                played += 1
-            }
-            session.advance(by: frameDuration)
-            if let error = session.lastError { throw ScriptError(error) }
+    /// Ref_PlayTouch, read after the frame: the first touch by the player of each trigger, button
+    /// or door, stamped with the frames completed before it.
+    private mutating func noteContacts() {
+        guard let server = session.server else { return }
+        if server.levelName != touchLevel || server.playerTouches.count < touchesRead {
+            touchLevel = server.levelName
+            touchesRead = 0
         }
-        guard played == 120 else { throw ScriptError("Local encounter signon failed") }
-        return table
+        // Doors and buttons rename themselves when they spawn (`door`, `door_rotating`, `button`; DOORS.HC, BUTTONS.HC).
+        let kinds = ["trigger_", "door", "button", "func_door", "func_button"]
+        for entity in server.playerTouches.dropFirst(touchesRead) where !touched.contains(entity.index) {
+            let name = server.className(of: entity)
+            guard kinds.contains(where: name.hasPrefix) else { continue }
+            touched.insert(entity.index)
+            record.contacts += "\(frameNumber)\t\(server.levelName)\t\(entity.index)\t\(name)\n"
+        }
+        touchesRead = server.playerTouches.count
     }
+
+    /// `write_row`: the player's state, `%.9g` for the floats and `%d` for the flags.
+    static func row(_ frame: Int, server: GameServer) -> String {
+        let player = EntityID(1)
+        func value(_ name: String) -> SIMD3<Float> { server.entityValue(name, of: player) }
+        let vectors = ["origin", "velocity", "v_angle"].flatMap { name in
+            let vector = value(name)
+            return [vector.x, vector.y, vector.z]
+        }
+        let numbers = ["health", "bluemana", "greenmana", "experience", "level", "playerclass", "weapon"].map {
+            value($0).x
+        }
+        let flags = String(Int32(saturating: value("flags").x))
+        let counts = ["cnt_h_boost", "cnt_torch", "light_level"].map { value($0).x }
+        let text =
+            [String(frame), server.levelName, String(format: "%.9g", server.time)]
+            + (vectors + numbers).map(Self.formatted) + [flags] + counts.map(Self.formatted)
+        return text.joined(separator: "\t") + "\n"
+    }
+
+    private static func formatted(_ value: Float) -> String { String(format: "%.9g", Double(value)) }
 }

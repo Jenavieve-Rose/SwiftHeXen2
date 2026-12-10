@@ -1,0 +1,8 @@
+# Monsters see and attack the player: the Paladin starts Blackmarsh (demo1), turns toward the yellow
+# spiders, walks up the ramp to their ledge and stands there while they bite. The view model's light
+# (cl.light_level) reaches every move, so monsters can see the player (get_visibility, MG_AI.HC).
+# Each line: host frames (0.05 s each) to run after the console text, a tab, then the text.
+40	playerclass 1; map demo1
+6	+right
+100	-right; +forward
+300	-forward

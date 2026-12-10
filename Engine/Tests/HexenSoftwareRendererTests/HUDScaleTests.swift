@@ -96,7 +96,7 @@ struct RetailHUDScaleTests {
         try screens.play(
             ReferenceScreens.centerPrintDemo, through: ReferenceScreens.centerPrintFrame, renderer: classic)
         let pixels = ReferenceScreens.centerPrintPixels(classic)
-        #expect(pixels.count > 500, "frame 900 shows no centre print")
+        #expect(pixels.count > 500, "frame 1700 shows no centre print")
         // 640 by 480 at scale 2, 1280 by 1024 at auto (4) and 800 by 600 asking for 9 (clamped to 2).
         for (width, height, setting, scale) in [(640, 480, 2, 2), (1280, 1024, 0, 4), (800, 600, 9, 2)] {
             let renderer = try screens.renderer(screen: ScreenGeometry(width: width, height: height))

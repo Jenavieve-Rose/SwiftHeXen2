@@ -34,6 +34,8 @@ static int replay_frame, replay_records;
 static qboolean skips_drawing;
 
 int Ref_SkipsDrawing(void) { return skips_drawing; }
+// The play mode draws nothing either (capture_play.c).
+void Ref_SkipDrawing(void) { skips_drawing = true; }
 int Ref_ReplayFrame(void) { return replay_frame; }
 
 void Ref_DemoRecord(int size) {

@@ -1,109 +1,106 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import Foundation
 import HexenAssets
-import HexenClient
 import HexenFoundation
 import HexenTestSupport
-import HexenVM
 import Testing
 
 @testable import HexenHost
-@testable import HexenServer
 
-/// T6.4–T6.6: local play on retail `e1m1` matches the C engine, frame by frame, from captures
-/// that `Reference/capture.c` made in `encounter` mode (`Reference/verify_encounter.py` re-runs them).
-@Suite(
-    "Scripted play", .tags(.retailData, .parity),
-    .disabled("Needs Phase 6: seeded from SwiftQuake, expects Quake retail data"))
+/// T6.4–T6.6 and the hub travel of chunk 6.7: local play of retail Blackmarsh matches the C engine frame by frame. The scripts are
+/// `Reference/play/*.txt`; the C captures of them are pinned in `Reference/Fixtures/play/` by
+/// `Reference/verify_play.py`, which also runs `hexentool play` on them (`Scripts/parity.sh`).
+@Suite("Scripted play", .tags(.retailData, .parity), .enabled(if: RetailData.isAvailable))
 struct ScriptedPlayTests {
+    static let play = ReferenceDemos.reference.appending(path: "play")
+    static let fixtures = ReferenceDemos.reference.appending(path: "Fixtures/play")
+
+    /// The route run, played once for the tests that read it.
+    static let route = Result { try run("demo1-route") }
+
+    static func run(_ script: String) throws -> ScriptedPlay.Record {
+        let assets = try GameAssets(directory: try #require(RetailData.directory))
+        let steps = try String(contentsOf: play.appending(path: "\(script).txt"), encoding: .utf8)
+        return try ScriptedPlay.play(
+            steps: steps, routes: { try String(contentsOf: play.appending(path: $0), encoding: .utf8) },
+            assets: assets)
+    }
+
     static func fixture(_ name: String) throws -> String {
-        let url = try #require(Bundle.module.url(forResource: name, withExtension: "tsv", subdirectory: "Fixtures"))
-        return try String(contentsOf: url, encoding: .utf8)
+        try String(contentsOf: fixtures.appending(path: name), encoding: .utf8)
     }
 
-    static func assets() throws -> GameAssets {
-        try GameAssets(directory: try #require(SeededQuakeData.directory))
-    }
-
-    /// Compares two capture tables: the same rows and text fields, numbers within 1/32 unit.
+    /// Compares two play tables as `verify_play.py` does: the same rows; positions and velocities
+    /// within 1/32 unit, view angles within 0.1 degree, every other cell the same text.
     static func expectMatching(_ swift: String, _ c: String) {
-        let ours = swift.split(separator: "\n")
-        let theirs = c.split(separator: "\n")
+        let ours = swift.split(separator: "\n").map { $0.split(separator: "\t", omittingEmptySubsequences: false) }
+        let theirs = c.split(separator: "\n").map { $0.split(separator: "\t", omittingEmptySubsequences: false) }
         #expect(ours.count == theirs.count)
-        for (line, (mine, reference)) in zip(ours, theirs).enumerated() where mine != reference {
-            let cells = mine.split(separator: "\t")
-            let expected = reference.split(separator: "\t")
-            guard cells.count == expected.count else {
-                Issue.record("line \(line + 1): \(mine) is not \(reference)")
-                return
-            }
-            for (cell, wanted) in zip(cells, expected) where cell != wanted {
-                guard let value = Double(cell), let target = Double(wanted), abs(value - target) <= 1.0 / 32 else {
-                    Issue.record("line \(line + 1): \(mine) is not \(reference)")
+        guard let header = theirs.first else { return }
+        let positions: Set<Substring> = ["x", "y", "z", "vx", "vy", "vz"]
+        let angles: Set<Substring> = ["pitch", "yaw", "roll"]
+        for (row, (mine, reference)) in zip(ours, theirs).enumerated() {
+            for (column, (cell, wanted)) in zip(header, zip(mine, reference)) where cell != wanted {
+                let difference = abs((Double(cell) ?? .nan) - (Double(wanted) ?? .nan))
+                let isClose =
+                    positions.contains(column)
+                    ? difference <= 1.0 / 32
+                    : angles.contains(column) ? min(difference, 360 - difference) <= 0.1 : false
+                guard isClose else {
+                    Issue.record("row \(row): \(column) is \(cell), C has \(wanted)")
                     return
                 }
             }
         }
     }
 
-    @Test("T6.4: a 120-tick opening run and shoot matches C within 1/32 unit")
-    func encounterMatchesC() throws {
-        let table = try ScriptedPlay.encounter(assets: Self.assets())
-        Self.expectMatching(table, try Self.fixture("e1m1-encounter"))
+    @Test("T6.4: the 120-tick opening of demo1 matches C within 1/32 unit")
+    func openingMatchesC() throws {
+        let record = try Self.run("demo1-opening")
+        Self.expectMatching(record.table, try Self.fixture("demo1-opening.play.tsv"))
+        #expect(record.contacts == (try Self.fixture("demo1-opening.contacts.tsv")))
     }
 
-    @Test("T6.5 and T6.6: the scripted route presses every button, exits and arrives as in C")
-    func routeMatchesC() throws {
-        let legs = try ScriptedPlay.Waypoint.parse(Self.fixture("e1m1-route"))
-        let record = try ScriptedPlay.route(legs, assets: Self.assets())
-        let contacts = record.contacts.split(separator: "\n").map { $0.split(separator: "\t").map(String.init) }
-        #expect(contacts.map(\.[0]) == ["13", "25", "63", "61", "62", "144"])
-        #expect(contacts.last?[1] == "trigger_changelevel")
-        #expect(record.contacts == (try Self.fixture("e1m1-contacts")))
-
-        let last = try #require(record.table.split(separator: "\n").last).split(separator: "\t").map(String.init)
-        #expect(last[5...8] == ["50", "25", "4097", "e1m2"])  // Health, shells, items, level.
-        Self.expectMatching(record.table, try Self.fixture("e1m1-route-trace"))
+    @Test("T6.5: the scripted demo1 route touches each trigger C recorded, then the exit")
+    func routeTouchesTheRecordedTriggers() throws {
+        let record = try Self.route.get()
+        #expect(record.contacts == (try Self.fixture("demo1-route.contacts.tsv")))
+        let last = try #require(record.contacts.split(separator: "\n").last).split(separator: "\t")
+        #expect(last[1] == "demo1" && last[3] == "trigger_changelevel")
     }
 
-    @Test("The player dies, presses jump, and `restart` brings back e1m1 at full health")
-    func dieAndRestart() throws {
-        var session = try ScriptedPlay.retailSession(assets: Self.assets())
-        let player = EntityID(1)
-        var frames = 0
-        func advance(until done: (GameSession) -> Bool) throws {
-            while !done(session) {
-                frames += 1
-                try #require(frames < 2_000, "Timed out")
-                session.advance(by: ScriptedPlay.frameDuration)
-                #expect(session.lastError == nil)
-            }
-        }
-        try advance { $0.client.isSignedOn }
-        try session.damagePlayer(by: 500)
-        try advance { ($0.server?.status(of: player).health ?? 1) <= 0 }
-        let deathTime = try #require(session.server?.time)
-        try advance { ($0.server?.time ?? 0) > deathTime + 2 }  // The death animation ends.
-        session.enqueue("+jump\n")
-        try advance { ($0.server?.time ?? .infinity) < deathTime }  // The level restarted.
-        session.enqueue("-jump\n")
-        try advance { $0.client.isSignedOn }
-        let server = try #require(session.server)
-        #expect(server.levelName == "e1m1")
-        #expect(server.status(of: player).health == 100)
+    @Test("T6.6: the player dies, restarts demo1 and enters demo2 as in C")
+    func exitStateMatchesC() throws {
+        let record = try Self.route.get()
+        Self.expectMatching(record.table, try Self.fixture("demo1-route.play.tsv"))
+        let rows = record.table.split(separator: "\n").dropFirst().map { $0.split(separator: "\t") }
+        // `restart restore` brings the level back from its start: the server clock goes back.
+        let restart = try #require(
+            zip(rows, rows.dropFirst()).first { HexenNumber.value(of: $1[2]) < HexenNumber.value(of: $0[2]) })
+        #expect(restart.1[1] == "demo1" && HexenNumber.value(of: restart.1[12]) > 0)
+        #expect(rows.last?[1] == "demo2")
     }
-}
 
-extension GameSession {
-    /// Runs HexenC's `T_Damage` on the player with the world as attacker, as lava would.
-    mutating func damagePlayer(by amount: Float) throws {
-        let function = try #require(game.program.function(named: "T_Damage"))
-        var server = try #require(game.server)
-        server.machine.globals.setArgument(0, to: EntityID(1))
-        server.machine.globals.setArgument(1, to: EntityID.world)
-        server.machine.globals.setArgument(2, to: EntityID.world)
-        server.machine.globals.setArgument(3, to: amount)
-        try server.runtime.run(function, machine: &server.machine)
-        game.server = server
+    @Test("Hub travel: changelevel2 to demo2 and back brings demo1 back as it was left, as in C")
+    func hubTravelMatchesC() throws {
+        let record = try Self.run("demo1-hub")
+        Self.expectMatching(record.table, try Self.fixture("demo1-hub.play.tsv"))
+        let rows = record.table.split(separator: "\n").dropFirst().map { $0.split(separator: "\t") }
+        let maps = rows.map(\.[1]).reduce(into: [Substring]()) { if $0.last != $1 { $0.append($1) } }
+        #expect(maps == ["demo1", "demo2", "demo1"])
+        // The saved level resumes its own clock (LoadGamestate); a fresh spawn would start again near 1.45.
+        let back = try #require(zip(rows, rows.dropFirst()).first { $0[1] == "demo2" && $1[1] == "demo1" })
+        #expect(HexenNumber.value(of: back.1[2]) > 5)
+    }
+
+    @Test("Monsters see the lit player and bite as in C")
+    func monstersAttackAsInC() throws {
+        let record = try Self.run("demo1-fight")
+        Self.expectMatching(record.table, try Self.fixture("demo1-fight.play.tsv"))
+        #expect(record.contacts == (try Self.fixture("demo1-fight.contacts.tsv")))
+        let rows = record.table.split(separator: "\n").dropFirst().map { $0.split(separator: "\t") }
+        // The view model's light reaches the server (get_visibility, MG_AI.HC reads it), and the spiders bite.
+        #expect(rows.contains { HexenNumber.value(of: $0[22]) > 0 })
+        #expect(HexenNumber.value(of: try #require(rows.last)[12]) < HexenNumber.value(of: rows[0][12]))
     }
 }

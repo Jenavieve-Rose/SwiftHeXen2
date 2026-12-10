@@ -46,6 +46,12 @@ The word "Quake" was left alone where it names the original: citations of C file
 | `swift format` run on 36 files | The rename changed import order and line lengths |
 | File headers moved back to line 1 in 12 files | The import sort had lifted renamed imports above the SPDX line; found by the Phase 0 audit (S9) |
 
+## Synced from SwiftQuake later
+
+| SwiftQuake | What came over | Not taken |
+| --- | --- | --- |
+| `main` at `eaab9c4` (10 December 2026): `e081a58` whole-multiple window sizing, `1a05682` spatial sound, `9a521df` README, `eaab9c4` version | The four commits' changes to `App/`, `AppTests/` and `Engine/` since the pin (20 files), through the rename pass above. SwiftQuake's console-variable list became `ConsoleVariable.spatialSound` in `ConsoleVariable+MacDrivers.swift`, where SwiftHeXen2 now registers the Mac variables; the app files were added to the Xcode project with XcodeGen | The version number (SwiftHeXen2 keeps its own); the README text, rewritten in SwiftHeXen2's own README |
+
 ## Still Quake
 
 Everything not listed above is SwiftQuake's code under new names. In particular the app's launcher still looks for an `id1` folder, its window title and launcher text still say *Quake* (chunk 8.9 replaces them), the app icon is SwiftQuake's, and every engine module implements Quake's formats, protocol 15 and Quake's rules. Nothing plays HeXen II until the phases adapt it.

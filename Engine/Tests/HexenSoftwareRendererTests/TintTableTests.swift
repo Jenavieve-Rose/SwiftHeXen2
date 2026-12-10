@@ -19,7 +19,7 @@ struct TintTableTests {
         let models = Self.address(renderer.aliasState.tints.models)
         #expect(renderer.aliasState.tints.surfaces.count == 65536 && renderer.aliasState.tints.models.count == 65536)
         #expect(Self.address(renderer.screenOverlay.blendTable) == surfaces, "the fade has its own copy")
-        // Frames 230, 700 and 900 draw translucent water, particles and the centre print.
+        // Frames 230, 1000 and 1700 draw translucent water, particles and the centre print.
         try screens.play(
             ReferenceScreens.centerPrintDemo, through: ReferenceScreens.centerPrintFrame, renderer: renderer
         ) { _ in

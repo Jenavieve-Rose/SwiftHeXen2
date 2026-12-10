@@ -32,7 +32,8 @@ struct MissionPackPlayTests {
     }
 
     static func items(_ session: GameSession) throws -> Int32 {
-        Int32(try #require(session.server).status(of: EntityID(1)).items)
+        let server = try #require(session.server)
+        return Int32(server.machine.entities[EntityID(1), server.runtime.fields.items])
     }
 
     @Test("Hipnotic's give: 9 the laser cannon, 0 Mjolnir, 6a the proximity gun, 6 the grenade launcher")
@@ -53,7 +54,8 @@ struct MissionPackPlayTests {
         let lava: ServerFields.Number = try server.machine.program.field("ammo_lava_nails")
         #expect(server.machine.entities[EntityID(1), lava] == 77)
         // The shotgun is in hand, so the shared nail count is left alone.
-        #expect(server.machine.entities[EntityID(1), server.runtime.fields.nails] != 77)
+        let nails: ServerFields.Number = try server.machine.program.field("ammo_nails")
+        #expect(server.machine.entities[EntityID(1), nails] != 77)
     }
 
     @Test(

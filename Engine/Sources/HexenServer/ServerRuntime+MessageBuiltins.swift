@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake pr_cmds.c (PF_sound, PF_bprint, PF_sprint, PF_centerprint,
-// PF_stuffcmd, PF_particle, WriteDest, PF_Write*, PF_setspawnparms), sv_main.c (SV_StartSound,
-// SV_StartParticle) and host.c (SV_BroadcastPrintf, Host_ClientCommands).
+// Follows Raven's Pr_cmds.c (PF_sound, PF_bprint, PF_sprint, PF_centerprint, PF_stuffcmd,
+// PF_particle, PF_setspawnparms), SV_MAIN.C (SV_StartSound, SV_StartParticle) and HOST.C
+// (SV_BroadcastPrintf, Host_ClientCommands).
 import HexenFoundation
 import HexenVM
 
@@ -28,21 +28,29 @@ extension ServerRuntime {
     }
 
     /// `SV_StartSound`: queues `svc_sound` in this frame's datagram, from the entity's center.
+    /// `misc/null.wav` stops the channel instead.
     mutating func startSound(
         on entity: EntityID, channel: Int, sample: String, volume: Int, attenuation: Float, in entities: EntityStore
     ) throws(VirtualMachineError.Fault) {
+        if sample.lowercased() == "misc/null.wav" { return stopSound(on: entity, channel: channel) }
         guard (0...255).contains(volume) else { throw .programError("SV_StartSound: volume = \(volume)") }
         guard attenuation >= 0 && attenuation <= 4 else {
             throw .programError("SV_StartSound: attenuation = \(attenuation)")
         }
         guard (0...7).contains(channel) else { throw .programError("SV_StartSound: channel = \(channel)") }
         guard datagram.count <= HexenProtocol.maximumDatagram - 16 else { return }
-        guard let soundIndex = levelBuiltins.soundPrecache.dropFirst().firstIndex(of: sample) else {
-            return print("SV_StartSound: \(sample) not precacheed\n")
+        guard var soundIndex = levelBuiltins.soundPrecache.dropFirst().firstIndex(of: sample) else {
+            return print("SV_StartSound: \(sample) not precached\n")
         }
         var present: SoundFieldFlags = []
         if volume != Int(HexenProtocol.defaultSoundVolume) { present.insert(.volume) }
         if attenuation != HexenProtocol.defaultSoundAttenuation { present.insert(.attenuation) }
+        if soundIndex > 255 {
+            // Raven sets the attenuation bit here where it meant the overflow bit, so the client
+            // reads an attenuation byte and plays slot `n - 255`. Kept, as it reaches the wire.
+            present.insert(.attenuation)
+            soundIndex -= 255
+        }
         datagram.write(ServerCommand.sound.rawValue)
         datagram.write(UInt8(truncatingIfNeeded: present.rawValue))
         if present.contains(.volume) { datagram.write(UInt8(truncatingIfNeeded: volume)) }
@@ -114,8 +122,14 @@ extension ServerRuntime {
     mutating func setSpawnParameters(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let number = machine.globals.argument(0, as: EntityID.self).index
         guard (1...maxClients).contains(number) else { throw .programError("Entity is not a client") }
-        for (variable, value) in zip(globals.spawnParameters, clients[number - 1].spawnParameters) {
-            machine.globals[variable] = value
-        }
+        setSpawnParameterGlobals(of: number - 1, machine: &machine)
+    }
+
+    /// `(&pr_global_struct->parm1)[j] = spawn_parms[j]` for all sixteen; `parm3` takes the float's bits.
+    mutating func setSpawnParameterGlobals(of index: Int, machine: inout VirtualMachine) {
+        var values = clients[index].spawnParameters
+        let third = values.remove(at: 2)
+        for (variable, value) in zip(globals.spawnParameters, values) { machine.globals[variable] = value }
+        machine.globals[globals.thirdSpawnParameter] = StringReference(offset: Int(third.bitPattern))
     }
 }

@@ -28,6 +28,12 @@ struct HostScreen: Sendable {
 
     /// A screen command, or `nil` for any other.
     mutating func run(_ command: ConsoleCommand, context: MenuContext) -> String? {
+        // Host_Map_f (host_cmd.c) removes the console or menu before the level loads; the
+        // command itself still goes on to the game.
+        if command.name.lowercased() == "map", !command.arguments.isEmpty {
+            destination = .game
+            return nil
+        }
         switch command.name.lowercased() {
         case "toggleconsole": toggleConsole(context: context)
         case "togglemenu": toggleMenu(context: context)

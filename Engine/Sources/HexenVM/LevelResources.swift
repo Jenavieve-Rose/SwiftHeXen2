@@ -9,9 +9,19 @@ public protocol LevelResourceProvider: Sendable {
     /// The bounds Raven's model loader gives the model at `path`. Throws when it is missing
     /// or malformed, which in C ends the level (`Mod_ForName` with `crash` set).
     func modelBounds(at path: String) throws -> BSPBounds
+    /// The lines of `strings.txt`, which `getstring` and `plaque_draw` read by number. C loads them once
+    /// at start-up (`PR_LoadStrings`, called from CONSOLE.C's `Con_Init`) and stops if the file is missing.
+    func localizedStrings() throws -> [String]
+}
+
+extension LevelResourceProvider {
+    /// A provider without text: messages cannot be looked up, as in a level spawned for its entities alone.
+    public func localizedStrings() throws -> [String] { [] }
 }
 
 extension GameAssets: LevelResourceProvider {
+    public func localizedStrings() throws -> [String] { try stringTable().lines }
+
     /// Alias models, in either format, span every vertex of every pose (WinQuake used ±16 whatever
     /// the shape); sprites span their largest frame; brush models span their world submodel, grown
     /// by one unit.

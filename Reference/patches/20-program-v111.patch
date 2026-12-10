@@ -41,3 +41,16 @@ SPDX-License-Identifier: GPL-2.0-or-later
  	if (!pr_global_info_strings)
  		Sys_Error ("PR_LoadInfoStrings: couldn't load infolist.txt");
  
+--- a/sv_user.c
++++ b/sv_user.c
+@@ -145,6 +145,10 @@
+ 		friction = sv_friction.value*sv_edgefriction.value*sv_player->v.friction;
+ 	else
+ 		friction = sv_friction.value*sv_player->v.friction;
++#ifdef REF_PROGRAM_V111	// reference: the original game's PlayerPreThink sets friction to 0 every frame, which its engine read as 1 (design doc D-27)
++	if (!sv_player->v.friction)
++		friction = trace.fraction == 1.0 ? sv_friction.value*sv_edgefriction.value : sv_friction.value;
++#endif
+ 
+ //	if(sv_player->v.friction!=1)//reset their friction to 1, only a trigger touching can change it again
+ //		sv_player->v.friction=1;

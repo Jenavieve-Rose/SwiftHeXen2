@@ -1,16 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake sv_move.c (SV_CheckBottom, SV_movestep, SV_StepDirection,
-// SV_NewChaseDir, SV_CloseEnough, SV_MoveToGoal).
+// Follows Raven's SV_MOVE.C (SV_CheckBottom, set_move_trace, SV_movestep).
 import Foundation
 import HexenAssets
 import HexenFoundation
 import HexenVM
 
+/// How `SV_movestep` is asked to move a monster.
+struct MonsterStep: Sendable {
+    /// Link the monster where it ends, touching triggers.
+    var relinks: Bool
+    /// `noenemy`: a flier keeps its height instead of rising or sinking toward its enemy, and tries once.
+    var ignoresEnemy: Bool
+    /// `set_trace`: every trace of the move is written to the `trace_*` globals, for HexenC to read.
+    var setsTraceGlobals: Bool
+}
+
 extension ServerRuntime {
     /// `SV_CheckBottom`: whether the ground under the box is solid and level enough to stand on:
-    /// solid at all four corners, or no corner more than a step below the middle.
-    func hasGroundBelow(_ entity: EntityID, machine: VirtualMachine) throws(VirtualMachineError.Fault) -> Bool {
-        let entities = machine.entities
+    /// solid at all four corners, or no corner more than a step below the middle. Raven clears the
+    /// monster's `hull` around the point traces, so they always use the point hull (`SV_MOVE.C`).
+    func hasGroundBelow(_ entity: EntityID, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) -> Bool {
+        let savedHull = world.fields.hull.map { machine.entities[entity, $0] }
+        if let hull = world.fields.hull { machine.entities[entity, hull] = 0 }
+        defer { if let hull = world.fields.hull, let savedHull { machine.entities[entity, hull] = savedHull } }
+        return try hasGroundBelow(entity, entities: machine.entities)
+    }
+
+    private func hasGroundBelow(_ entity: EntityID, entities: EntityStore) throws(VirtualMachineError.Fault) -> Bool {
         let origin = entities[entity, fields.origin]
         let minimum = origin + entities[entity, fields.minimum]
         let maximum = origin + entities[entity, fields.maximum]
@@ -42,22 +58,38 @@ extension ServerRuntime {
         return true
     }
 
+    /// `set_move_trace` and the end of PF_traceline: a trace's result in the `trace_*` globals.
+    func setTraceGlobals(_ trace: TraceResult, machine: inout VirtualMachine) {
+        machine.globals[globals.traceAllSolid] = trace.allSolid ? 1 : 0
+        machine.globals[globals.traceStartSolid] = trace.startSolid ? 1 : 0
+        machine.globals[globals.traceFraction] = trace.fraction
+        machine.globals[globals.traceInWater] = trace.inWater ? 1 : 0
+        machine.globals[globals.traceInOpen] = trace.inOpen ? 1 : 0
+        machine.globals[globals.traceEnd] = trace.endPosition
+        machine.globals[globals.traceNormal] = trace.planeNormal
+        machine.globals[globals.traceDistance] = trace.planeDistance
+        machine.globals[globals.traceEntity] = trace.entity ?? .world
+    }
+
     /// `SV_movestep`: tries a monster move. Walkers step up to 18 units and must land on ground;
-    /// fliers and swimmers move straight, adjusting height toward their enemy.
+    /// fliers and swimmers move straight, adjusting height toward their enemy, unless they hunt the
+    /// face or keep their height (`FL_HUNTFACE`, `FL_NOZ`), which makes them walk.
     mutating func moveStep(
-        _ entity: EntityID, by move: SIMD3<Float>, relink: Bool, machine: inout VirtualMachine
+        _ entity: EntityID, by move: SIMD3<Float>, _ step: MonsterStep, machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) -> Bool {
         let oldOrigin = machine.entities[entity, fields.origin]
         let flags = machine.entities.flags(entity, fields)
-        if !flags.isDisjoint(with: [.swim, .fly]) {
-            return try flyStep(entity, by: move, relink: relink, machine: &machine)
+        if !flags.isDisjoint(with: [.swim, .fly]) && flags.isDisjoint(with: [.noZ, .huntFace]) {
+            return try flyStep(entity, by: move, step, machine: &machine)
         }
-        guard let trace = try stepDownTrace(entity, to: oldOrigin + move, machine: machine) else { return false }
+        guard let trace = try stepDownTrace(entity, to: oldOrigin + move, step, machine: &machine) else {
+            return false
+        }
         if trace.fraction == 1 {
             // If monster had the ground pulled out, go ahead and fall.
             guard flags.contains(.partialGround) else { return false }  // Walked off an edge.
             machine.entities[entity, fields.origin] = oldOrigin + move
-            if relink { try link(entity, touchingTriggers: true, machine: &machine) }
+            if step.relinks { try link(entity, touchingTriggers: true, machine: &machine) }
             var updated = machine.entities.flags(entity, fields)
             updated.remove(.onGround)
             machine.entities.setFlags(updated, of: entity, fields)
@@ -65,10 +97,10 @@ extension ServerRuntime {
         }
         // Check the point is on ground.
         machine.entities[entity, fields.origin] = trace.endPosition
-        guard try hasGroundBelow(entity, machine: machine) else {
+        guard try hasGroundBelow(entity, machine: &machine) else {
             if flags.contains(.partialGround) {
                 // Entity had floor mostly pulled out from underneath it and is trying to correct.
-                if relink { try link(entity, touchingTriggers: true, machine: &machine) }
+                if step.relinks { try link(entity, touchingTriggers: true, machine: &machine) }
                 return true
             }
             machine.entities[entity, fields.origin] = oldOrigin
@@ -78,15 +110,15 @@ extension ServerRuntime {
         updated.remove(.partialGround)
         machine.entities.setFlags(updated, of: entity, fields)
         machine.entities[entity, fields.groundEntity] = trace.entity ?? .world
-        if relink { try link(entity, touchingTriggers: true, machine: &machine) }
+        if step.relinks { try link(entity, touchingTriggers: true, machine: &machine) }
         return true
     }
 
     /// The walking half of `SV_movestep`'s trace: pushed down from a step height above `target`.
     /// `nil` when the monster cannot stand there at all.
-    private func stepDownTrace(_ entity: EntityID, to target: SIMD3<Float>, machine: VirtualMachine)
-        throws(VirtualMachineError.Fault) -> TraceResult?
-    {
+    private func stepDownTrace(
+        _ entity: EntityID, to target: SIMD3<Float>, _ step: MonsterStep, machine: inout VirtualMachine
+    ) throws(VirtualMachineError.Fault) -> TraceResult? {
         let minimum = machine.entities[entity, fields.minimum]
         let maximum = machine.entities[entity, fields.maximum]
         var start = target
@@ -96,110 +128,56 @@ extension ServerRuntime {
         var trace = try world.move(
             from: start, minimum: minimum, maximum: maximum, to: end, kind: .normal, passing: entity,
             in: machine.entities)
+        if step.setsTraceGlobals { setTraceGlobals(trace, machine: &machine) }
         if trace.allSolid { return nil }
         if trace.startSolid {
             start.z -= Self.stepHeight
             trace = try world.move(
                 from: start, minimum: minimum, maximum: maximum, to: end, kind: .normal, passing: entity,
                 in: machine.entities)
+            if step.setsTraceGlobals { setTraceGlobals(trace, machine: &machine) }
             if trace.allSolid || trace.startSolid { return nil }
         }
         return trace
     }
 
     /// The flying and swimming half of `SV_movestep`: first toward the enemy's height, then level.
+    /// A swimmer whose target is out of the water tries the level move only, and fails at once if
+    /// that is blocked or ends out of the water.
     private mutating func flyStep(
-        _ entity: EntityID, by move: SIMD3<Float>, relink: Bool, machine: inout VirtualMachine
+        _ entity: EntityID, by move: SIMD3<Float>, _ step: MonsterStep, machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) -> Bool {
-        let enemy = machine.entities[entity, fields.enemy]
         for attempt in 0..<2 {
             let origin = machine.entities[entity, fields.origin]
+            let minimum = machine.entities[entity, fields.minimum]
+            let maximum = machine.entities[entity, fields.maximum]
             var target = origin + move
+            let enemy = step.ignoresEnemy ? EntityID.world : machine.entities[entity, fields.enemy]
             if attempt == 0 && enemy != .world {
                 let height = origin.z - machine.entities[enemy, fields.origin].z
-                if height > 40 { target.z -= 8 }
-                if height < 30 { target.z += 8 }
-            }
-            let trace = try world.move(
-                from: origin, minimum: machine.entities[entity, fields.minimum],
-                maximum: machine.entities[entity, fields.maximum], to: target, kind: .normal, passing: entity,
-                in: machine.entities)
-            if trace.fraction == 1 {
-                // A swimmer never leaves the water.
-                if machine.entities.flags(entity, fields).contains(.swim)
-                    && world.pointContents(at: trace.endPosition) == .empty
-                {
-                    return false
+                if height > 40 {
+                    target.z -= 8
+                } else if height < 30 {
+                    target.z += 8
                 }
+            }
+            let isLeavingWater =
+                machine.entities.flags(entity, fields).contains(.swim) && world.pointContents(at: target) == .empty
+            if isLeavingWater { target.z = origin.z }
+            let trace = try world.move(
+                from: origin, minimum: minimum, maximum: maximum, to: target, kind: .normal, passing: entity,
+                in: machine.entities)
+            if step.setsTraceGlobals { setTraceGlobals(trace, machine: &machine) }
+            if isLeavingWater && (trace.fraction < 1 || world.pointContents(at: trace.endPosition) == .empty) {
+                return false  // A swimmer never leaves the water.
+            }
+            if trace.fraction == 1 {
                 machine.entities[entity, fields.origin] = trace.endPosition
-                if relink { try link(entity, touchingTriggers: true, machine: &machine) }
+                if step.relinks { try link(entity, touchingTriggers: true, machine: &machine) }
                 return true
             }
             if enemy == .world { break }
         }
         return false
-    }
-
-    /// `SV_StepDirection`: turns toward a yaw and steps along it. A step taken while still
-    /// facing more than 45 degrees away is undone, but still counts as a success.
-    mutating func stepDirection(
-        _ entity: EntityID, yaw: Float, distance: Float, machine: inout VirtualMachine
-    ) throws(VirtualMachineError.Fault) -> Bool {
-        machine.entities[entity, fields.idealYaw] = yaw
-        try machine.performOwnBuiltin(.changeYaw)
-        let radians = Float(Double(yaw) * Double.pi * 2 / 360)
-        let move = SIMD3(
-            Float(cos(Double(radians)) * Double(distance)), Float(sin(Double(radians)) * Double(distance)), 0)
-        let oldOrigin = machine.entities[entity, fields.origin]
-        let moved = try moveStep(entity, by: move, relink: false, machine: &machine)
-        if moved {
-            let delta = machine.entities[entity, fields.angles].y - machine.entities[entity, fields.idealYaw]
-            if delta > 45 && delta < 315 {  // Not turned far enough, so don't take the step.
-                machine.entities[entity, fields.origin] = oldOrigin
-            }
-        }
-        try link(entity, touchingTriggers: true, machine: &machine)
-        return moved
-    }
-
-    /// PF_movetogoal (`SV_MoveToGoal`): steps `self` toward its goal, picking a new direction
-    /// when blocked and now and then at random.
-    mutating func moveToGoal(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
-        let entity = try machine.entities.validated(machine.globals[globals.selfEntity])
-        let goal = machine.entities[entity, fields.goalEntity]
-        let distance: Float = machine.globals.argument(0)
-        guard !machine.entities.flags(entity, fields).isDisjoint(with: [.onGround, .fly, .swim]) else {
-            return machine.globals.setReturnValue(Float(0))
-        }
-        // If the next step hits the enemy, return immediately.
-        if machine.entities[entity, fields.enemy] != .world && isClose(entity, to: goal, within: distance, machine) {
-            return
-        }
-        // Bump around: C's `||` skips the step when the random draw already chose a new direction.
-        if machine.random.next() & 3 == 1 {
-            return try newChaseDirection(entity, toward: goal, distance: distance, machine: &machine)
-        }
-        let yaw = machine.entities[entity, fields.idealYaw]
-        if try !stepDirection(entity, yaw: yaw, distance: distance, machine: &machine) {
-            try newChaseDirection(entity, toward: goal, distance: distance, machine: &machine)
-        }
-    }
-
-    /// `SV_CloseEnough`: whether the goal's box is within `distance` of the entity's on every axis.
-    private func isClose(_ entity: EntityID, to goal: EntityID, within distance: Float, _ machine: VirtualMachine)
-        -> Bool
-    {
-        let entities = machine.entities
-        for axis in 0..<3 {
-            if entities[goal, fields.absoluteMinimum][axis] > entities[entity, fields.absoluteMaximum][axis] + distance
-            {
-                return false
-            }
-            if entities[goal, fields.absoluteMaximum][axis] < entities[entity, fields.absoluteMinimum][axis] - distance
-            {
-                return false
-            }
-        }
-        return true
     }
 }

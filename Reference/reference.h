@@ -88,4 +88,15 @@ void Ref_RenderStage(const char *stage);
 void Ref_FrameCapture(void);
 int Ref_SkipsStatusBar(void);
 
+// capture_play.c
+struct edict_s;
+void Ref_PlayTouch(struct edict_s *touched, struct edict_s *toucher);
+void Ref_PlayCapture(void);
+int Ref_SkipsFade(void);
+// Whether a frame that skips drawing still lights the view model, so cl.light_level reaches the move (play).
+int Ref_LightsViewModel(void);
+
+// capture_traces.c
+void Ref_TraceCapture(void);
+
 #endif

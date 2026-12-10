@@ -52,6 +52,7 @@ extension ButtonAction {
             case .jump: .jump
             case .keyboardLook: .keyboardLook
             case .mouseLook: .mouseLook
+            case .crouch: .crouch
             }
     }
 }

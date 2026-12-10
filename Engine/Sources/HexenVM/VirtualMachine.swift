@@ -32,7 +32,7 @@ public struct VirtualMachine: Sendable {
     /// a vector with fewer than three numbers reads past its own end into. See `EntityFieldParser`.
     var vectorParseBuffer = [UInt8](repeating: 0, count: 128)
     /// The lines of `strings.txt` in the string table, for `getstring`.
-    var localizedStrings: [StringReference] = []
+    public internal(set) var localizedStrings: [StringReference] = []
 
     let systemGlobals: SystemGlobals
     let systemFields: SystemFields

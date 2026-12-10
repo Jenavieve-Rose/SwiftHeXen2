@@ -77,6 +77,11 @@ public struct GameClient: Sendable {
     public var isConsoleOpen = false
     /// `scr_viewsize`: V_CalcRefdef raises the weapon by an amount that depends on it.
     public var viewSize: Float = 100
+    /// `cl.light_level`: the light on the view model, measured as the view is rendered, which each move
+    /// reports (the server's `light_level`). It stays 0 until the weapon is first drawn.
+    public var lightLevel: UInt8 = 0
+    /// The console settings that decide whether the view weapon is drawn and lit.
+    public var viewModelSettings = ViewModelSettings()
 
     public init(assets: GameAssets, source: MessageSource) {
         self.assets = assets

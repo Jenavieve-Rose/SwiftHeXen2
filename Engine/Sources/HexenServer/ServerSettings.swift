@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Defaults follow id Software's WinQuake sv_phys.c, sv_user.c, sv_main.c, pr_cmds.c, host.c and
-// view.c, whose cvars the server reads, plus the few the 2021 re-release HexenC expects.
+// Defaults follow Raven's SV_PHYS.C, SV_USER.C, SV_MAIN.C, Pr_cmds.c, HOST.C and VIEW.C, whose
+// cvars the server reads.
 import HexenFoundation
 
-/// The console variables the server reads, by name, with WinQuake's defaults.
+/// The console variables the server reads, by name, with HeXen II's defaults.
 public enum ServerVariable: String, CaseIterable, Sendable {
     case gravity = "sv_gravity"
     case friction = "sv_friction"
@@ -23,11 +23,15 @@ public enum ServerVariable: String, CaseIterable, Sendable {
     /// Read by the server's `V_CalcRoll`, which tilts a running player.
     case rollAngle = "cl_rollangle"
     case rollSpeed = "cl_rollspeed"
-    /// Registered by the 2021 re-release engine, whose HexenC (including the re-release Scourge
-    /// of Armagon and Dissolution of Eternity progs) reads and sets them.
-    case campaign
-    case horde
-    case cheats = "sv_cheats"
+    /// How often, in sequences, players, monsters, missiles and everything else are sent (SV_MAIN.C).
+    case updatePlayers = "sv_update_player"
+    case updateMonsters = "sv_update_monsters"
+    case updateMissiles = "sv_update_missiles"
+    case updateOthers = "sv_update_misc"
+    /// `sv_ce_scale`: when above 0, effects go only to clients near enough (cl_effect.c).
+    case effectScale = "sv_ce_scale"
+    /// `sys_quake2`: when 0, brush models are traced unturned, whatever their angles (WORLD.C).
+    case quake2Features = "sys_quake2"
 
     public var defaultValue: String {
         switch self {
@@ -36,18 +40,19 @@ public enum ServerVariable: String, CaseIterable, Sendable {
         case .edgeFriction: "2"
         case .stopSpeed: "100"
         case .maximumVelocity: "2000"
-        case .maximumSpeed: "320"
+        case .maximumSpeed: "640"
         case .acceleration: "10"
         case .idealPitchScale: "0.8"
         case .aim: "0.93"
-        case .skill, .pausable: "1"
+        case .skill, .pausable, .quake2Features: "1"
         case .rollAngle: "2.0"
         case .rollSpeed: "200"
-        case .noStep, .teamplay, .deathmatch, .coop, .campaign, .horde, .cheats: "0"
+        case .updatePlayers, .updateMonsters, .updateMissiles, .updateOthers: "1"
+        case .noStep, .teamplay, .deathmatch, .coop, .effectScale: "0"
         }
     }
 
-    /// Whether WinQuake announces changes to every player (`cvar_t.server`).
+    /// Whether the server announces changes to every player (`cvar_t.server`).
     public var isAnnounced: Bool {
         switch self {
         case .gravity, .friction, .maximumSpeed, .teamplay: true

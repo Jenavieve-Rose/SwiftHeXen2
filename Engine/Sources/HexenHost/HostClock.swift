@@ -52,6 +52,14 @@ public struct HostClock: Sendable, Equatable {
         return true
     }
 
+    /// A stage set `host_frametime` itself after `Host_FilterTime` (`SV_SpawnServer` sets 0.1): the
+    /// rest of the frame, and the ticks `_Host_Frame` cuts it into, start from that.
+    public mutating func replaceFilteredDuration(with duration: Double) {
+        filteredDuration = duration
+        frameDuration = duration
+        tickDuration = duration
+    }
+
     /// Drops a partly accumulated interval, so time spent asleep or unfocused is never simulated.
     public mutating func discardPartialFrame() {
         accountedRealTime = realTime

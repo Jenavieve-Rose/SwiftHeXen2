@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake host_cmd.c (Host_Map_f, Host_Changelevel_f, Host_Restart_f,
-// Host_Reconnect_f, Host_Name_f, Host_Color_f), sv_main.c (SV_SpawnServer, SV_SendReconnect),
-// cmd.c (Cmd_ForwardToServer), cl_input.c (IN_Impulse) and view.c (V_StartPitchDrift).
+// Follows Raven's Host_cmd.c (Host_Map_f, Host_Reconnect_f, Host_Name_f, Host_Class_f,
+// Host_Color_f), SV_MAIN.C (SV_SpawnServer, SV_SendReconnect), CMD.C (Cmd_ForwardToServer),
+// CL_INPUT.C (IN_Impulse) and VIEW.C (V_StartPitchDrift). Level travel is in LocalGame+Hub.swift.
 import Foundation
 import HexenAssets
 import HexenClient
@@ -15,7 +15,8 @@ extension LocalGame {
     /// Commands the server runs for the player when the console forwards them.
     static let forwardedCommands = ["kill", "god", "notarget", "noclip", "fly", "pause", "say", "say_team", "give"]
     static let gameCommands = [
-        "map", "changelevel", "restart", "save", "load", "disconnect", "maxplayers", "sizeup", "sizedown", "startdemos",
+        "map", "changelevel", "changelevel2", "restart", "playerclass", "save", "load", "disconnect", "maxplayers",
+        "sizeup", "sizedown", "startdemos",
         "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift", "connect", "listen",
         "port", "status",
     ]
@@ -36,6 +37,9 @@ extension LocalGame {
         switch name {
         case "map": return startMap(command, variables: &context.variables)
         case "changelevel": return changeLevel(command, variables: &context.variables)
+        case "changelevel2": return changeLevelInHub(command, variables: &context.variables)
+        case "restart": return restart(command, variables: &context.variables)
+        case "playerclass": return setPlayerClass(command, variables: &context.variables)
         case "save": return save(command)
         case "disconnect": disconnect()  // `CL_Disconnect_f`.
         case "maxplayers": return setMaximumPlayers(command, variables: &context.variables)
@@ -52,9 +56,6 @@ extension LocalGame {
         case "startdemos", "stopdemo":
             break  // The start-up demo loop is not played; the main menu opens instead.
         case "load": return load(command, variables: &context.variables)
-        case "restart":
-            guard let level = server?.levelName else { return "" }
-            return spawn(level, variables: &context.variables)
         case "reconnect": client.reconnect()
         case "name": return setName(command, variables: &context.variables)
         case "color": return setColor(command, variables: &context.variables)
@@ -98,30 +99,26 @@ extension LocalGame {
         client.identity = PlayerIdentity(
             name: variables.value(named: "_cl_name") ?? "player",
             color: Int(Int32(saturating: HexenNumber.value(of: variables.value(named: "_cl_color") ?? "0"))),
+            playerClass: Int(
+                Int32(saturating: HexenNumber.value(of: variables.value(named: "_cl_playerclass") ?? "0"))),
             spawnParameters: spawnParameters)
         network.loopback = LoopbackChannel.connect()
         connection = .loopback
     }
 
-    /// `Host_Changelevel_f`: the player's state is saved and the next level spawns.
-    private mutating func changeLevel(_ command: ConsoleCommand, variables: inout ConsoleVariables) -> String {
-        guard command.arguments.count == 1 else {
-            return "changelevel <levelname> : continue game on a new level\n"
-        }
-        guard server != nil else { return "Only the server may changelevel\n" }
-        do {
-            try server?.saveSpawnParameters()
-        } catch {
-            fail(error.description)
-            return ""
-        }
-        return spawn(command.arguments[0], variables: &variables)
-    }
-
     /// `SV_SpawnServer`: clients of a running level are told to reconnect, the level loads, and
-    /// the rest of this frame runs with a frame time of 0.1 seconds.
-    mutating func spawn(_ level: String, variables: inout ConsoleVariables) -> String {
+    /// the rest of this frame runs with a frame time of 0.1 seconds. When PF_changelevel asked for
+    /// the change, the players are saved first (`clients.gip`).
+    mutating func spawn(_ level: String, startSpot: String = "", variables: inout ConsoleVariables) -> String {
         if let server {  // `SV_SendReconnect`.
+            if server.isChangeLevelIssued {
+                do {
+                    hub.clients = try server.savedClients()
+                } catch {
+                    fail(error.description)
+                    return ""
+                }
+            }
             server.sendReconnect(network: &network)
             if connection == .loopback { client.reconnect() }
         }
@@ -133,7 +130,7 @@ extension LocalGame {
             var next = try GameServer(
                 level: level, map: map, program: program, resources: assets,
                 consoleVariables: variables.assignments, random: client.random,
-                maximumClients: multiplayer.maximumClients, previous: previous,
+                maximumClients: multiplayer.maximumClients, previous: previous, startSpot: startSpot,
                 missionPack: assets.files.missionPack)
             next.recordsPlayerTouches = recordsPlayerTouches
             client.random = next.random
@@ -145,7 +142,7 @@ extension LocalGame {
             fail("SV_SpawnServer \(level): \(error)")
             return ""
         }
-        frameTimeOverride = 0.1
+        replacedFrameDuration = 0.1
         return ""
     }
 
@@ -157,6 +154,20 @@ extension LocalGame {
         guard name != current else { return "" }
         variables.set("_cl_name", to: name)
         client.identity.name = name
+        return connection == nil ? "" : forward(command)
+    }
+
+    /// `Host_Class_f` from the console: kept in `_cl_playerclass` and, when connected, sent.
+    private mutating func setPlayerClass(_ command: ConsoleCommand, variables: inout ConsoleVariables) -> String {
+        guard !command.arguments.isEmpty else {
+            let number = Int32(saturating: HexenNumber.value(of: variables.value(named: "_cl_playerclass") ?? "0"))
+            let names = ["Paladin", "Crusader", "Necromancer", "Assassin", "Demoness"]  // ClassNames (Menu.c).
+            let name = (1...names.count).contains(Int(number)) ? names[Int(number) - 1] : "unknown"
+            return "\"playerclass\" is \(number) (\"\(name)\")\n"
+        }
+        let newClass = HexenNumber.value(of: command.arguments.joined(separator: " "))
+        variables.set("_cl_playerclass", to: String(format: "%f", Double(newClass)))
+        client.identity.playerClass = Int(Int32(saturating: newClass))
         return connection == nil ? "" : forward(command)
     }
 

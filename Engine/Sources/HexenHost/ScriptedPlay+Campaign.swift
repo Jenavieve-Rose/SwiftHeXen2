@@ -48,7 +48,7 @@ extension ScriptedPlay {
 
 /// One level's campaign checkpoint in progress: the session and the rows so far.
 private struct CampaignRun {
-    static let header = "step\tentity\tclassname\tsecrets\ttotal\tserverflags\tintermission\tmap\thealth\titems\n"
+    static let header = "step\tentity\tclassname\tsecrets\ttotal\tserverflags\tintermission\tmap\thealth\tlevel\n"
     /// capture.c gives sign-on ten seconds.
     static let signOnFrames = 600
     /// The C harness keeps at most 64 targets.
@@ -94,7 +94,7 @@ private struct CampaignRun {
         }
         let state = [
             String(intermission), server.levelName, String(Int32(saturating: player.health)),
-            String(Int32(saturating: player.items)),
+            String(Int32(saturating: player.values[.level] ?? 0)),
         ]
         table += ([step, String(entity), name] + globals + state).joined(separator: "\t") + "\n"
         try? observe(step, session.latestRenderFrame)

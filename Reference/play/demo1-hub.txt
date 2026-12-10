@@ -1,0 +1,11 @@
+# 6.7: the Crusader travels the hub with changelevel2: Blackmarsh to Barbican and back, each level kept as it was left.
+# Each line: host frames (0.05 s each) to run after the console text, a tab, then the text.
+40	playerclass 2; map demo1
+40	+forward
+10	-forward
+60	changelevel2 demo2
+40	+forward
+10	-forward
+60	changelevel2 demo1
+40	+back
+10	-back

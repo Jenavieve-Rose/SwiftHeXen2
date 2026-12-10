@@ -23,7 +23,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
  //		if (cls.demorecording)
 --- a/r_main.c
 +++ b/r_main.c
-@@ -1177,6 +1177,13 @@
+@@ -1177,6 +1177,15 @@
  
  	R_SetupFrame ();
  
@@ -31,6 +31,8 @@ SPDX-License-Identifier: GPL-2.0-or-later
 +	{	// reference: replay keeps only what drawing changes: dead particles and the contents tint
 +		R_DrawParticles ();
 +		V_SetContentsColor (r_viewleaf->contents);
++		if (Ref_LightsViewModel ())
++			R_DrawViewModel ();	// reference: play keeps cl.light_level, which each move sends
 +		return;
 +	}
 +

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake sv_user.c (SV_ClientThink, SV_AirMove, SV_UserFriction,
-// SV_Accelerate, SV_AirAccelerate, DropPunchAngle, SV_WaterMove, SV_WaterJump) and view.c
-// (V_CalcRoll). `host_frametime` is a double, so the speed updates that use it round once.
+// Follows Raven's SV_USER.C (SV_ClientThink, SV_AirMove, SV_UserFriction, SV_Accelerate,
+// SV_AirAccelerate, DropPunchAngle, SV_WaterJump) and view.c (V_CalcRoll). `host_frametime` is a
+// double, so the speed updates that use it round once.
 import HexenFoundation
 import HexenVM
 
 /// The player being moved and the command moving it, shared by the steps of `SV_ClientThink`
 /// as WinQuake shares them through file globals.
-private struct PlayerMove {
+struct PlayerMove {
     let entity: EntityID
     let command: MoveCommand
     let isOnGround: Bool
@@ -37,9 +37,12 @@ extension ServerRuntime {
         if machine.entities.flags(entity, fields).contains(.waterJump) {
             return waterJump(entity, &machine.entities)
         }
-        if machine.entities[entity, fields.waterLevel] >= 2 && machine.entities.moveType(entity, fields) != .noClip {
+        let moveType = machine.entities.moveType(entity, fields)
+        if machine.entities[entity, fields.waterLevel] >= 2 && moveType != .noClip {
             return waterMove(move, &machine.entities)
         }
+        // HeXen II flies with water's friction (SV_FlightMove).
+        if moveType == .fly { return flightMove(move, &machine.entities) }
         try airMove(&move, machine: &machine)
     }
 
@@ -74,41 +77,6 @@ extension ServerRuntime {
         entities[entity, fields.velocity].y = push.y
     }
 
-    /// `SV_WaterMove`: swimming, with water friction and sinking when idle.
-    private func waterMove(_ move: PlayerMove, _ entities: inout EntityStore) {
-        let entity = move.entity
-        let (forward, right, _) = CMath.angleVectors(entities[entity, fields.viewAngle])
-        var wish = forward * move.command.forward + right * move.command.side
-        if move.command.forward == 0 && move.command.side == 0 && move.command.up == 0 {
-            wish.z -= 60  // Drift towards bottom.
-        } else {
-            wish.z += move.command.up
-        }
-        var wishSpeed = CMath.length(wish)
-        let maximumSpeed = settings[.maximumSpeed]
-        if wishSpeed > maximumSpeed {
-            wish *= maximumSpeed / wishSpeed
-            wishSpeed = maximumSpeed
-        }
-        wishSpeed = Float(Double(wishSpeed) * 0.7)
-        // Water friction.
-        var velocity = entities[entity, fields.velocity]
-        let speed = CMath.length(velocity)
-        var newSpeed: Float = 0
-        if speed != 0 {
-            newSpeed = max(Float(Double(speed) - frameTime * Double(speed) * Double(settings[.friction])), 0)
-            velocity *= newSpeed / speed
-        }
-        defer { entities[entity, fields.velocity] = velocity }
-        // Water acceleration.
-        guard wishSpeed != 0 else { return }
-        let addSpeed = wishSpeed - newSpeed
-        guard addSpeed > 0 else { return }
-        let direction = CMath.normalized(wish)
-        let accelerate = min(Float(Double(settings[.acceleration] * wishSpeed) * frameTime), addSpeed)
-        velocity += accelerate * direction
-    }
-
     /// `SV_AirMove`: walking, jumping and flying: friction and acceleration on the ground,
     /// limited acceleration in the air.
     private mutating func airMove(_ move: inout PlayerMove, machine: inout VirtualMachine)
@@ -138,7 +106,9 @@ extension ServerRuntime {
         }
     }
 
-    /// `SV_UserFriction`: ground friction, doubled near a drop-off so players stop at ledges.
+    /// `SV_UserFriction`: ground friction, doubled near a drop-off so players stop at ledges. HeXen II
+    /// scales it by the player's own `friction`, which triggers change, and traces the drop-off
+    /// with the point hull whatever the player's `hull`.
     private func applyFriction(_ move: PlayerMove, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         let entity = move.entity
         var velocity = machine.entities[entity, fields.velocity]
@@ -150,11 +120,20 @@ extension ServerRuntime {
         start.z = origin.z + machine.entities[entity, fields.minimum].z
         var stop = start
         stop.z = start.z - 34
+        let savedHull = machine.entities[entity, fields.hull]
+        machine.entities[entity, fields.hull] = 0
+        defer { machine.entities[entity, fields.hull] = savedHull }
         let trace = try world.move(
             from: start, minimum: .zero, maximum: .zero, to: stop, kind: .noMonsters, passing: entity,
             in: machine.entities)
-        var friction = settings[.friction]
-        if trace.fraction == 1 { friction *= settings[.edgeFriction] }
+        // The original game's PlayerPreThink sets `friction` to 0 every frame, which its engine read as
+        // normal friction; the mission pack's sets 1 (design doc D-27).
+        let storedFriction = machine.entities[entity, fields.friction]
+        let ownFriction =
+            storedFriction == 0 && programCRC == HexenProgram.SystemLayout.originalGame.rawValue ? 1 : storedFriction
+        let friction =
+            trace.fraction == 1
+            ? settings[.friction] * settings[.edgeFriction] * ownFriction : settings[.friction] * ownFriction
         let control = speed < settings[.stopSpeed] ? settings[.stopSpeed] : speed
         var newSpeed = max(Float(Double(speed) - frameTime * Double(control) * Double(friction)), 0)
         newSpeed /= speed

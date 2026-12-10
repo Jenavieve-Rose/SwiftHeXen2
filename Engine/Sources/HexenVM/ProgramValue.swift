@@ -111,7 +111,7 @@ extension Float {
 
 extension Double {
     /// The C `(int)` cast of a double on Apple silicon; see `Float.truncatedToInt32`.
-    var truncatedToInt32: Int32 {
+    public var truncatedToInt32: Int32 {
         guard !isNaN else { return 0 }
         if self >= 2_147_483_648 { return .max }
         if self <= -2_147_483_648 { return .min }

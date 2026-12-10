@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake sv_main.c (SV_SpawnServer, SV_SendReconnect), host.c
-// (Host_ServerFrame, SV_DropClient) and sv_user.c (SV_RunClients).
+// Follows Raven's SV_MAIN.C (SV_SpawnServer, SV_SendReconnect), HOST.C (Host_ServerFrame,
+// SV_DropClient) and SV_USER.C (SV_RunClients).
 import Foundation
 import HexenAssets
 import HexenFoundation
@@ -24,23 +24,19 @@ public struct GameServer: Sendable {
     ///   - missionPack: `hipnotic` or `rogue` when that pack is the game.
     ///   - previous: the level being left, whose clients stay connected and whose `serverflags`
     ///     carry over. `nil` for a new game, which clears the flags as `map` does.
+    ///   - startSpot: the `info_player_start` target a level change named (`sv.startspot`).
     public init(
         level name: String, map: BSPMap, program: HexenProgram, resources: (any LevelResourceProvider)?,
         consoleVariables: [String: String], random: HexenRandomGenerator, maximumClients: Int = 1,
-        previous: GameServer? = nil, missionPack: MissionPack? = nil
+        previous: GameServer? = nil, startSpot: String = "", missionPack: MissionPack? = nil
     ) throws(VirtualMachineError) {
         let maxClients = previous?.runtime.maxClients ?? min(max(maximumClients, 1), ServerRuntime.maximumClientLimit)
         var variables = consoleVariables
-        if HexenNumber.value(of: variables["coop"] ?? "0") != 0 { variables["deathmatch"] = "0.000000" }
-        let skill = min(max((HexenNumber.value(of: variables["skill"] ?? "1") + 0.5).truncatedToInt32, 0), 3)
-        variables["skill"] = String(format: "%f", Double(skill))
+        let skill = Self.settleSkill(in: &variables)
         var spawner = LevelSpawner(program: program, resources: resources)
-        spawner.settings.skill = Float(skill)
-        spawner.settings.deathmatch = HexenNumber.value(of: variables["deathmatch"] ?? "0")
-        spawner.settings.coop = HexenNumber.value(of: variables["coop"] ?? "0")
-        spawner.settings.serverFlags = previous?.runtime.serverFlags ?? 0
-        spawner.settings.clientSlots = maxClients
-        spawner.settings.consoleVariables = variables
+        Self.configure(
+            &spawner.settings, variables: variables, skill: skill, startSpot: startSpot,
+            serverFlags: previous?.runtime.serverFlags ?? 0, clientSlots: maxClients)
         spawner.random = random
         let (level, host) = try spawner.spawn(
             entities: map.entities, submodelBounds: map.submodels.map(\.cullingBounds), named: name
@@ -52,9 +48,51 @@ public struct GameServer: Sendable {
         runtime.serverFlags = spawner.settings.serverFlags
         runtime.missionPack = missionPack
         runtime.skill = Int(skill)
-        if let previous { runtime.clients = previous.runtime.clients }
+        runtime.music = level.music
+        runtime.startSpot = startSpot
+        carryOver(from: previous, variables: variables)
         try lift { (server: inout Self) throws(VirtualMachineError.Fault) in
             try server.start()
+        }
+    }
+
+    /// Clears `deathmatch` in a coop game and clamps `skill`, returning the skill the level runs at.
+    /// HeXen II rounds `skill + 0.1` and allows 0 to 4 (WinQuake: `+ 0.5`, 0 to 3).
+    private static func settleSkill(in variables: inout [String: String]) -> Int32 {
+        if HexenNumber.value(of: variables["coop"] ?? "0") != 0 { variables["deathmatch"] = "0.000000" }
+        let requestedSkill = Double(HexenNumber.value(of: variables["skill"] ?? "1"))
+        let skill = min(max((requestedSkill + 0.1).truncatedToInt32, 0), 4)
+        variables["skill"] = String(format: "%f", Double(skill))
+        return skill
+    }
+
+    /// The spawn settings a new level reads from the console variables.
+    private static func configure(
+        _ settings: inout LevelSpawner.Settings, variables: [String: String], skill: Int32, startSpot: String,
+        serverFlags: Float, clientSlots: Int
+    ) {
+        settings.skill = Float(skill)
+        settings.playerClass = HexenNumber.value(of: variables["_cl_playerclass"] ?? "0")
+        settings.randomClass = HexenNumber.value(of: variables["randomclass"] ?? "0")
+        settings.startSpot = startSpot
+        settings.deathmatch = HexenNumber.value(of: variables["deathmatch"] ?? "0")
+        settings.coop = HexenNumber.value(of: variables["coop"] ?? "0")
+        settings.serverFlags = serverFlags
+        settings.clientSlots = clientSlots
+        settings.consoleVariables = variables
+    }
+
+    /// Keeps the previous level's clients and objectives, or sets a new deathmatch game's objectives.
+    private mutating func carryOver(from previous: GameServer?, variables: [String: String]) {
+        if let previous {
+            runtime.clients = previous.runtime.clients
+            for index in runtime.clients.indices { runtime.clients[index].enterNewLevel() }
+            // `info_mask` and `info_mask2` are engine globals that only `map` clears.
+            runtime.objectiveMasks = previous.runtime.objectiveMasks
+        } else if HexenNumber.value(of: variables["coop"] ?? "0") == 0
+            && HexenNumber.value(of: variables["deathmatch"] ?? "0") != 0
+        {
+            runtime.objectiveMasks = [0, 0x8000_0000]  // Host_Map_f's deathmatch objectives.
         }
     }
 

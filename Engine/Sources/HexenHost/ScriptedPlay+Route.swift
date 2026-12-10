@@ -1,82 +1,78 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The route driver of Reference/capture.c (route, Ref_EncounterTouch), run on the Swift session.
+// The route driver of Reference/capture_play.c (walk_route), run on the Swift session.
 import Foundation
-import HexenAssets
-import HexenClient
 import HexenServer
 import HexenVM
 
 extension ScriptedPlay {
-    /// What a route run recorded: a row per signed-on frame and the buttons and exits touched.
-    public struct RouteRecord: Sendable, Equatable {
-        public var table = "tick\twaypoint\tx\ty\tz\thealth\tshells\titems\tmap\n"
-        public var contacts = ""
-    }
+    /// A route leg: walk toward `target` until within `radius` and below `maximumHeight`.
+    /// A leg whose height limit is 4096 jumps now and then to get over steps.
+    public struct Waypoint: Sendable, Equatable {
+        public var target: SIMD2<Float>
+        public var radius: Float
+        public var maximumHeight: Float
 
-    /// Walks `legs` through `e1m1`, firing all the way, until the player reaches `e1m2`.
-    public static func route(_ legs: [Waypoint], assets: GameAssets) throws -> RouteRecord {
-        guard var target = legs.first else { throw ScriptError("Invalid route") }
-        var session = try retailSession(assets: assets)
-        session.recordsPlayerTouches = true
-        var record = RouteRecord()
-        var contactCount = 0
+        /// Reads the route table: a header line, then `x y radius max_z` per leg.
+        public static func parse(_ text: String) throws(ScriptError) -> [Waypoint] {
+            let numbers = text.split(separator: "\n").dropFirst().joined(separator: " ")
+                .split(whereSeparator: \.isWhitespace).map { Float($0) }
+            guard numbers.count.isMultiple(of: 4), !numbers.isEmpty else { throw ScriptError("Invalid route") }
+            var legs: [Waypoint] = []
+            for start in stride(from: 0, to: numbers.count, by: 4) {
+                guard let x = numbers[start], let y = numbers[start + 1], let radius = numbers[start + 2],
+                    let height = numbers[start + 3]
+                else { throw ScriptError("Invalid route") }
+                legs.append(Waypoint(target: [x, y], radius: radius, maximumHeight: height))
+            }
+            return legs
+        }
+    }
+}
+
+extension PlayRun {
+    /// `walk_route`: each frame, once signed on, turn toward the leg's target, set the run speed for
+    /// the distance left and jump now and then on stair legs; move on within the leg's radius. Ends
+    /// when the player is on another level; a leg or the whole route that takes too long fails.
+    mutating func walk(_ legs: [ScriptedPlay.Waypoint], named name: String, frameLimit: Int) throws {
+        guard !legs.isEmpty else { throw ScriptedPlay.ScriptError("Route \(name) has no legs") }
+        let startLevel = session.server?.levelName ?? ""
         var leg = 0
         var age = 0
-        var isMoving = false
-        for tick in 0..<12_000 {
-            if session.client.isSignedOn, let server = session.server {
-                let origin = server.status(of: EntityID(1)).origin
+        for _ in 0..<frameLimit {
+            if isSignedOn, let server = session.server {
+                if server.levelName != startLevel { return }
+                let origin = server.entityValue("origin", of: EntityID(1))
+                var target = legs[min(leg, legs.count - 1)]
                 var offset = target.target - SIMD2(origin.x, origin.y)
-                var distance = hypot(offset.x, offset.y)
-                record.table += row("\(tick)\t\(leg)", server: server)
-                if server.levelName == "e1m2" { return record }
-                if !isMoving {
-                    session.enqueue("+attack\n+forward\n")
-                    isMoving = true
-                }
-                if leg < legs.count, distance < target.radius, origin.z < target.maximumHeight {
+                if leg < legs.count, Self.length(offset) < target.radius, origin.z < target.maximumHeight {
                     leg += 1
                     age = 0
-                    if leg < legs.count { target = legs[leg] }  // Past the last leg the target stays.
+                    target = legs[min(leg, legs.count - 1)]
                     offset = target.target - SIMD2(origin.x, origin.y)
-                    distance = hypot(offset.x, offset.y)
                 }
                 age += 1
-                guard age <= 600 else {
-                    throw ScriptError("Stalled waypoint \(leg) at \(origin.x) \(origin.y) \(origin.z)")
+                guard age <= ScriptedPlay.legFrameLimit else {
+                    throw ScriptedPlay.ScriptError("Stalled at waypoint \(leg) at \(origin.x) \(origin.y) \(origin.z)")
                 }
-                steer(&session, offset: offset, distance: distance, target: target, age: age)
+                steer(offset: offset, target: target, age: age)
             }
-            session.advance(by: frameDuration)
-            if let error = session.lastError { throw ScriptError(error) }
-            if let server = session.server, server.levelName == "e1m1" {
-                record.contacts += newContacts(server, after: &contactCount)
-            }
+            try frame()
         }
-        throw ScriptError("Route exceeded frame budget")
+        throw ScriptedPlay.ScriptError("Route \(name) did not leave \(startLevel) in \(frameLimit) host frames")
     }
 
-    /// Turns toward the target, sets the run speed for the distance left and jumps on stair legs.
-    private static func steer(
-        _ session: inout GameSession, offset: SIMD2<Float>, distance: Float, target: Waypoint, age: Int
-    ) {
-        session.viewAngles.y = Float(Double(atan2(offset.y, offset.x) * 180) / Double.pi)
+    /// `sqrt(dx * dx + dy * dy)` with float products and a double square root, as C computes it.
+    private static func length(_ offset: SIMD2<Float>) -> Float {
+        Float(Double(offset.x * offset.x + offset.y * offset.y).squareRoot())
+    }
+
+    private mutating func steer(offset: SIMD2<Float>, target: ScriptedPlay.Waypoint, age: Int) {
+        session.viewAngles.y = Float(atan2(Double(offset.y), Double(offset.x)) * 180 / Double.pi)
+        let distance = Self.length(offset)
         let stopDistance: Float = target.radius < 10 ? 3 : 12
-        let speed = distance < stopDistance ? 0 : min(320, distance * 8)
+        let speed = distance < stopDistance ? 0 : min(distance * 8, 320)
         session.setVariable(named: "cl_forwardspeed", to: String(format: "%f", Double(speed)))
         let jumps = target.maximumHeight == 4096 && age > 65 && age % 35 == 0
         session.enqueue(jumps ? "+jump\n" : "-jump\n")
-    }
-
-    /// Buttons and level exits touched for the first time since the last call.
-    private static func newContacts(_ server: GameServer, after count: inout Int) -> String {
-        let touches = server.playerTouches.dropFirst(count)
-        count = server.playerTouches.count
-        var text = ""
-        for entity in touches {
-            let name = server.className(of: entity)
-            if ["button", "func_button", "trigger_changelevel"].contains(name) { text += "\(entity.index)\t\(name)\n" }
-        }
-        return text
     }
 }

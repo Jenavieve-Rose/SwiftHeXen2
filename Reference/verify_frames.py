@@ -6,7 +6,7 @@ Each of the three reference demos (recorded by verify_replay.py into build/demos
 reference's `frame` capture mode at 60 host frames a second, with drawing on. At frames 32, 128 and 256 the
 reference saves the 3D view after each stage of R_RenderView (world, models, translucent, weapon, particles,
 screen) and the finished 320 by 200 screen with the 2D layer and its palette; `hexentool render` saves the same
-images. crusader-village1 adds frames 230, 700 and 900, the only demo frames where the translucent world pass
+images. crusader-village1 adds frames 230, 1000 and 1700, frames where the translucent world pass
 changes the view (none of the nine does; design doc D-23). Every palette index must match: 12 screens and 72
 stages, 0 differing indices.
 
@@ -32,7 +32,7 @@ from verify_replay import DEMO_FOLDER, DEMOS, build_hexentool
 
 CHECKPOINTS = (32, 128, 256)
 # Frames where the translucent world pass draws: captures/translucent-frames.txt lists them for every demo.
-TRANSLUCENCY_CHECKPOINTS = {'crusader-village1': (230, 700, 900)}
+TRANSLUCENCY_CHECKPOINTS = {'crusader-village1': (230, 1000, 1700)}
 
 
 def checkpoints(name):

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows Raven's PR_CMDS.C (PF_traceline, PF_newcheckclient, PF_checkclient,
+// Follows Raven's PR_CMDS.C (PF_traceline, PF_tracearea, PF_newcheckclient, PF_checkclient,
 // PF_walkmove, PF_droptofloor, PF_aim, PF_findradius).
 import Foundation
 import HexenAssets
@@ -11,23 +11,34 @@ extension ServerRuntime {
     /// HeXen II clears the passing entity's `hull` for the trace, so a point always uses hull 0
     /// even when the entity chose a bigger one, and restores it afterwards.
     mutating func traceLine(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
-        let kind = MoveKind(rawValue: machine.globals.argument(2, as: Float.self).truncatedToInt32) ?? .normal
-        let passing = try machine.entities.validated(machine.globals.argument(3))
+        try traceBox(
+            from: machine.globals.argument(0), to: machine.globals.argument(1), minimum: .zero, maximum: .zero,
+            kindArgument: 2, machine: &machine)
+    }
+
+    /// PF_tracearea: PF_traceline with a box, `(start, end, mins, maxs, nomonsters, ent)`. With
+    /// the entity's `hull` cleared, the box picks its hull by size.
+    mutating func traceArea(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
+        try traceBox(
+            from: machine.globals.argument(0), to: machine.globals.argument(1), minimum: machine.globals.argument(2),
+            maximum: machine.globals.argument(3), kindArgument: 4, machine: &machine)
+    }
+
+    /// The shared body of PF_traceline and PF_tracearea; the passing entity follows the kind.
+    private mutating func traceBox(
+        from start: SIMD3<Float>, to end: SIMD3<Float>, minimum: SIMD3<Float>, maximum: SIMD3<Float>,
+        kindArgument: Int, machine: inout VirtualMachine
+    ) throws(VirtualMachineError.Fault) {
+        let kind =
+            MoveKind(rawValue: machine.globals.argument(kindArgument, as: Float.self).truncatedToInt32) ?? .normal
+        let passing = try machine.entities.validated(machine.globals.argument(kindArgument + 1))
         let savedHull = world.fields.hull.map { machine.entities[passing, $0] }
         if let hull = world.fields.hull { machine.entities[passing, hull] = 0 }
         let trace = try world.move(
-            from: machine.globals.argument(0), minimum: .zero, maximum: .zero, to: machine.globals.argument(1),
-            kind: kind, passing: passing, in: machine.entities)
+            from: start, minimum: minimum, maximum: maximum, to: end, kind: kind, passing: passing,
+            in: machine.entities)
         if let hull = world.fields.hull, let savedHull { machine.entities[passing, hull] = savedHull }
-        machine.globals[globals.traceAllSolid] = trace.allSolid ? 1 : 0
-        machine.globals[globals.traceStartSolid] = trace.startSolid ? 1 : 0
-        machine.globals[globals.traceFraction] = trace.fraction
-        machine.globals[globals.traceInWater] = trace.inWater ? 1 : 0
-        machine.globals[globals.traceInOpen] = trace.inOpen ? 1 : 0
-        machine.globals[globals.traceEnd] = trace.endPosition
-        machine.globals[globals.traceNormal] = trace.planeNormal
-        machine.globals[globals.traceDistance] = trace.planeDistance
-        machine.globals[globals.traceEntity] = trace.entity ?? .world
+        setTraceGlobals(trace, machine: &machine)
     }
 
     /// PF_checkclient: a living client `self` could see, so monsters wake. The client checked
@@ -89,9 +100,27 @@ extension ServerRuntime {
         let yaw = Float(Double(machine.globals.argument(0, as: Float.self)) * Double.pi * 2 / 360)
         let distance = Double(machine.globals.argument(1, as: Float.self))
         let move = SIMD3(Float(cos(Double(yaw)) * distance), Float(sin(Double(yaw)) * distance), 0)
+        // PR_CMDS.C: walking ignores the enemy's height, and the third argument asks for the trace globals.
+        let step = MonsterStep(
+            relinks: true, ignoresEnemy: true, setsTraceGlobals: machine.globals.argument(2, as: Float.self) != 0)
         let savedSelf = machine.globals[globals.selfEntity]
-        let moved = try moveStep(entity, by: move, relink: true, machine: &machine)
+        let moved = try moveStep(entity, by: move, step, machine: &machine)
         machine.globals.setReturnValue(moved ? Float(1) : 0)
+        machine.globals[globals.selfEntity] = savedSelf
+    }
+
+    /// PF_movestep: moves `self` by three float arguments as a monster step, without relinking. C stores the
+    /// result as an integer (`G_INT`), so HexenC reads its bit pattern.
+    mutating func performMoveStep(machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
+        let entity = try machine.entities.validated(machine.globals[globals.selfEntity])
+        let move = SIMD3<Float>(
+            machine.globals.argument(0, as: Float.self), machine.globals.argument(1, as: Float.self),
+            machine.globals.argument(2, as: Float.self))
+        let step = MonsterStep(
+            relinks: false, ignoresEnemy: true, setsTraceGlobals: machine.globals.argument(3, as: Float.self) != 0)
+        let savedSelf = machine.globals[globals.selfEntity]
+        let moved = try moveStep(entity, by: move, step, machine: &machine)
+        machine.globals.setReturnValue(Float(bitPattern: moved ? 1 : 0))
         machine.globals[globals.selfEntity] = savedSelf
     }
 

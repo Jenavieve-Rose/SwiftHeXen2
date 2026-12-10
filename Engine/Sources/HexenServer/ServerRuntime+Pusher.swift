@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake sv_phys.c (SV_Physics_Pusher, SV_PushMove). A pusher's clock is
+// Follows Raven's SV_PHYS.C (SV_Physics_Pusher, SV_PushMove), as in id Software's WinQuake sv_phys.c. A pusher's clock is
 // its own `ltime`, which only runs while it moves, so doors and platforms time their thinks by it.
 import HexenVM
 
@@ -15,7 +15,14 @@ extension ServerRuntime {
         } else {
             moveTime = Float(frameTime)
         }
-        if moveTime != 0 { try pushMove(entity, for: moveTime, machine: &machine) }
+        if moveTime != 0 {
+            // HeXen II turns a pusher with any angular velocity (SV_PushRotate, under QUAKE2RJ).
+            if machine.entities[entity, fields.angularVelocity] != .zero {
+                try pushRotate(entity, for: moveTime, machine: &machine)
+            } else {
+                try pushMove(entity, for: moveTime, machine: &machine)
+            }
+        }
         guard thinkTime > oldLocalTime && thinkTime <= machine.entities[entity, fields.localTime] else { return }
         machine.entities[entity, fields.nextThink] = 0
         setTime(&machine)
@@ -47,7 +54,9 @@ extension ServerRuntime {
         while index < machine.entities.count {
             let check = EntityID(index)
             index += 1
-            guard try isPushed(check, by: pusher, within: minimum, maximum, machine: machine) else { continue }
+            guard try isPushed(check, by: pusher, within: minimum, maximum, rotating: false, machine: machine) else {
+                continue
+            }
             if machine.entities.moveType(check, fields) != .walk {  // Remove the onground flag for non-players.
                 var flags = machine.entities.flags(check, fields)
                 flags.remove(.onGround)
@@ -87,7 +96,7 @@ extension ServerRuntime {
 
     /// The failed half of `SV_PushMove`: the pusher goes back, its `blocked` function may hurt
     /// or gib whatever is in the way, and every entity already pushed goes back too.
-    private mutating func undoPush(
+    mutating func undoPush(
         _ pusher: EntityID, to origin: SIMD3<Float>, for moveTime: Float, blockedBy check: EntityID,
         moved: [(entity: EntityID, origin: SIMD3<Float>)], machine: inout VirtualMachine
     ) throws(VirtualMachineError.Fault) {
@@ -107,14 +116,16 @@ extension ServerRuntime {
     }
 
     /// Whether the pusher carries or shoves `check`: it stands on the pusher, or the pusher's new
-    /// bounds reach it and it is now stuck in the pusher.
-    private func isPushed(
+    /// bounds reach it and it is now stuck in the pusher. Only a rotating push skips `follow`
+    /// entities, because SV_PushMove names that move type only under QUAKE2.
+    func isPushed(
         _ check: EntityID, by pusher: EntityID, within minimum: SIMD3<Float>, _ maximum: SIMD3<Float>,
-        machine: VirtualMachine
+        rotating: Bool, machine: VirtualMachine
     ) throws(VirtualMachineError.Fault) -> Bool {
         let entities = machine.entities
         guard !entities.isFree(check) else { return false }
-        if [.push, MoveType.none, .noClip].contains(entities.moveType(check, fields)) { return false }
+        let moveType = entities.moveType(check, fields)
+        if [.push, MoveType.none, .noClip].contains(moveType) || (rotating && moveType == .follow) { return false }
         if entities.flags(check, fields).contains(.onGround) && entities[check, fields.groundEntity] == pusher {
             return true
         }

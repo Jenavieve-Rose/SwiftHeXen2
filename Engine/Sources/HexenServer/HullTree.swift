@@ -66,21 +66,25 @@ struct HullTree: Sendable {
         return HullTree(nodes: nodes, root: .node(0), clipMinimum: .zero)
     }
 
-    /// `SV_HullPointContents`: what fills `point`, starting the walk at `start`.
-    func contents(at point: SIMD3<Float>, from start: ClipChild) -> BSPContents {
+    /// `SV_HullPointContents`: what fills `point`, starting the walk at `start`. `nil` is a wrapped clip child,
+    /// which WORLD.C's `while (num >= 0)` returns as a negative number no contents rule names: not solid and
+    /// not empty, so a trace passes through it as through water (design doc D-26).
+    func contents(at point: SIMD3<Float>, from start: ClipChild) -> BSPContents? {
         var child = start
         while true {
             switch child {
             case .contents(let contents):
                 return contents
-            case .node(let index), .wrappedNode(let index):
+            case .wrappedNode:
+                return nil
+            case .node(let index):
                 let node = nodes[index]
                 child = node.child(onBackSide: node.plane.signedDistance(to: point) < 0)
             }
         }
     }
 
-    func contents(at point: SIMD3<Float>) -> BSPContents { contents(at: point, from: root) }
+    func contents(at point: SIMD3<Float>) -> BSPContents? { contents(at: point, from: root) }
 }
 
 /// The six hulls of every brush submodel of a map, sharing one copy of each tree.

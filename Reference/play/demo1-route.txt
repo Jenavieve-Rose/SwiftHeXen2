@@ -1,0 +1,15 @@
+# T6.5 and T6.6: the Paladin starts Blackmarsh (demo1), fights, dies and restarts the level, then
+# leaves for Barbican (demo2) along the waypoints of demo1-exit.route, under the floor with noclip.
+# Each line: host frames (0.05 s each) to run after the console text, a tab, then the text.
+40	playerclass 1; map demo1
+40	+forward
+20	+right
+40	-right; +attack
+20	-attack; -forward
+60	kill
+2	+jump
+80	-jump
+52	noclip; +movedown
+1	-movedown; +forward
+2000	route demo1-exit.route
+40	-forward

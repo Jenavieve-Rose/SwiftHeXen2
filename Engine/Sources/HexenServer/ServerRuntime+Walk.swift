@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake sv_phys.c (SV_Physics_Client, SV_CheckStuck, SV_CheckWater,
-// SV_WallFriction, SV_TryUnstick, SV_WalkMove).
+// Follows Raven's SV_PHYS.C (SV_Physics_Client, SV_FlyExtras, SV_CheckStuck, SV_CheckWater,
+// SV_WallFriction, SV_TryUnstick).
 import HexenAssets
 import HexenFoundation
 import HexenVM
@@ -28,9 +28,11 @@ extension ServerRuntime {
             try walkMove(entity, machine: &machine)
         case .toss, .bounce:
             try runToss(entity, machine: &machine)
-        case .fly:
+        case .fly, .swim:
             guard try runThink(entity, machine: &machine) else { return }
+            _ = checkWater(entity, machine: &machine)
             try flyMove(entity, time: Float(frameTime), machine: &machine)
+            flyExtras(entity, entities: &machine.entities)
         case .noClip:
             guard try runThink(entity, machine: &machine) else { return }
             machine.entities[entity, fields.origin] = CMath.multiplyAdd(
@@ -43,6 +45,30 @@ extension ServerRuntime {
         setTime(&machine)
         machine.globals[globals.selfEntity] = entity
         try run(machine.globals[globals.playerPostThink], machine: &machine)
+    }
+
+    /// `SV_FlyExtras`: a flying player stays on the ground for jumping and bobs gently while it holds its
+    /// height; climbing or sinking slows by a tenth each frame. Raven reads that tenth from `sv_player`, the
+    /// client whose move ran last, not from the entity flying.
+    private func flyExtras(_ entity: EntityID, entities: inout EntityStore) {
+        let hoverStep: Float = 0.4
+        var flags = entities.flags(entity, fields)
+        flags.insert(.onGround)
+        entities.setFlags(flags, of: entity, fields)
+        var climb = entities[entity, fields.velocity].z
+        if climb <= 6 && climb >= -6 {
+            climb += entities[entity, fields.hoverHeight]
+            if climb >= 6 {
+                entities[entity, fields.hoverHeight] = -hoverStep
+                climb += entities[entity, fields.hoverHeight]
+            } else if climb <= -6 {
+                entities[entity, fields.hoverHeight] = hoverStep
+                climb += entities[entity, fields.hoverHeight]
+            }
+        } else {
+            climb = Float(Double(climb) - Double(entities[currentPlayer, fields.velocity].z) * 0.1)
+        }
+        entities[entity, fields.velocity].z = climb
     }
 
     /// `SV_CheckStuck`: a player stuck in something goes back to its last good origin, or to

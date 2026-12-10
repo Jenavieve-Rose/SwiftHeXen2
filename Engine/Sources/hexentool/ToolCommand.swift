@@ -22,15 +22,14 @@ enum ToolCommand {
     /// `render` with the same options: plays a demo through the software renderer and writes the view's stages
     /// and the finished screen at each checkpoint for `Reference/verify_software.py`.
     case render(data: URL, options: ReplayCapture.Options)
-    /// `encounter --data <data1>`: the C reference's local-play encounter on `e1m1`, as a table.
-    case encounter(data: URL)
     /// `campaign --data <data1> [--game <folder>] --map <name>`: the C reference's campaign checkpoint of a level.
     case campaign(data: URL, game: String?, map: String)
     /// `benchmark --data <data1> [--demo demo1] [--repeats 3]`: timedemo frame times in both renderers (10.3).
     case benchmark(data: URL, demos: [String], repeats: Int)
-    /// `route --data <data1> --route <table> --out <folder>`: walks the route to `e1m2` and writes
-    /// `route.tsv` and `contacts.tsv` for `Reference/verify_encounter.py`.
-    case route(data: URL, route: URL, output: URL)
+    /// `play --data <data1> --steps <file> --out <folder>`: the C reference's `play` capture: plays the
+    /// steps (route tables are read beside them) and writes `play.tsv` and `contacts.tsv` for
+    /// `Reference/verify_play.py`.
+    case play(data: URL, steps: URL, output: URL)
     /// `mix --data <data1> --script <scene> --output <file>`: mixes a sound scene on `e1m1` into raw 16-bit
     /// stereo for `Reference/verify_mix.py`.
     case mix(data: URL, script: URL, output: URL)
@@ -46,10 +45,9 @@ enum ToolCommand {
                hexentool spawn --data <data1 folder> [--game <folder>] --map <name> [--class 1] [--skill 1] [--fields]
                hexentool replay --data <data1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
                hexentool render --data <data1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
-               hexentool encounter --data <data1 folder>
                hexentool campaign --data <data1 folder> [--game <folder>] --map <name>
                hexentool benchmark --data <data1 folder> [--demo demo1,demo2,demo3] [--repeats 3]
-               hexentool route --data <data1 folder> --route <route table> --out <folder>
+               hexentool play --data <data1 folder> --steps <play steps> --out <folder>
                hexentool mix --data <data1 folder> --script <scene> --output <file>
                hexentool save --data <data1 folder> --load <file.sav> --output <file.sav>
                hexentool netpeer --data <data1 folder>
@@ -97,15 +95,8 @@ enum ToolCommand {
         case "campaign":
             guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
             return .campaign(data: directory, game: options["--game"], map: map)
-        case "encounter":
-            return .encounter(data: directory)
-        case "route":
-            guard let route = options["--route"], let output = options["--out"] else {
-                throw UsageError(description: "--route and --out are required")
-            }
-            return .route(
-                data: directory, route: URL(filePath: route),
-                output: URL(filePath: output, directoryHint: .isDirectory))
+        case "play":
+            return try playCommand(data: directory, options: options)
         case "mix":
             guard let script = options["--script"], let output = options["--output"] else {
                 throw UsageError(description: "--script and --output are required")
@@ -137,28 +128,12 @@ enum ToolCommand {
         case .render(let data, let options):
             return Array(try RenderCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
         case .benchmark(let data, let demos, let repeats):
-            let assets = try GameAssets(directory: data)
-            return Array(
-                try MainActor.assumeIsolated {
-                    var table = Benchmark.header
-                    for demo in demos {
-                        for configuration in Self.benchmarkConfigurations(demo: demo, repeats: repeats) {
-                            table += try Benchmark(configuration: configuration).run(assets: assets)
-                        }
-                    }
-                    return table
-                }.utf8)
+            return Array(try Self.benchmarkTable(data: data, demos: demos, repeats: repeats).utf8)
         case .campaign(let data, let game, let map):
             let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
             return Array(try ScriptedPlay.campaign(assets: assets, map: map).utf8)
-        case .encounter(let data):
-            return Array(try ScriptedPlay.encounter(assets: GameAssets(directory: data)).utf8)
-        case .route(let data, let route, let output):
-            let legs = try ScriptedPlay.Waypoint.parse(String(contentsOf: route, encoding: .utf8))
-            let record = try ScriptedPlay.route(legs, assets: GameAssets(directory: data))
-            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-            try Data(record.table.utf8).write(to: output.appending(path: "route.tsv"))
-            try Data(record.contacts.utf8).write(to: output.appending(path: "contacts.tsv"))
+        case .play(let data, let steps, let output):
+            try Self.capturePlay(data: data, steps: steps, output: output)
             return []
         case .mix(let data, let script, let output):
             let text = try String(contentsOf: script, encoding: .utf8)
@@ -170,6 +145,40 @@ enum ToolCommand {
         case .netpeer(let data):
             try NetworkPeer.run(assets: GameAssets(directory: data))
         }
+    }
+
+    /// Every demo's timedemo frame times in each benchmark configuration, as one table.
+    private static func benchmarkTable(data: URL, demos: [String], repeats: Int) throws -> String {
+        let assets = try GameAssets(directory: data)
+        return try MainActor.assumeIsolated {
+            var table = Benchmark.header
+            for demo in demos {
+                for configuration in Self.benchmarkConfigurations(demo: demo, repeats: repeats) {
+                    table += try Benchmark(configuration: configuration).run(assets: assets)
+                }
+            }
+            return table
+        }
+    }
+
+    /// Plays the steps, with route tables read beside them, and writes `play.tsv` and `contacts.tsv`.
+    private static func capturePlay(data: URL, steps: URL, output: URL) throws {
+        let folder = steps.deletingLastPathComponent()
+        let record = try ScriptedPlay.play(
+            steps: String(contentsOf: steps, encoding: .utf8),
+            routes: { try String(contentsOf: folder.appending(path: $0), encoding: .utf8) },
+            assets: GameAssets(directory: data))
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        try Data(record.table.utf8).write(to: output.appending(path: "play.tsv"))
+        try Data(record.contacts.utf8).write(to: output.appending(path: "contacts.tsv"))
+    }
+
+    private static func playCommand(data directory: URL, options: [String: String]) throws -> ToolCommand {
+        guard let steps = options["--steps"], let output = options["--out"] else {
+            throw UsageError(description: "--steps and --out are required")
+        }
+        return .play(
+            data: directory, steps: URL(filePath: steps), output: URL(filePath: output, directoryHint: .isDirectory))
     }
 
     private static func replayOptions(_ options: [String: String], flags: Set<String>) throws -> ReplayCapture.Options {

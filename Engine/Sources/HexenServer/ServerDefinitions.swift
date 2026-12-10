@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Values follow id Software's WinQuake server.h (MOVETYPE_*, SOLID_*, DAMAGE_*, FL_*, EF_*) and
+// Values follow Raven's SERVER.H, which keeps WinQuake's server.h (MOVETYPE_*, SOLID_*, DAMAGE_*, FL_*, EF_*) and
 // world.h (MOVE_*).
 
 /// How an entity moves each frame (`movetype`).
@@ -15,6 +15,14 @@ public enum MoveType: Int32, Sendable {
     case noClip = 8
     case flyMissile = 9
     case bounce = 10
+    /// Bounces off walls at twice the speed, without gravity (SERVER.H).
+    case bounceMissile = 11
+    /// Declared but unused: HeXen II compiles its physics out, so it stops the level like an unknown type.
+    case follow = 12
+    /// A heavy object players push: monster physics (SERVER.H).
+    case pushPull = 13
+    /// Moves only through water, without gravity.
+    case swim = 14
 }
 
 /// How other entities collide with an entity (`solid`).
@@ -32,11 +40,12 @@ public enum SolidKind: Int32, Sendable {
     case phase = 5
 }
 
-/// Whether an entity can be hurt, and whether `aim` helps hit it (`takedamage`).
+/// Whether an entity can be hurt (`takedamage`). Raven renamed WinQuake's `DAMAGE_AIM` to
+/// `DAMAGE_YES`, which `aim` looks for, and the old `DAMAGE_YES` to `DAMAGE_NO_GRENADE`.
 enum DamageKind: Float {
     case no = 0
     case yes = 1
-    case aim = 2
+    case noGrenade = 2
 }
 
 /// Entity flags (`flags`).
@@ -57,6 +66,14 @@ public struct EntityFlags: OptionSet, Sendable, Hashable {
     public static let partialGround = EntityFlags(rawValue: 1024)
     public static let waterJump = EntityFlags(rawValue: 2048)
     public static let jumpReleased = EntityFlags(rawValue: 4096)
+    /// Moves along with a push-pull object's chain, turning with it (`FL_MOVECHAIN_ANGLE`, SERVER.H).
+    public static let moveChainAngle = EntityFlags(rawValue: 32768)
+    /// A flier that aims for its enemy's face, which makes `SV_movestep` walk it (`FL_HUNTFACE`).
+    public static let huntFace = EntityFlags(rawValue: 65536)
+    /// A flier or swimmer that keeps its height, which makes `SV_movestep` walk it (`FL_NOZ`).
+    public static let noZ = EntityFlags(rawValue: 131072)
+    /// `SV_StepDirection` leaves every trace in the `trace_*` globals (`FL_SET_TRACE`).
+    public static let setTrace = EntityFlags(rawValue: 262144)
 }
 
 /// What a trace collides with (`MOVE_NORMAL`, `MOVE_NOMONSTERS`, `MOVE_MISSILE`).

@@ -126,7 +126,7 @@ struct SaveAndResumeTests {
         let player = try BSPMap.Entity.blocks(in: file.entityText, file: "s0.sav")[2]
         let words = try #require(player.fields.first { $0.key == "origin" }).value.split(separator: " ")
         #expect(status.origin == SIMD3(words.map { CLocaleNumbers.float(String($0)) }))
-        #expect([status.health, status.shells, status.items] == [saved.health, saved.shells, saved.items])
+        #expect(status.health == saved.health && status.values == saved.values)
         try run(&second) { $0.client.isSignedOn }
         #expect(try #require(second.server).isPaused == false)
 

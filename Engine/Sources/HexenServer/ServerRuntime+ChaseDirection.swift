@@ -36,18 +36,31 @@ extension ServerRuntime {
         }
         // There is no direct path to the player, so pick another direction.
         if oldDirection != Self.noDirection, try step(oldDirection) { return }
+        try searchEveryDirection(
+            actor, distance: distance, oldDirection: oldDirection, turnaround: turnaround, machine: &machine)
+    }
+
+    /// The end of `SV_NewChaseDir`: every direction but straight back in a random order, then
+    /// straight back, and failing those the old direction on whatever ground there is.
+    private mutating func searchEveryDirection(
+        _ actor: EntityID, distance: Float, oldDirection: Float, turnaround: Float, machine: inout VirtualMachine
+    ) throws(VirtualMachineError.Fault) {
         // Randomly determine where to search.
         let sweep: [Float] =
             machine.random.next() & 1 != 0
             ? stride(from: 0, through: 315, by: 45).map(Float.init)
             : stride(from: 315, through: 0, by: -45).map(Float.init)
         for direction in sweep where direction != turnaround {
-            if try step(direction) { return }
+            if try stepDirection(actor, yaw: direction, distance: distance, machine: &machine) { return }
         }
-        if turnaround != Self.noDirection, try step(turnaround) { return }
+        if turnaround != Self.noDirection,
+            try stepDirection(actor, yaw: turnaround, distance: distance, machine: &machine)
+        {
+            return
+        }
         // Can't move: hold the old direction and, unless standing firmly, accept partial ground.
         machine.entities[actor, fields.idealYaw] = oldDirection
-        if try !hasGroundBelow(actor, machine: machine) {  // `SV_FixCheckBottom`.
+        if try !hasGroundBelow(actor, machine: &machine) {  // `SV_FixCheckBottom`.
             var flags = machine.entities.flags(actor, fields)
             flags.insert(.partialGround)
             machine.entities.setFlags(flags, of: actor, fields)

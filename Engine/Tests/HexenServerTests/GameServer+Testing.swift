@@ -75,3 +75,10 @@ extension GameServer {
         try runtime.link(entity, touchingTriggers: true, machine: &machine)
     }
 }
+
+extension GameServer {
+    /// `SV_Impact` (SV_PHYS.C): `first` ran into `second`, and both touch functions run.
+    mutating func impact(_ first: EntityID, _ second: EntityID) throws {
+        try runtime.impact(first, second, machine: &machine)
+    }
+}

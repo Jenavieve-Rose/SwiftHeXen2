@@ -21,6 +21,17 @@ extension GameServer {
         return value
     }
 
+    /// An entity's number or vector field by name, as the C capture reads `entvars_t`; zero when the
+    /// program has no such field.
+    public func entityValue(_ name: String, of entity: EntityID) -> SIMD3<Float> {
+        guard let definition = machine.program.fieldDefinition(named: name) else { return .zero }
+        switch machine.entities.value(of: definition, for: entity) {
+        case .float(let value): return SIMD3(value, 0, 0)
+        case .vector(let value): return value
+        default: return .zero
+        }
+    }
+
     /// Puts an entity at the centre of another's bounds and links it with `SV_LinkEdict(entity, true)`, so it
     /// touches every trigger there: a secret, a rune or a level's exit.
     public mutating func move(_ entity: EntityID, toCentreOf target: EntityID) throws(VirtualMachineError) {

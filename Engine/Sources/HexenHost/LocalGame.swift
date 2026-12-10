@@ -35,10 +35,13 @@ struct LocalGame: HostFrameRunner, Sendable {
     var impulse: UInt8 = 0
     /// Mouse look was held last frame (for `lookspring`).
     var wasMouseLooking = false
-    /// `host_frametime` when a level spawned this frame: `SV_SpawnServer` sets it to 0.1.
-    var frameTimeOverride: Double?
+    /// `host_frametime` when a level spawned this frame: `SV_SpawnServer` sets it to 0.1. The host
+    /// takes it after the stage that set it.
+    var replacedFrameDuration: Double?
     var isMenuOpen = false
     var recordsPlayerTouches = false
+    /// The levels of the current hub and the carried players (the `.gip` files, held in memory).
+    var hub = HubState()
     var latestRenderFrame: RenderFrame?
     var lastError: String?
     var consoleOutput = ""
@@ -77,7 +80,6 @@ struct LocalGame: HostFrameRunner, Sendable {
             // Single player stops while the keys go to a menu or the console (Host_ServerFrame).
             isMenuOpen = controls.keyDestination != .game
             client.isConsoleOpen = controls.keyDestination == .console
-            frameTimeOverride = nil
             realTime = controls.realTime
             network.time = realTime
             client.startFrame()  // rand() at the top of `_Host_Frame`.
@@ -91,7 +93,12 @@ struct LocalGame: HostFrameRunner, Sendable {
     }
 
     private func frameTime(_ controls: HostControls) -> Double {
-        frameTimeOverride ?? controls.frameDuration
+        controls.frameDuration
+    }
+
+    mutating func takeReplacedFrameDuration() -> Double? {
+        defer { replacedFrameDuration = nil }
+        return replacedFrameDuration
     }
 
     /// `CL_SendCmd`: the move once signed on, then any reliable text the far end is ready for.
@@ -175,12 +182,23 @@ struct LocalGame: HostFrameRunner, Sendable {
     /// `SCR_UpdateScreen`: entities are relinked and the view, with its pitch drift, is placed.
     private mutating func updateScreen(controls: HostControls) {
         guard connection != nil else { return }
+        client.viewModelSettings = Self.viewModelSettings(controls.variables)
         do {
             latestRenderFrame = try client.makeFrame(
                 delta: frameTime(controls), pitchDrift: MoveSettings(controls.variables))
         } catch {
             fail("SCR_UpdateScreen: \(error)")
         }
+    }
+
+    /// What `R_DrawViewModel` reads from the console.
+    static func viewModelSettings(_ variables: ConsoleVariables) -> ViewModelSettings {
+        var settings = ViewModelSettings()
+        settings.drawsViewModel = variables.number(.drawViewModel) != 0
+        settings.isChasing = variables.number(.chaseCamera) != 0
+        settings.fieldOfView = variables.number(.fieldOfView)
+        settings.ambientLight = Int(variables.number(.ambientLight))
+        return settings
     }
 
     /// `Host_Error`: the game stops, the server shuts down and the console says why.

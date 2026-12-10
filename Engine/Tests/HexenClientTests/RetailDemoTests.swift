@@ -21,9 +21,9 @@ struct RetailDemoTests {
     /// Host frames at 60 a second match the C engine's replay of the same files (`Reference/verify_replay.py`
     /// compares every record's host frame). A timedemo reads one record a frame.
     static let expectations = [
-        Expectation(demo: "paladin-demo1", map: "maps/demo1.bsp", hostFrames: 1285, timedemoFrames: 500),
-        Expectation(demo: "crusader-village1", map: "maps/village1.bsp", hostFrames: 1285, timedemoFrames: 571),
-        Expectation(demo: "paladin-rider1a", map: "maps/rider1a.bsp", hostFrames: 1285, timedemoFrames: 579),
+        Expectation(demo: "paladin-demo1", map: "maps/demo1.bsp", hostFrames: 1285, timedemoFrames: 494),
+        Expectation(demo: "crusader-village1", map: "maps/village1.bsp", hostFrames: 1807, timedemoFrames: 740),
+        Expectation(demo: "paladin-rider1a", map: "maps/rider1a.bsp", hostFrames: 1285, timedemoFrames: 599),
     ]
 
     private let assets: GameAssets

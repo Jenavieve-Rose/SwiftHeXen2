@@ -14,10 +14,15 @@ public protocol HostFrameRunner {
 
     /// What the menus and console need to know of the game.
     var menuContext: MenuContext { get }
+
+    /// The `host_frametime` a stage set in place of the clock's (`SV_SpawnServer` sets 0.1), once:
+    /// the rest of the frame, its ticks included, runs on it.
+    mutating func takeReplacedFrameDuration() -> Double?
 }
 
 extension HostFrameRunner {
     public var menuContext: MenuContext { MenuContext() }
+    public mutating func takeReplacedFrameDuration() -> Double? { nil }
 }
 
 /// What a stage may use of the host: the buttons, which reading clears, the console variables,

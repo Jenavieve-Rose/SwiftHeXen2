@@ -34,7 +34,7 @@ from run import capture, data_directory, original_program, stage_run_directory
 PROJECT = HERE.parent
 DEMOS = ('paladin-demo1', 'crusader-village1', 'paladin-rider1a')
 MODES = (('playdemo', {}, []), ('timedemo', {'HEXEN2_REFERENCE_TIMEDEMO': '1'}, ['--timedemo']))
-# Every 20 host frames while each demo plays: the shortest runs about 1,290 frames at normal pace and 500
+# Every 20 host frames while each demo plays: the shortest runs about 1,290 frames at normal pace and 494
 # as a timedemo (a frame per record).
 CHECKPOINTS = {'playdemo': tuple(range(20, 1281, 20)), 'timedemo': tuple(range(20, 481, 20))}
 PINS = HERE / 'demos/pins.tsv'

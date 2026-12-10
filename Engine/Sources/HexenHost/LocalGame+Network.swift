@@ -95,6 +95,8 @@ extension LocalGame {
             try? remote.sendUnreliable([ClientCommand.disconnect.rawValue])
             remote.close()
         }
+        // CL_Disconnect forgets the hub when it was connected (CL_RemoveGIPFiles).
+        if connection != nil { hub.removeAll() }
         connection = nil
         shutDownServer()
         client.connect()

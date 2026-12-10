@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake sv_phys.c (SV_WalkMove, SV_Physics_Noclip, SV_Physics_Toss,
-// SV_Physics_Step, SV_CheckWaterTransition).
+// Follows Raven's SV_PHYS.C (SV_WalkMove, SV_Physics_Noclip, SV_Physics_Toss, SV_Physics_Step,
+// SV_CheckWaterTransition).
 import HexenAssets
 import HexenFoundation
 import HexenVM
@@ -79,24 +79,29 @@ extension ServerRuntime {
         try link(entity, touchingTriggers: false, machine: &machine)
     }
 
-    /// `SV_Physics_Toss`: grenades, gibs and other thrown things, including fly and bounce.
+    /// `SV_Physics_Toss`: grenades, gibs and other thrown things, including fly, swim and the two bounces.
+    /// A bouncing missile bounces at twice the speed and never comes to rest; a phased one that hits a
+    /// monster or a walking player keeps its velocity.
     mutating func runToss(_ entity: EntityID, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         guard try runThink(entity, machine: &machine) else { return }
         guard !machine.entities.flags(entity, fields).contains(.onGround) else { return }  // At rest.
         checkVelocity(entity, machine: &machine)
         let moveType = machine.entities.moveType(entity, fields)
-        if moveType != .fly && moveType != .flyMissile { addGravity(entity, machine: &machine) }
+        if ![.fly, .bounceMissile, .flyMissile, .swim].contains(moveType) { addGravity(entity, machine: &machine) }
         let scale = Float(frameTime)
         machine.entities[entity, fields.angles] = CMath.multiplyAdd(
             machine.entities[entity, fields.angles], scale, machine.entities[entity, fields.angularVelocity])
         let trace = try pushEntity(entity, by: machine.entities[entity, fields.velocity] * scale, machine: &machine)
-        guard trace.fraction != 1, !machine.entities.isFree(entity) else { return }
-        let backoff: Float = moveType == .bounce ? 1.5 : 1
+        guard trace.fraction != 1, !machine.entities.isFree(entity),
+            let backoff = tossBackoff(entity, moveType: moveType, hit: trace.entity, entities: machine.entities)
+        else { return }
         let velocity = Self.clipVelocity(
             machine.entities[entity, fields.velocity], normal: trace.planeNormal, overbounce: backoff)
         machine.entities[entity, fields.velocity] = velocity
         // Stop if on the ground.
-        if Double(trace.planeNormal.z) > Self.floorNormal && (velocity.z < 60 || moveType != .bounce) {
+        if Double(trace.planeNormal.z) > Self.floorNormal && moveType != .bounceMissile
+            && (velocity.z < 60 || moveType != .bounce)
+        {
             var flags = machine.entities.flags(entity, fields)
             flags.insert(.onGround)
             machine.entities.setFlags(flags, of: entity, fields)
@@ -107,22 +112,36 @@ extension ServerRuntime {
         try checkWaterTransition(entity, machine: &machine)
     }
 
-    /// `SV_Physics_Step`: monsters fall under gravity until they land, then move only by their
-    /// own thinks.
+    /// How hard a tossed entity bounces off what it hit: 1.5 for `MOVETYPE_BOUNCE`, 2 for a
+    /// bouncing missile and 1 for the rest. `nil` when a phasing missile passes through a monster
+    /// or walker instead.
+    private func tossBackoff(
+        _ entity: EntityID, moveType: MoveType?, hit: EntityID?, entities: EntityStore
+    ) -> Float? {
+        switch moveType {
+        case .bounce: return 1.5
+        case .bounceMissile:
+            let hit = hit ?? .world
+            if entities.solid(entity, fields) == .phase
+                && (entities.flags(hit, fields).contains(.monster) || entities.moveType(hit, fields) == .walk)
+            {
+                return nil
+            }
+            return 2
+        default: return 1
+        }
+    }
+
+    /// `SV_Physics_Step`: monsters and push-pull objects fall under gravity until they land, then move
+    /// only by their own thinks. Raven's landing sound tests `!flags & FL_MONSTER`, which is never true,
+    /// so it never plays.
     mutating func runStep(_ entity: EntityID, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
         // Freefall when not on the ground and not flying or swimming.
         if machine.entities.flags(entity, fields).isDisjoint(with: [.onGround, .fly, .swim]) {
-            let landsHard =
-                Double(machine.entities[entity, fields.velocity].z) < Double(settings[.gravity]) * -0.1
             addGravity(entity, machine: &machine)
             checkVelocity(entity, machine: &machine)
             try flyMove(entity, time: Float(frameTime), machine: &machine)
             try link(entity, touchingTriggers: true, machine: &machine)
-            if machine.entities.flags(entity, fields).contains(.onGround) && landsHard {
-                try startSound(
-                    on: entity, channel: 0, sample: "demon/dland2.wav", volume: 255, attenuation: 1,
-                    in: machine.entities)
-            }
         }
         _ = try runThink(entity, machine: &machine)
         try checkWaterTransition(entity, machine: &machine)
@@ -145,7 +164,7 @@ extension ServerRuntime {
         let wasInWater = machine.entities[entity, fields.waterType] != empty
         if isInWater != wasInWater {
             try startSound(
-                on: entity, channel: 0, sample: "misc/h2ohit1.wav", volume: 255, attenuation: 1, in: machine.entities)
+                on: entity, channel: 0, sample: "misc/hith2o.wav", volume: 255, attenuation: 1, in: machine.entities)
         }
         machine.entities[entity, fields.waterType] = isInWater ? contentsValue : empty
         machine.entities[entity, fields.waterLevel] = isInWater ? 1 : contentsValue

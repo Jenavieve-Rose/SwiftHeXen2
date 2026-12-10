@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake pr_cmds.c (WriteDest, PF_WriteByte … PF_WriteEntity) and
-// common.c (MSG_Write*). Each value arrives as a float and is converted to `int` as C passes it.
+// Follows Raven's Pr_cmds.c (WriteDest, PF_WriteByte … PF_WriteEntity) and COMMON.C
+// (MSG_Write*). Each value arrives as a float and is converted to `int` as C passes it.
 import HexenFoundation
 import HexenVM
 
@@ -20,7 +20,11 @@ extension ServerRuntime {
     /// PF_WriteByte, PF_WriteChar, PF_WriteShort, PF_WriteLong, PF_WriteCoord, PF_WriteAngle,
     /// PF_WriteString and PF_WriteEntity.
     mutating func write(_ builtin: Builtin, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
-        let bytes = try encode(builtin, machine: machine)
+        try writeToDestination(try encode(builtin, machine: machine), machine: machine)
+    }
+
+    /// `WriteDest`: adds bytes to the message the first argument names.
+    mutating func writeToDestination(_ bytes: [UInt8], machine: VirtualMachine) throws(VirtualMachineError.Fault) {
         let destination = machine.globals.argument(0, as: Float.self).truncatedToInt32
         switch WriteDestination(rawValue: destination) {
         case .broadcast: datagram.writeBytes(bytes)

@@ -20,8 +20,8 @@ struct RetailServer {
     /// Reliable and unreliable messages the client end has received, oldest first.
     var received: [ChannelMessage] = []
 
-    init(level: String = "e1m1") throws {
-        assets = try GameAssets(directory: try #require(SeededQuakeData.directory))
+    init(level: String = "demo1") throws {
+        assets = try GameAssets(directory: try #require(RetailData.directory))
         let file = try assets.files.file("progs.dat")
         program = try HexenProgram(data: file.contents, file: file.path)
         server = try GameServer(
@@ -29,7 +29,7 @@ struct RetailServer {
             consoleVariables: [:], random: HexenRandomGenerator())
     }
 
-    /// Runs one 1/60 second frame and collects what the client end received.
+    /// Runs one 20 Hz tick (`HX_FRAME_TIME`) and collects what the client end received.
     mutating func frame(sending commands: [String] = [], runsWorld: Bool = true) throws {
         for command in commands {
             var message = NetworkMessageWriter()
@@ -37,15 +37,15 @@ struct RetailServer {
             message.writeString(bytes: Array(command.utf8))
             try network.loopback?.sendReliable(message.bytes, from: .client)
         }
-        try server.runFrame(frameTime: Double(Float(1.0 / 60)), network: &network, runsWorld: runsWorld)
+        try server.runFrame(frameTime: 0.05, network: &network, runsWorld: runsWorld)
         while let message = network.loopback?.receive(at: .client) { received.append(message) }
     }
 
-    /// The sign-on exchange a WinQuake client makes, one stage per frame.
+    /// The sign-on exchange a HeXen II client makes as the Paladin, one stage per frame (CL_SignonReply).
     mutating func signOn() throws {
         try frame()
         try frame(sending: ["prespawn"])
-        try frame(sending: ["name \"player\"\n", "color 0 0\n", "spawn "])
+        try frame(sending: ["name \"player\"\n", "playerclass 1\n", "color 0 0\n", "spawn "])
         try frame(sending: ["begin"])
     }
 }
