@@ -1,148 +1,127 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Scores and level-end screens follow id Software's WinQuake sbar.c (Sbar_SortFrags, Sbar_ColorForMap,
-// Sbar_DrawFrags, Sbar_DeathmatchOverlay, Sbar_IntermissionNumber, Sbar_IntermissionOverlay,
-// Sbar_FinaleOverlay).
+// The overlays `+showdm` and `dm_mode` bring up follow Raven's Sbar.c (Sbar_SortFrags, FindColor,
+// Sbar_DeathmatchOverlay, Sbar_NormalOverlay, Sbar_SmallDeathmatchOverlay, FindName) and Menu.c's helpers.
 import Foundation
 import HexenAssets
 import HexenClient
 import HexenFoundation
 
 extension StatusBar {
-    /// Sbar_SortFrags: players with names, most frags first; a bubble sort, so ties keep slot order.
-    static func rankedPlayers(_ scores: [PlayerScore]) -> [Int] {
-        var order = scores.indices.filter { !scores[$0].name.isEmpty }
+    /// `GAME_DEATHMATCH`.
+    static let deathmatch = 1
+    /// Glyphs: the king of the hill's crown and the arrow at your own row.
+    private static let crownGlyph = 130
+    private static let ownRowGlyph = 12
+
+    /// SB_Draw's last step: with `+showdm` the scores in deathmatch, otherwise the puzzle pieces; without it, the
+    /// small scores in deathmatch when `dm_mode` is set.
+    mutating func drawScoreOverlays(into screen: inout IndexedFramebuffer) {
+        if hud.statusBar.showsScores {
+            if hud.gameType == Self.deathmatch {
+                drawDeathmatchOverlay(into: &screen)
+            } else {
+                drawPuzzleOverlay(into: &screen)
+            }
+        } else if hud.gameType == Self.deathmatch, hud.deathmatchMode != 0 {
+            drawSmallDeathmatchOverlay(into: &screen)
+        }
+    }
+
+    /// Sbar_SortFrags: the named players, most frags first, by a bubble sort that keeps ties in slot order.
+    var sortedPlayers: [Int] {
+        var order = hud.scores.indices.filter { !hud.scores[$0].name.isEmpty }
         for pass in 0..<order.count {
-            for index in 0..<max(0, order.count - 1 - pass)
-            where scores[order[index]].frags < scores[order[index + 1]].frags {
+            for index in 0..<max(order.count - 1 - pass, 0)
+            where hud.scores[order[index]].frags < hud.scores[order[index + 1]].frags {
                 order.swapAt(index, index + 1)
             }
         }
         return order
     }
 
-    /// Sbar_ColorForMap: a colour row's brightest-but-one entry.
-    static func swatch(_ row: Int) -> UInt8 { UInt8(truncatingIfNeeded: row + 8) }
-
-    static func fragText(_ frags: Int) -> [UInt8] {
-        Array(String(format: "%3i", Int32(truncatingIfNeeded: frags)).utf8)
+    /// FindColor: a player's top and bottom colours through their class's translation; 0 and 0 before the
+    /// class is known, and 0 where C would leave the colour unset.
+    func scoreColors(_ slot: Int) -> (top: UInt8, bottom: UInt8) {
+        let score = hud.scores[slot]
+        guard let playerClass = PlayerClass(rawValue: score.playerClass),
+            let colors = texts.playerColors?.scoreboardColors(
+                for: playerClass, top: (score.colors & 0xF0) >> 4, bottom: score.colors & 15)
+        else { return (0, 0) }
+        return colors
     }
 
-    /// Sbar_DrawFrags: the top four players' colours and frags beside the inventory.
-    func drawFrags(into screen: inout IndexedFramebuffer) {
-        var x = 23
-        let y = screenHeight - Self.height - 23
-        let offset = (screenWidth - 320) >> 1
-        for slot in Self.rankedPlayers(hud.scores).prefix(4) {
-            let score = hud.scores[slot]
-            screen.fill(x: x * 8 + 10 + offset, y: y, width: 28, height: 4, color: Self.swatch(score.colors & 0xF0))
-            screen.fill(
-                x: x * 8 + 10 + offset, y: y + 4, width: 28, height: 3, color: Self.swatch((score.colors & 15) << 4))
-            for (offset, character) in Self.fragText(score.frags).prefix(3).enumerated() {
-                drawCharacter(character, x: (x + 1 + offset) * 8, y: -24, into: &screen)
+    /// Sbar_DeathmatchOverlay (also the deathmatch intermission): `title8`, then a row per player from y 62.
+    mutating func drawDeathmatchOverlay(into screen: inout IndexedFramebuffer) {
+        if let title = pictures.picture(at: "gfx/menu/title8.lmp") {
+            screen.drawMaskedPicture(title, x: (320 - title.width) / 2 + left, y: 0)
+        }
+        let x = 80 + left
+        var y = 62
+        for slot in sortedPlayers {
+            guard y + 10 < screenHeight else { break }
+            let (topColor, bottomColor) = scoreColors(slot)
+            screen.fill(x: x, y: y, width: 40, height: 4, color: topColor)
+            screen.fill(x: x, y: y + 4, width: 40, height: 4, color: bottomColor)
+            if slot == hud.kingOfHill { drawGlyph(Self.crownGlyph, x: x - 12, y: y - 1, into: &screen) }
+            for (index, character) in Self.frags(hud.scores[slot].frags).enumerated() {
+                drawGlyph(Int(character), x: x + 8 + index * 8, y: y - 1, into: &screen)
             }
-            if slot == hud.viewEntity - 1 {
-                drawCharacter(16, x: x * 8 + 2, y: -24, into: &screen)
-                drawCharacter(17, x: (x + 4) * 8 - 4, y: -24, into: &screen)
-            }
-            x += 4
-        }
-    }
-
-    /// Sbar_IntermissionOverlay: the level-completed screen with time, secrets and kills.
-    func drawIntermission(into screen: inout IndexedFramebuffer) {
-        if hud.gameType == Self.deathmatch {
-            return Self.drawRankings(pictures: pictures, hud: hud, into: &screen)
-        }
-        if let complete = pictures.loadedPicture(at: "gfx/complete.lmp") { screen.drawPicture(complete, x: 64, y: 24) }
-        if let inter = pictures.loadedPicture(at: "gfx/inter.lmp") { screen.drawMaskedPicture(inter, x: 0, y: 56) }
-        let completed = Int(Int32(saturating: hud.completedTime))
-        let minutes = completed / 60
-        let seconds = completed - minutes * 60
-        drawLargeNumber(minutes, x: 160, y: 64, into: &screen)
-        drawLarge("num_colon", x: 234, y: 64, into: &screen)
-        drawLarge("num_\(seconds / 10)", x: 246, y: 64, into: &screen)
-        drawLarge("num_\(seconds % 10)", x: 266, y: 64, into: &screen)
-        drawLargeNumber(hud.stats[.secrets], x: 160, y: 104, into: &screen)
-        drawLarge("num_slash", x: 232, y: 104, into: &screen)
-        drawLargeNumber(hud.stats[.totalSecrets], x: 240, y: 104, into: &screen)
-        drawLargeNumber(hud.stats[.monsters], x: 160, y: 144, into: &screen)
-        drawLarge("num_slash", x: 232, y: 144, into: &screen)
-        drawLargeNumber(hud.stats[.totalMonsters], x: 240, y: 144, into: &screen)
-    }
-
-    /// Sbar_FinaleOverlay: the episode-end banner.
-    func drawFinale(into screen: inout IndexedFramebuffer) {
-        guard let finale = pictures.loadedPicture(at: "gfx/finale.lmp") else { return }
-        screen.drawMaskedPicture(finale, x: (screen.canvasWidth - finale.width) / 2, y: 16)
-    }
-
-    // Sbar_IntermissionNumber: like Sbar_DrawNum, at screen coordinates.
-    private func drawLargeNumber(_ number: Int, x: Int, y: Int, into screen: inout IndexedFramebuffer) {
-        let text = Array(String(Int32(truncatingIfNeeded: number)).utf8)
-        var column = x + max(0, 3 - text.count) * 24
-        for character in text.suffix(3) {
-            let name = character == UInt8(ascii: "-") ? "minus" : String(UnicodeScalar(character))
-            drawLarge("num_" + name, x: column, y: y, into: &screen)
-            column += 24
-        }
-    }
-
-    private func drawLarge(_ name: String, x: Int, y: Int, into screen: inout IndexedFramebuffer) {
-        guard let image = pictures.wadPicture(name) else { return }
-        screen.drawMaskedPicture(image, x: x, y: y)
-    }
-}
-
-extension StatusBar {
-    /// Sbar_DeathmatchOverlay: the ranking picture and every player's colours, frags and name.
-    static func drawRankings(pictures: PictureLibrary, hud: HUDState, into screen: inout IndexedFramebuffer) {
-        let offset = (screen.canvasWidth - 320) >> 1
-        if let ranking = pictures.loadedPicture(at: "gfx/ranking.lmp") {
-            screen.drawPicture(ranking, x: (320 - ranking.width) / 2 + offset, y: 8)
-        }
-        let x = 80 + offset
-        var y = 40
-        for slot in StatusBar.rankedPlayers(hud.scores) {
-            let score = hud.scores[slot]
-            screen.fill(x: x, y: y, width: 40, height: 4, color: StatusBar.swatch(score.colors & 0xF0))
-            screen.fill(x: x, y: y + 4, width: 40, height: 4, color: StatusBar.swatch((score.colors & 15) << 4))
-            for (offset, character) in StatusBar.fragText(score.frags).prefix(3).enumerated() {
-                screen.drawCharacter(character, x: x + 8 * (offset + 1), y: y, sheet: pictures.characters)
-            }
-            if slot == hud.viewEntity - 1 { screen.drawCharacter(12, x: x - 8, y: y, sheet: pictures.characters) }
-            let name = score.name.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }
-            screen.drawString(name, x: x + 64, y: y, sheet: pictures.characters)
+            if slot == hud.viewEntity - 1 { drawGlyph(Self.ownRowGlyph, x: x - 8, y: y - 1, into: &screen) }
+            screen.drawString(Self.bytes(hud.scores[slot].name), x: x + 64, y: y, sheet: pictures.characters)
             y += 10
         }
     }
-}
 
-extension StatusBar {
-    /// Sbar_MiniDeathmatchOverlay: on a screen 512 or more wide, the players nearest in rank to this one,
-    /// right of the bar.
-    func drawMiniDeathmatchOverlay(into screen: inout IndexedFramebuffer) {
-        guard screenWidth >= 512, lines > 0 else { return }
-        let ranked = Self.rankedPlayers(hud.scores)
-        let shown = lines / 8
-        guard shown >= 3 else { return }
-        var first = ranked.firstIndex(of: hud.viewEntity - 1).map { $0 - shown / 2 } ?? 0
-        first = max(0, min(first, ranked.count - shown))
-        let x = 324
-        var y = screenHeight - lines
-        for slot in ranked.dropFirst(first) where y < screenHeight - 8 {
-            let score = hud.scores[slot]
-            screen.fill(x: x, y: y + 1, width: 40, height: 3, color: Self.swatch(score.colors & 0xF0))
-            screen.fill(x: x, y: y + 4, width: 40, height: 4, color: Self.swatch((score.colors & 15) << 4))
-            for (offset, character) in Self.fragText(score.frags).prefix(3).enumerated() {
-                screen.drawCharacter(character, x: x + 8 * (offset + 1), y: y, sheet: pictures.characters)
+    /// Sbar_SmallDeathmatchOverlay: `dm_mode` 1 lists eight players down the left from y 46; 2 lists four along
+    /// the bar's top, only while the bar is at its top height. Your own row is in the second glyph set.
+    mutating func drawSmallDeathmatchOverlay(into screen: inout IndexedFramebuffer) {
+        let isAlongBar = hud.deathmatchMode == 2
+        if isAlongBar, motion.barHeight != StatusBarControls.topHeight { return }
+        // C leaves `y` unset for any other mode; the port starts it as mode 1 does.
+        var y = isAlongBar ? screenHeight - Int(StatusBarControls.topHeight) : 46
+        for slot in sortedPlayers.prefix(isAlongBar ? 4 : 8) {
+            let (topColor, bottomColor) = scoreColors(slot)
+            screen.fill(x: 10, y: y, width: 28, height: 4, color: topColor)
+            screen.fill(x: 10, y: y + 4, width: 28, height: 4, color: bottomColor)
+            let offset = slot == hud.viewEntity - 1 ? 256 : 0
+            for (index, character) in Self.frags(hud.scores[slot].frags).enumerated() {
+                drawGlyph(Int(character) + offset, x: 12 + index * 8, y: y - 1, into: &screen)
             }
-            if slot == hud.viewEntity - 1 {
-                screen.drawCharacter(16, x: x, y: y, sheet: pictures.characters)
-                screen.drawCharacter(17, x: x + 32, y: y, sheet: pictures.characters)
-            }
-            let name = score.name.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) }
-            screen.drawString(name, x: x + 48, y: y, sheet: pictures.characters)
-            y += 8
+            if slot == hud.kingOfHill { drawGlyph(Self.crownGlyph, x: 40, y: y - 1, into: &screen) }
+            y += 10
         }
+    }
+
+    /// Sbar_NormalOverlay: the puzzle pieces held, four down the left with their names beside them and the rest
+    /// down the right with their names under them, 32 rows apart from y 40.
+    mutating func drawPuzzleOverlay(into screen: inout IndexedFramebuffer) {
+        var y = 40
+        for (index, piece) in hud.status.puzzlePieces.filter({ !$0.isEmpty }).enumerated() {
+            if index == 4 { y = 40 }
+            let name = Self.bytes(texts.puzzleNames?.displayName(of: piece) ?? PuzzleNames.unknownName)
+            let image = pictures.picture(at: "gfx/puzzle/\(piece).lmp")
+            if index < 4 {
+                if let image { screen.drawPicture(image, x: 10 + left, y: y) }
+                printWhite(name, x: 45 + left, y: y, into: &screen)
+            } else {
+                if let image { screen.drawPicture(image, x: 278 + left, y: y) }
+                printWhite(name, x: 278 - 3 - name.count * 8 + left, y: 18 + y, into: &screen)
+            }
+            y += 32
+        }
+    }
+
+    /// `sprintf ("%3i")` of a frag count, as bytes.
+    private static func frags(_ count: Int) -> [UInt8] {
+        Array(String(format: "%3i", Int32(truncatingIfNeeded: count)).utf8.prefix(3))
+    }
+
+    /// M_PrintWhite: each byte as its own glyph, unsigned.
+    private func printWhite(_ text: [UInt8], x: Int, y: Int, into screen: inout IndexedFramebuffer) {
+        for (index, character) in text.enumerated() { drawGlyph(Int(character), x: x + index * 8, y: y, into: &screen) }
+    }
+
+    private func drawGlyph(_ glyph: Int, x: Int, y: Int, into screen: inout IndexedFramebuffer) {
+        screen.drawGlyph(glyph, x: x, y: y, sheet: pictures.characters)
     }
 }

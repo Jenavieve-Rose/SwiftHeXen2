@@ -41,7 +41,9 @@ extension GameClient {
         case .reference(let frame, let sequence): try receiveReference(frame: frame, sequence: sequence)
         case .clearEdicts(let entities): try clearEdicts(entities)
         case .entityUpdate(let update): try applyUpdate(update)
-        case .updateInventory(let update): state.status.apply(update)
+        case .updateInventory(let update):
+            state.status.apply(update)
+            if update.changes.fields.contains(where: \.changesInventory) { inventoryCountsChanged() }
         default: try applyEffectOrScreen(message)
         }
     }
@@ -64,12 +66,14 @@ extension GameClient {
         case .midiName(let name): state.midiName = name
         case .intermission(let screen):
             state.intermission = screen
-            state.completedTime = state.time
+            // `cl.completed_time` is an int (client.h): the time is latched in whole seconds.
+            state.completedTime = Double(Int32(saturating: state.time))
         case .setViewFlags(let flags): state.viewWeapon.drawFlags.insert(flags)
         case .clearViewFlags(let flags): state.viewWeapon.drawFlags.remove(flags)
         case .setViewTint(let shade): state.viewWeapon.colorShade = shade
         case .plaque(let string): state.plaque = string
-        default: preconditionFailure("unhandled server message \(message)")
+        // CL_ParseServerMessage: "Illegible server message" ends the connection (cl_parse.c).
+        default: throw ProtocolViolation("Illegible server message \(message)")
         }
     }
 

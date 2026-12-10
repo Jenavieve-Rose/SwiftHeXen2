@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake menu.c: the main, single player, load, save, multiplayer, options, keys,
-// help and quit menus (M_Menu_*_f, M_*_Key). The network menus wait for Phase 9; until then the
-// multiplayer menu says "No Communications Available", as WinQuake does without a network driver.
+// Follows Raven's HeXen II Menu.c (m_state, M_Keydown, the M_Menu_*_f functions and each menu's cursor). The
+// multiplayer menu's network pages wait for Phase 9; until then it says "No Communications Available", as
+// HeXen II does without a network driver.
+import HexenAssets
 import HexenCommands
 
 /// What the menus need to know of the game.
@@ -18,52 +19,83 @@ public struct MenuContext: Sendable {
     public var isConsoleForcedUp = false
     /// Which video menu Options opens: the software renderer's modes or the Metal renderer's settings.
     public var videoMenu = VideoMenuKind.software
+    /// The mission pack's levels are installed: NEW MISSION and the Demoness need them (design doc D-33).
+    public var hasMissionPack = false
+    /// `cl.intermission == 12`: the mission pack's opening text is up, and any key starts `keep1` (KEYS.C).
+    public var isShowingMissionPackIntro = false
+    /// `in_mlook.state & 1`, which the options menu shows and toggles.
+    public var isMouseLooking = false
+    /// `host_time`, which stamps the multiplayer menu's message.
+    public var hostTime = 0.0
 
     public init(
         isConnected: Bool = false, isServerActive: Bool = false, canSave: Bool = false, saves: SaveDirectory? = nil,
-        isConsoleForcedUp: Bool = false, videoMenu: VideoMenuKind = .software
+        isConsoleForcedUp: Bool = false, videoMenu: VideoMenuKind = .software, hasMissionPack: Bool = false,
+        isShowingMissionPackIntro: Bool = false
     ) {
+        self.isShowingMissionPackIntro = isShowingMissionPackIntro
         self.videoMenu = videoMenu
         self.isConnected = isConnected
         self.isConsoleForcedUp = isConsoleForcedUp
         self.isServerActive = isServerActive
         self.canSave = canSave
         self.saves = saves
+        self.hasMissionPack = hasMissionPack
     }
 }
 
 /// The menu state (`m_state` and each menu's cursor) and what a key does to it.
 struct MenuSystem: Sendable {
     enum Page: Sendable, Equatable {
-        case main, singlePlayer, load, save, multiplayer, options, keys, help, quit, video
-        /// "Are you sure you want to start a new game?", WinQuake's `SCR_ModalMessage`.
+        case main, singlePlayer, playerClass, difficulty, load, save, multiplayer, options, keys, help, quit, video
+        /// SwiftHeXen2's Mac settings: mouse wheel weapons and spatial sound (design doc D-45).
+        case moreOptions
+        /// "Are you sure you want to start a new game?", HeXen II's `SCR_ModalMessage`.
         case confirmNewGame
     }
 
     static let saveSlotCount = 12
-    static let helpPageCount = 6
+    static let helpPageCount = 5
     static let unusedSlot = "--- UNUSED SLOT ---"
 
     var page: Page = .main
     var mainCursor = 0
     var singlePlayerCursor = 0
+    var classCursor = 0
+    var difficultyCursor = 0
     var multiplayerCursor = 0
     var loadCursor = 0
     var optionsCursor = 0
+    var moreOptionsCursor = 0
+    /// Whether Options shows the More Options line. The C comparison turns it off, as HeXen II has no line there.
+    public var showsMoreOptions = true
     var keysCursor = 0
+    /// `keys_top`: the first of the keys menu's lines in view.
+    var keysTop = 0
     var helpPage = 0
     /// `vid_line`, or the Metal page's line.
     var videoCursor = 0
     var videoTest: VideoTest?
     var videoMenuKind = VideoMenuKind.software
-    /// Waiting for the key to bind to the keys menu's line.
+    /// Waiting for the key to bind to the keys menu's line (`bind_grab`).
     var isGrabbingKey = false
     var slotTitles: [String?] = []
-    /// Where escape from the quit question goes: back to that menu, or to the game.
+    /// Where escape from the quit menu goes: back to that menu, or to the game (`wasInMenus`).
     var pageBeforeQuit: Page?
-    var quitMessage = 0
-    /// `m_entersound`: play `menu2.wav` when the menu is next drawn.
+    /// `m_entersound`: play `raven/menu2.wav` when the menu is next drawn.
     var playsEnterSound = false
+    /// `m_enter_portals`: the new game is the mission pack's, which opens on its intermission text.
+    var entersMissionPack = false
+    /// `class_flag`: `menu_class` opened the class menu, so choosing returns to the game.
+    var returnsToGameAfterClass = false
+    /// When the multiplayer menu's "Only a network server" message went up (`message_time`).
+    var multiplayerMessageTime: Double?
+    var titles = TitleScroll()
+    var credits = QuitCredits()
+    /// `BigCharWidth`, from `gfx/menu/fontsize.lmp`; without it the big font advances a whole cell.
+    var bigFontKerning: BigFontKerning?
+    /// The mission pack is installed, as the last context said.
+    var hasMissionPack = false
 
     /// What a key press asks of the host.
     struct Effects: Sendable {
@@ -73,146 +105,78 @@ struct MenuSystem: Sendable {
         var sounds: [String] = []
         var closesMenu = false
         var togglesConsole = false
+        /// `cl.intermission = 12`: the mission pack's opening text (Menu.c, M_Difficulty_Key).
+        var showsMissionPackIntro = false
+        /// The screen size slider moved, so the status bar follows (M_AdjustSliders calls SB_ViewSizeChanged).
+        var changesViewSize = false
     }
 
+    /// The M_Menu_*_f functions that only change the page.
     mutating func open(_ page: Page, context: MenuContext) {
         self.page = page
+        hasMissionPack = context.hasMissionPack
         playsEnterSound = true
-        if page == .load || page == .save { scanSaves(context) }
-        if page == .help { helpPage = 0 }
-        if page == .video {
+        switch page {
+        case .load, .save: scanSaves(context)
+        case .help: helpPage = 0
+        case .multiplayer: multiplayerMessageTime = nil
+        case .options:
+            // M_Menu_Options_f: the line after Video Options ("Use Mouse" in a Windows window) may be hidden.
+            if optionsCursor == Self.moreOptionsLine, !showsMoreOptions { optionsCursor = 0 }
+        case .moreOptions: moreOptionsCursor = 0
+        case .video:
             if context.videoMenu != videoMenuKind { videoCursor = 0 }
             videoMenuKind = context.videoMenu
+        default: break
         }
     }
 
     /// M_Keydown.
     mutating func press(_ key: Key, context: MenuContext, interpreter: inout CommandInterpreter) -> Effects {
         var effects = Effects()
+        hasMissionPack = context.hasMissionPack
         switch page {
         case .main: pressMain(key, context: context, effects: &effects)
-        case .singlePlayer: pressSinglePlayer(key, context: context, effects: &effects)
+        case .singlePlayer: pressSinglePlayer(key, context: context, interpreter: interpreter, effects: &effects)
+        case .confirmNewGame: pressConfirmNewGame(key, context: context, effects: &effects)
+        case .playerClass: pressClass(key, context: context, effects: &effects)
+        case .difficulty: pressDifficulty(key, context: context, interpreter: &interpreter, effects: &effects)
         case .load, .save: pressSlots(key, context: context, effects: &effects)
         case .multiplayer: pressMultiplayer(key, context: context, effects: &effects)
         case .options: pressOptions(key, context: context, interpreter: &interpreter, effects: &effects)
         case .keys: pressKeys(key, context: context, interpreter: &interpreter, effects: &effects)
         case .help: pressHelp(key, context: context)
         case .video: pressVideo(key, context: context, interpreter: &interpreter, effects: &effects)
+        case .moreOptions: pressMoreOptions(key, context: context, interpreter: &interpreter, effects: &effects)
         case .quit: pressQuit(key, effects: &effects)
-        case .confirmNewGame:
-            if key.number == UInt8(ascii: "y") || key.number == UInt8(ascii: "Y") {
-                effects.closesMenu = true
-                effects.commands = ["disconnect\n", "maxplayers 1\n", "map start\n"]
-            } else if key == .escape || key.number == UInt8(ascii: "n") || key.number == UInt8(ascii: "N") {
-                open(.singlePlayer, context: context)
-            }
         }
         return effects
     }
 
-    /// M_Menu_Quit_f: remembers the menu it came from, if any.
+    /// M_Menu_Quit_f: remembers the menu it came from, if any, and starts the credits again.
     mutating func openQuit(fromMenu: Bool, context: MenuContext) {
         guard page != .quit || !fromMenu else { return }
         pageBeforeQuit = fromMenu ? page : nil
-        quitMessage = (quitMessage + 1) & 7
+        credits = QuitCredits()
         open(.quit, context: context)
     }
 
-    // MARK: Pages
-
-    private mutating func pressMain(_ key: Key, context: MenuContext, effects: inout Effects) {
-        switch key {
-        case .escape: effects.closesMenu = true
-        case .downArrow, .upArrow: Self.move(&mainCursor, by: key == .downArrow ? 1 : -1, count: 5, effects: &effects)
-        case .enter:
-            playsEnterSound = true
-            switch mainCursor {
-            case 0: open(.singlePlayer, context: context)
-            case 1: open(.multiplayer, context: context)
-            case 2: open(.options, context: context)
-            case 3: open(.help, context: context)
-            default: openQuit(fromMenu: true, context: context)
-            }
-        default: break
+    /// The page whose title ScrollTitle slides in this frame, or `nil` when the page has none (help, the quit
+    /// menu over the game, the new-game question).
+    var titledPage: Page? {
+        switch page {
+        case .help, .confirmNewGame: nil
+        case .quit: pageBeforeQuit.flatMap { $0 == .help ? nil : $0 }
+        default: page
         }
     }
 
-    private mutating func pressSinglePlayer(_ key: Key, context: MenuContext, effects: inout Effects) {
-        switch key {
-        case .escape: open(.main, context: context)
-        case .downArrow, .upArrow:
-            Self.move(&singlePlayerCursor, by: key == .downArrow ? 1 : -1, count: 3, effects: &effects)
-        case .enter:
-            playsEnterSound = true
-            switch singlePlayerCursor {
-            case 0:
-                if context.isServerActive {
-                    open(.confirmNewGame, context: context)
-                } else {
-                    effects.closesMenu = true
-                    effects.commands = ["maxplayers 1\n", "map start\n"]
-                }
-            case 1: open(.load, context: context)
-            default: if context.canSave { open(.save, context: context) }
-            }
-        default: break
-        }
-    }
-
-    private mutating func pressSlots(_ key: Key, context: MenuContext, effects: inout Effects) {
-        switch key {
-        case .escape: open(.singlePlayer, context: context)
-        case .enter:
-            if page == .load {
-                effects.sounds.append("misc/menu2.wav")
-                guard slotTitles.indices.contains(loadCursor), slotTitles[loadCursor] != nil else { return }
-                effects.commands = ["load s\(loadCursor)\n"]
-            } else {
-                effects.commands = ["save s\(loadCursor)\n"]
-            }
-            effects.closesMenu = true
-        case .upArrow, .leftArrow, .downArrow, .rightArrow:
-            let step = key == .upArrow || key == .leftArrow ? -1 : 1
-            Self.move(&loadCursor, by: step, count: Self.saveSlotCount, effects: &effects)
-        default: break
-        }
-    }
-
-    private mutating func pressMultiplayer(_ key: Key, context: MenuContext, effects: inout Effects) {
-        switch key {
-        case .escape: open(.main, context: context)
-        case .downArrow, .upArrow:
-            Self.move(&multiplayerCursor, by: key == .downArrow ? 1 : -1, count: 3, effects: &effects)
-        default: break  // No network driver until Phase 9, so enter does nothing, as in WinQuake.
-        }
-    }
-
-    private mutating func pressHelp(_ key: Key, context: MenuContext) {
-        switch key {
-        case .escape: open(.main, context: context)
-        case .upArrow, .rightArrow:
-            playsEnterSound = true
-            helpPage = (helpPage + 1) % Self.helpPageCount
-        case .downArrow, .leftArrow:
-            playsEnterSound = true
-            helpPage = (helpPage + Self.helpPageCount - 1) % Self.helpPageCount
-        default: break
-        }
-    }
-
-    private mutating func pressQuit(_ key: Key, effects: inout Effects) {
-        switch key.number {
-        case Key.escape.number, UInt8(ascii: "n"), UInt8(ascii: "N"):
-            if let pageBeforeQuit {
-                page = pageBeforeQuit
-                playsEnterSound = true
-            } else {
-                effects.closesMenu = true
-            }
-        case UInt8(ascii: "y"), UInt8(ascii: "Y"):
-            effects.commands = ["quit\n"]
-        default: break
-        }
+    /// One drawn frame of the menu's animations: the sliding title and plaque, and the quit menu's credits.
+    /// Returns the sounds and the CD track the credits start (M_Quit_Draw).
+    mutating func animate(frameTime: Double) -> (sounds: [String], cdTrack: Int?) {
+        if let titled = titledPage { titles.advance(toward: Self.title(of: titled), frameTime: frameTime) }
+        guard page == .quit else { return ([], nil) }
+        return credits.advance(frameTime: frameTime)
     }
 
     // M_ScanSaves.
@@ -221,9 +185,18 @@ struct MenuSystem: Sendable {
             context.saves?.slotTitles(count: Self.saveSlotCount) ?? Array(repeating: nil, count: Self.saveSlotCount)
     }
 
-    /// Moves a cursor round its items with `menu1.wav`.
+    /// Moves a cursor round its items with `raven/menu1.wav`.
     static func move(_ cursor: inout Int, by step: Int, count: Int, effects: inout Effects) {
-        effects.sounds.append("misc/menu1.wav")
+        effects.sounds.append(MenuSound.move)
         cursor = (cursor + step + count) % count
     }
+}
+
+/// The menus' sounds (Menu.c's `S_LocalSound` calls).
+enum MenuSound {
+    static let move = "raven/menu1.wav"
+    static let enter = "raven/menu2.wav"
+    static let slider = "raven/menu3.wav"
+    /// Played once as the second credits scroll by.
+    static let credits = "rj/steve.wav"
 }

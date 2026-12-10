@@ -36,6 +36,9 @@ public struct Key: Sendable, Hashable, Comparable {
     public static let mouse3 = Key(number: 202)
     public static let mouseWheelUp = Key(number: 239)
     public static let mouseWheelDown = Key(number: 240)
+    /// A mouse's side buttons, which HeXen II's Windows mouse never reported; numbered as in later Quake ports.
+    public static let mouse4 = Key(number: 241)
+    public static let mouse5 = Key(number: 242)
     public static let pause = Key(number: 255)
 
     /// F1 to F12.
@@ -102,6 +105,7 @@ public struct Key: Sendable, Hashable, Comparable {
         table += (1...32).map { ("AUX\($0)", Key(number: UInt8(206 + $0))) }
         table += [
             ("PAUSE", pause), ("MWHEELUP", mouseWheelUp), ("MWHEELDOWN", mouseWheelDown),
+            ("MOUSE4", mouse4), ("MOUSE5", mouse5),
             // A raw semicolon would end the command, so the key has a name.
             ("SEMICOLON", Key(number: UInt8(ascii: ";"))),
         ]

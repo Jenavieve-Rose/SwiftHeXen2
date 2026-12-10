@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Follows Raven Software's HeXen II HOST.C (_Host_Frame, Host_ServerFrame): one process running
 // the host, a local server and its client, joined by the loopback driver.
+import Foundation
 import HexenAssets
 import HexenClient
 import HexenCommands
@@ -33,6 +34,8 @@ public struct GameSession: Sendable {
         let isRegistered = (try? assets.files.file("gfx/pop.lmp")) != nil
         interpreter.setVariable(named: "registered", to: isRegistered ? "1" : "0")
         host = GameHost(interpreter: interpreter)
+        // M_BuildBigCharWidth: the menus' big font kerning.
+        host.useBigFontKerning(try? BigFontKerning(data: assets.files.file(BigFontKerning.path).contents))
         game = LocalGame(assets: assets, program: program, transport: transport)
     }
 
@@ -59,6 +62,12 @@ public struct GameSession: Sendable {
     public var isMenuOpen: Bool {
         get { game.isMenuOpen }
         set { game.isMenuOpen = newValue }
+    }
+
+    /// The wall clock save comments are stamped with; pinned by tests and the parity checks.
+    public var saveClock: @Sendable () -> Date {
+        get { game.saveClock }
+        set { game.saveClock = newValue }
     }
 
     /// Where saved games are written and read.
@@ -102,6 +111,8 @@ public struct GameSession: Sendable {
         host.role = game.hostRole
         game.client.viewSize = viewSize
         let frame = host.advance(by: delta, running: &game)
+        if host.takeMissionPackIntroRequest() { game.client.showMissionPackIntro() }
+        if host.takeViewSizeChange() { game.client.viewSizeChanged(to: viewSize) }
         let printed = (frame?.consoleOutput ?? "") + game.consoleOutput.dropFirst(consoleOutputShown)
         consoleOutputShown = game.consoleOutput.count
         if !printed.isEmpty { game.client.appendPrinted(printed) }
@@ -120,7 +131,7 @@ public struct GameSession: Sendable {
     public var displayFrame: RenderFrame? {
         guard var frame = game.latestRenderFrame else { return nil }
         frame.hud.screen = screenInput(consoleHeight: frame.hud.consoleHeight)
-        frame.hud.teamPlay = teamPlay
+        addHostSettings(to: &frame.hud)
         frame.palette = GammaTable.apply(gamma: gamma, to: frame.palette)
         return frame
     }
@@ -129,7 +140,7 @@ public struct GameSession: Sendable {
     public var displayHUD: HUDState {
         var hud = game.client.hudState()
         hud.screen = screenInput(consoleHeight: hud.consoleHeight)
-        hud.teamPlay = teamPlay
+        addHostSettings(to: &hud)
         return hud
     }
 
@@ -143,9 +154,17 @@ public struct GameSession: Sendable {
             })
     }
 
-    /// `teamplay`, which the status bar reads on the client's machine.
-    private var teamPlay: Float {
-        HexenNumber.value(of: host.interpreter.variables.value(named: "teamplay") ?? "0")
+    /// What the status bar and screen read from the host: console variables, where keys go and the held
+    /// `+infoplaque`.
+    private func addHostSettings(to hud: inout HUDState) {
+        func number(_ name: String, _ fallback: Float) -> Float {
+            host.interpreter.variables.value(named: name).map(HexenNumber.value(of:)) ?? fallback
+        }
+        hud.playerClass = number("_cl_playerclass", 5)
+        hud.deathmatchMode = number("dm_mode", 1)
+        hud.barSpeed = number("barspeed", 5)
+        hud.keysGoToGame = host.keyDestination == .game
+        hud.showsObjectives = host.buttons[.informationPlaque].isHeld
     }
 
     /// `viewsize`, 30 to 110 (SCREEN.C, SCR_CalcRefdef); the client raises the weapon by it (V_CalcRefdef).
@@ -165,7 +184,23 @@ public struct GameSession: Sendable {
 
     /// Menu sounds to play, once each.
     public mutating func takeMenuSounds() -> [String] {
-        host.takeScreenSounds()
+        host.takeScreenSounds() + game.client.takeLocalSounds()
+    }
+
+    /// Applies a server message to the client directly, as if the server had sent it: for scripted checks of
+    /// what the screen shows, such as a plaque or an intermission, without playing to it.
+    public mutating func deliverToClient(_ message: [UInt8]) throws(GameClient.MessageFailure) {
+        try game.client.receive(message)
+    }
+
+    /// The CD track the quit menu's credits asked for, to play once (HeXen II's `CDAudio_Play (12, false)`).
+    public mutating func takeMenuCDTrack() -> Int? {
+        host.takeMenuCDTrack()
+    }
+
+    /// Opens the save menu with no game running, as `Reference/capture_menu.c` does, for `hexentool menus`.
+    package mutating func openSaveMenuWithoutGame() {
+        host.openSaveMenuWithoutGame(context: game.menuContext)
     }
 
     private func screenInput(consoleHeight: Float) -> ScreenInput {
@@ -216,5 +251,25 @@ extension GameSession {
     /// `Cvar_Set` from outside the console, as a driver script does.
     public mutating func setVariable(named name: String, to value: String) {
         host.interpreter.setVariable(named: name, to: value)
+    }
+}
+
+extension GameSession {
+    /// Registers commands the app carries out itself (`midi_play`, `screenshot` and the like).
+    public mutating func registerDriverCommands(_ names: [String]) {
+        host.registerDriverCommands(names)
+    }
+
+    /// The driver commands the console ran since the last call.
+    public mutating func takeDriverCommands() -> [ConsoleCommand] {
+        host.takeDriverCommands()
+    }
+}
+
+extension GameSession {
+    /// Whether Options shows SwiftHeXen2's More Options line (off for the comparison with Menu.c).
+    public var showsMoreOptions: Bool {
+        get { host.showsMoreOptions }
+        set { host.showsMoreOptions = newValue }
     }
 }

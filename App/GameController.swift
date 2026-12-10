@@ -15,24 +15,28 @@ import HexenSoftwareRenderer
 @MainActor
 final class GameController {
     let choice: LaunchChoice
-    private(set) var session: GameSession
+    var session: GameSession
     let display: GameDisplay
     private let profile: GameProfile
     private var audio: GameAudio
     private let output = AudioOutput()
-    private let music: MusicPlayer
+    let music: GameMusic
+    /// `host_basepal`, which screenshots carry (SCR_ScreenShot_f).
+    private let basePalette: [UInt8]
     private let gamepad = ControllerInput()
+    /// Whether the controller's starting bindings have been given to its free keys this run.
+    private var hasBoundController = false
     private var lastTimestamp: CFTimeInterval?
     /// The software video mode last applied, so a new `vid_mode` is seen once.
-    private var appliedVideoMode: Int?
+    var appliedVideoMode: Int?
     /// The `vid_fullscreen` value last written from the window, so a change from the menu stands out.
-    private var writtenFullScreen: String?
-    private var writtenDrawable: (Int, Int) = (0, 0)
+    var writtenFullScreen: String?
+    var writtenDrawable: (Int, Int) = (0, 0)
     /// What the window should do next: set by the video menu, carried out by the view.
     var windowRequest: WindowRequest?
     /// The screen's shown size in device pixels: a windowed game is sized in whole multiples of it, so the
     /// picture fills the window. Nil when the screen follows the window's own shape.
-    private(set) var windowUnit: (width: Int, height: Int)?
+    var windowUnit: (width: Int, height: Int)?
     /// Called when the player quits from the game's menu or console.
     var onQuit: () -> Void = {}
 
@@ -55,9 +59,16 @@ final class GameController {
         display.metal.resolution = .native
         session.videoMenu = display.backend == .software ? .software : .metal
         audio = GameAudio(assets: assets)
-        music = MusicPlayer(files: files)
+        music = GameMusic(files: files)
+        basePalette = (0..<256).flatMap { index in
+            let color = assets.palette.colors[index]
+            return [color.x, color.y, color.z]
+        }
+        session.registerDriverCommands(MusicDirector.commandNames + ["screenshot"])
         let launchArguments = choice.game == GameFileSystem.baseGame ? [] : ["-game", choice.game]
         session.start(scripts: profile, launchArguments: launchArguments)
+        // The launcher's class, after `config.cfg` has set the one last played (Host_Class_f).
+        if let playerClass = choice.playerClass { session.enqueue("playerclass \(playerClass)\n") }
         // WinQuake plays the start-up demos here; SwiftHeXen2 opens the main menu instead.
         session.openMainMenu()
     }
@@ -75,9 +86,11 @@ final class GameController {
     func tick(timestamp: CFTimeInterval, target: LayerPresentationTarget, isFullScreen: Bool) {
         let elapsed = lastTimestamp.map { min(timestamp - $0, 0.25) } ?? 0
         lastTimestamp = timestamp
-        for event in gamepad.poll() { session.enqueue(.key(event)) }
+        for event in gamepad.poll(destination: session.keyDestination, frameTime: elapsed) { session.enqueue(event) }
         let frame = session.advance(by: Float(elapsed))
+        if frame != nil { bindControllerIfConnected() }
         for name in session.takeConfigurationSaveRequests() { saveConfiguration(named: name) }
+        runDriverCommands()
         if session.isQuitRequested {
             quit()
             return
@@ -113,142 +126,62 @@ final class GameController {
         audio.mixer.setSpatialVoices(isSpatial ? AudioOutput.spatialVoiceCount : 0)
         audio.paint(into: output.ring, voices: isSpatial ? output.voiceRings : [])
         if isSpatial { output.place(audio.mixer.voiceDirections) }
-        let bgmVolume = number("bgmvolume", 1)
-        if session.client.isSignedOn {
-            music.play(track: session.client.musicTrack.track, volume: bgmVolume)
-        } else if session.server == nil {
-            music.stop()
-        } else {
-            music.setVolume(bgmVolume)
+        // The quit credits ask for CD track 12 (Menu.c).
+        if let track = session.takeMenuCDTrack() { music.playMenuTrack(track) }
+        let printed = music.update(client: session.client, variables: session.host.interpreter.variables)
+        if !printed.isEmpty { session.appendConsoleOutput(printed) }
+    }
+
+    /// Once `config.cfg` has run and a controller is connected, its free keys get the starting bindings.
+    private func bindControllerIfConnected() {
+        guard !hasBoundController, ControllerInput.isConnected else { return }
+        hasBoundController = true
+        session.enqueue(ControllerLayout.bindCommands(for: session.host.interpreter.bindings))
+    }
+
+    /// The commands midi.c and Screen.c register, which the app carries out.
+    private func runDriverCommands() {
+        for command in session.takeDriverCommands() {
+            let printed = command.name.lowercased() == "screenshot" ? takeScreenshot() : music.run(command)
+            if !printed.isEmpty { session.appendConsoleOutput(printed) }
         }
     }
 
-    /// `viewsize`, the clear colour and the other renderer variables, and how the picture fits the window.
-    private func applySettings(to target: LayerPresentationTarget) {
-        var settings = display.settings
-        settings.viewSize = session.viewSize
-        settings.notifyTime = Double(number("con_notifytime", 3))
-        settings.crosshair =
-            number("crosshair", 1) != 0
-            ? CrosshairPlacement(x: number("cl_crossx", 0), y: number("cl_crossy", 0)) : nil
-        settings.hudScale = max(0, Int(number("sw_hudscale", 1)))
-        if settings != display.settings { display.settings = settings }
+    /// SCR_ScreenShot_f: the software screen as it was last drawn. The Metal renderer has no 8-bit screen to save.
+    private func takeScreenshot() -> String {
+        guard display.backend == .software else { return "screenshot needs the software renderer\n" }
+        let screen = display.software.framebuffer
+        let image = PCXImage(width: screen.width, height: screen.height, pixels: screen.pixels, palette: basePalette)
+        return ScreenshotFolder(directory: profile.settingsDirectory).save(image)
     }
 
-    /// The video menu's settings: the software renderer's mode and how it is scaled, or the Metal renderer's
-    /// display options; and `vid_fullscreen` kept in step with the window both ways.
-    private func applyVideo(to target: LayerPresentationTarget, isFullScreen: Bool) {
-        let layout = target.layout
-        if (layout.drawableWidth, layout.drawableHeight) != writtenDrawable {
-            writtenDrawable = (layout.drawableWidth, layout.drawableHeight)
-            session.setVariable(named: "vid_width", to: String(layout.drawableWidth))
-            session.setVariable(named: "vid_height", to: String(layout.drawableHeight))
-        }
-        let windowState = isFullScreen ? "1" : "0"
-        let asked = session.host.interpreter.variables.value(named: "vid_fullscreen") ?? "0"
-        if let written = writtenFullScreen, HexenNumber.value(of: asked) != HexenNumber.value(of: written) {
-            windowRequest = .fullScreen(HexenNumber.value(of: asked) != 0)
-            writtenFullScreen = asked
-        } else if writtenFullScreen != windowState {
-            writtenFullScreen = windowState
-            session.setVariable(named: "vid_fullscreen", to: windowState)
-        }
-        switch display.backend {
-        case .software: applySoftwareMode(to: target)
-        case .metal: applyMetalDisplay(to: target)
-        }
-    }
-
-    // VID_SetMode: the screen takes the mode's size, shown 4:3 as on WinQuake's monitors (or in whole
-    // multiples with `vid_integerscale 1`). A mode picked in the menu also sizes the window or fills the screen;
-    // the first one, at launch, leaves the window as the launcher set it.
-    private func applySoftwareMode(to target: LayerPresentationTarget) {
-        let mode = VideoMode.current(
-            modeVariable: number("vid_mode", -1),
-            defaultVariable: number(
-                "_vid_default_mode_win", Float(VideoMode.defaultMode)))
-        target.scaling = number("vid_integerscale", 0) != 0 ? .integer : .aspectCorrect
-        let video = VideoMode.all[mode]
-        defer {
-            let screen = display.software.screen
-            windowUnit =
-                video.matchesDisplay
-                ? nil
-                : target.scaling == .integer
-                    ? (screen.width, screen.height)
-                    : (screen.width, Int((Double(screen.width) / screen.displayAspect).rounded()))
-        }
-        if video.matchesDisplay {
-            // The display-matched mode follows the drawable, so it settles once full screen is reached.
-            let layout = target.layout
-            let size = VideoMode.displayMatchedSize(
-                displayWidth: layout.drawableWidth, displayHeight: layout.drawableHeight,
-                largestHeight: ScreenGeometry.maximumHeight)
-            let screen = ScreenGeometry(width: size.width, height: size.height)
-            if display.software.screen != screen {
-                display.software.screen = screen
-                target.screen = screen
-            }
-        }
-        guard mode != appliedVideoMode else { return }
-        let isFirst = appliedVideoMode == nil
-        appliedVideoMode = mode
-        if !video.matchesDisplay {
-            let screen = ScreenGeometry(width: video.width, height: video.height)
-            display.software.screen = screen
-            target.screen = screen
-        }
-        guard !isFirst else { return }
-        if video.isFullScreen {
-            windowRequest = .fullScreen(true)
-        } else {
-            // WinQuake stretched its 320-wide windowed mode by two.
-            let stretch = video.width <= 320 ? 2 : 1
-            windowRequest = .windowed(width: video.width * stretch, height: video.height * stretch)
-        }
-    }
-
-    private func applyMetalDisplay(to target: LayerPresentationTarget) {
-        var options = DisplayOptions()
-        options.fillsWindow = number("vid_fill", 0) != 0
-        options.hudStyle = HUDStyle(rawValue: Int(number("scr_hudstyle", 0))) ?? .classic
-        options.hudScale = max(0, Int(number("scr_hudscale", 0)))
-        options.statusBarAlpha = number("scr_sbaralpha", 0.75)
-        if options != display.metal.display { display.metal.display = options }
-        let rows = Int(number("r_resolution", 0))
-        let resolution: RenderResolution =
-            rows == MetalResolutionChoice.classic ? .classic : rows <= 0 ? .native : .lines(rows)
-        if resolution != display.metal.resolution { display.metal.resolution = resolution }
-        target.scaling = options.fillsWindow ? .fill : .aspectCorrect
-        target.screen = .classic
-        windowUnit = options.fillsWindow ? nil : (320, 240)
-    }
-
-    private func number(_ name: String, _ fallback: Float) -> Float {
+    func number(_ name: String, _ fallback: Float) -> Float {
         session.host.interpreter.variables.value(named: name).map(HexenNumber.value(of:)) ?? fallback
     }
 
     // MARK: Lifecycle
 
     /// The window lost focus: every held key is released so nothing sticks, and the sound pauses.
+    /// SND_WIN.C's Snd_ReleaseBuffer and CDAudio_Pause: the sound device is let go until focus returns.
     func loseFocus() {
         session.loseFocus()
         gamepad.reset()
-        output.pause()
-        music.pause()
+        output.release()
+        music.suspend()
     }
 
+    /// Snd_AcquireBuffer and CDAudio_Resume.
     func regainFocus() {
         lastTimestamp = nil
-        output.resume()
-        music.resume(volume: number("bgmvolume", 1))
+        output.restart()
+        music.resume()
     }
 
-    /// After sleep the gap is not game time.
-    func didWake() {
-        lastTimestamp = nil
+    /// After sleep the gap is not game time; the sound comes back if the game's window is still in front.
+    func didWake(isActive: Bool) {
         session.resetWallClock()
-        output.restart()
+        if isActive { regainFocus() }
+        lastTimestamp = nil
     }
 
     /// Host_WriteConfiguration: bindings, archived variables and a held `+mlook` go to this game's
@@ -271,7 +204,7 @@ final class GameController {
     private func quit() {
         shutDown()
         music.stop()
-        output.pause()
+        output.release()
         onQuit()
     }
 }

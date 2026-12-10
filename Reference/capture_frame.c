@@ -26,12 +26,6 @@ static int host_frame;
 static FILE *translucent_frames;
 static byte before_translucency[320 * 200];
 static int stages_reported;
-// The status bar is Phase 8's. HeXen II draws it whatever the view size, over the view, so the frame capture
-// leaves it out (patches/65-frame-stages.patch) until Phase 8 (design doc D-24).
-static int skips_status_bar;
-
-int Ref_SkipsStatusBar(void) { return skips_status_bar; }
-
 static void write_bytes(const char *name, const void *bytes, size_t count) {
     char path[160];
     FILE *file;
@@ -84,8 +78,8 @@ void Ref_FrameCapture(void) {
     if (!checkpoints || !*checkpoints) checkpoints = "32,128,256";
     // hexen.rc opens the main menu; the player closes it, as the replay mode does (capture_demo.c). At viewsize
     // 110 the view fills the screen (design doc D-21). Console lines are not drawn over the view
-    // (con_notifytime 0), as `hexentool render` draws none.
-    skips_status_bar = 1;
+    // (con_notifytime 0), as `hexentool render` draws none. The status bar is drawn: HeXen II draws it over the
+    // view whatever the view size, at the 46 rows SB_Init gives it (Phase 8 undid design doc D-24).
     Cbuf_AddText("togglemenu\nviewsize 110\ncon_notifytime 0\n");
     Cbuf_AddText(va("playdemo %s\n", name));
     translucent_frames = fopen("captures/translucent-frames.txt", "w");

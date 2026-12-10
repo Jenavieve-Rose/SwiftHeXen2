@@ -73,7 +73,9 @@ final class GameWindowCoordinator {
         }
         observe(center, NSWindow.willCloseNotification) { $0.windowWillClose() }
         observe(workspace, NSWorkspace.willSleepNotification) { coordinator, _ in coordinator.controller?.loseFocus() }
-        observe(workspace, NSWorkspace.didWakeNotification) { coordinator, _ in coordinator.controller?.didWake() }
+        observe(workspace, NSWorkspace.didWakeNotification) { coordinator, _ in
+            coordinator.controller?.didWake(isActive: coordinator.view?.window?.isKeyWindow == true && NSApp.isActive)
+        }
         Task { @MainActor in self.placeWindow(fullScreen: choice.startsFullScreen) }
     }
 

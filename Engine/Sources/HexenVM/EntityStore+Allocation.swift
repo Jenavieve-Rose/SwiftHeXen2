@@ -19,8 +19,13 @@ extension EntityStore {
             return EntityID(reusable)
         }
         guard count < Self.capacity else { throw .noFreeEntities }
-        words.append(contentsOf: repeatElement(0, count: wordsPerEntity))
-        bookkeeping.append(Bookkeeping())
+        if count < bookkeeping.count {
+            clear(EntityID(count))  // An edict a load left past the count: ED_ClearEdict.
+        } else {
+            words.append(contentsOf: repeatElement(0, count: wordsPerEntity))
+            bookkeeping.append(Bookkeeping())
+        }
+        count += 1
         return EntityID(count - 1)
     }
 
@@ -48,15 +53,17 @@ extension EntityStore {
         return record.isFree && (record.freeTime < Self.earlyReuseTime || time - record.freeTime > Self.reuseDelay)
     }
 
-    /// Sets `sv.num_edicts`, as loading a saved game does: added edicts are zeroed and in use.
-    mutating func setCount(_ newCount: Int) {
-        if newCount < count {
-            words.removeLast((count - newCount) * wordsPerEntity)
-            bookkeeping.removeLast(count - newCount)
-        } else if newCount > count {
-            words += repeatElement(0, count: (newCount - count) * wordsPerEntity)
-            bookkeeping += repeatElement(Bookkeeping(), count: newCount - count)
-        }
+    /// Makes room for an edict past the count without counting it, as a load writes one (zeroed, in use).
+    mutating func reserveStorage(through entity: EntityID) {
+        guard entity.index >= bookkeeping.count else { return }
+        let added = entity.index + 1 - bookkeeping.count
+        words += repeatElement(0, count: added * wordsPerEntity)
+        bookkeeping += repeatElement(Bookkeeping(), count: added)
+    }
+
+    /// Whether an edict, counted or stored past the count, is marked free.
+    public func isMarkedFree(_ entity: EntityID) -> Bool {
+        bookkeeping.indices.contains(entity.index) ? bookkeeping[entity.index].isFree : true
     }
 
     /// `ED_ClearEdict`: zero every field and mark the edict in use.

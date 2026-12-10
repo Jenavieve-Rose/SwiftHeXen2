@@ -10,7 +10,7 @@ import Testing
 @testable import HexenSoftwareRenderer
 
 /// Plays a reference demo through the software renderer as `Reference/capture_frame.c` plays it in the C engine:
-/// 60 host frames a second at viewsize 110 (design doc D-21), no notify lines, and no status bar (D-24).
+/// 60 host frames a second at viewsize 110 (design doc D-21), no notify lines, and HeXen II's status bar over the view.
 struct ReferenceScreens {
     let assets: GameAssets
 
@@ -23,7 +23,6 @@ struct ReferenceScreens {
         let renderer = try SoftwareRenderer(assets: assets)
         renderer.settings.notifyTime = 0
         renderer.settings.viewSize = 110
-        renderer.settings.drawsStatusBar = false
         renderer.screen = screen
         return renderer
     }
@@ -55,9 +54,10 @@ extension ReferenceScreens {
     /// crusader-village1's frame 1700 shows "A magical barrier blocks your way" in the centre of the screen.
     static let centerPrintDemo = "crusader-village1"
     static let centerPrintFrame = 1700
-    /// A message lasts `scr_centertime`, 2 seconds or 120 frames, so one still shown at frame 1700 was printed
-    /// after this frame: drawing from here gives the same message, and the same time left, as drawing them all.
-    static let centerPrintStart = 1560
+    /// A message lasts `scr_centertime`, 4 seconds or 240 frames in HeXen II, so one still shown at frame 1700
+    /// was printed after this frame: drawing from here gives the same message, and the same time left, as
+    /// drawing them all.
+    static let centerPrintStart = 1460
 
     /// Plays to the centre print, drawing only from `centerPrintStart`.
     func playToCenterPrint(_ renderer: SoftwareRenderer) throws {

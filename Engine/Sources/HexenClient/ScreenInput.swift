@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // What the host draws over the game, after id Software's WinQuake console.c (Con_DrawInput, Con_DrawNotify's
-// chat line, con_backscroll) and menu.c (M_Draw and the drawing helpers it calls).
+// chat line, con_backscroll) and menu.c (M_Draw and the drawing helpers it calls), with Raven's HeXen II
+// Menu.c (ScrollTitle, M_DrawBigCharacter).
 
 /// One drawing step of a menu, in 320 by 200 screen coordinates.
 public enum MenuDrawing: Sendable, Equatable {
@@ -10,12 +11,15 @@ public enum MenuDrawing: Sendable, Equatable {
     case consoleBackground
     /// `M_DrawPic`: a picture from the game files, every pixel drawn.
     case picture(String, x: Int, y: Int)
-    /// `M_DrawPic ((320 - width) / 2, y)`: a title centred across the screen.
-    case centredPicture(String, y: Int)
     /// `M_DrawTransPic`: a picture whose colour 255 is see-through.
     case maskedPicture(String, x: Int, y: Int)
-    /// `M_DrawCharacter`: one character of `conchars`; 128 and up are the brown set.
-    case character(UInt8, x: Int, y: Int)
+    /// HeXen II's ScrollTitle (Menu.c): `M_DrawTransPicCropped` of a picture slid down from above the screen,
+    /// `shown` the fraction of its height in view. A `nil` x centres it across the screen.
+    case slidingPicture(String, x: Int?, shown: Float)
+    /// `M_DrawCharacter`: glyph 0 to 511 of the character sheet. HeXen II's menus print 256 and up.
+    case character(Int, x: Int, y: Int)
+    /// `M_DrawBigCharacter`: glyph 0 to 26 (A to Z, then `/`) of `gfx/menu/bigfont.lmp`; colour 0 is clear.
+    case bigCharacter(Int, x: Int, y: Int)
 }
 
 /// The host's part of the 2D layer: the console's input line and scroll, the chat line and the menu.

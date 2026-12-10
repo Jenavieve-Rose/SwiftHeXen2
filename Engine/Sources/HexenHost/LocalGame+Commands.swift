@@ -18,7 +18,7 @@ extension LocalGame {
         "map", "changelevel", "changelevel2", "restart", "playerclass", "save", "load", "disconnect", "maxplayers",
         "sizeup", "sizedown", "startdemos",
         "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift", "connect", "listen",
-        "port", "status",
+        "port", "status", "create",
     ]
 
     /// Registers the game's commands, the server's variables and the Mac drivers' variables. The engine's own
@@ -34,13 +34,14 @@ extension LocalGame {
     mutating func run(_ command: ConsoleCommand, context: inout CommandContext) -> String {
         let name = command.name.lowercased()
         if Self.forwardedCommands.contains(name) { return forward(command) }
+        if runStatusBarCommand(name, variables: &context.variables) { return "" }
         switch name {
         case "map": return startMap(command, variables: &context.variables)
         case "changelevel": return changeLevel(command, variables: &context.variables)
         case "changelevel2": return changeLevelInHub(command, variables: &context.variables)
         case "restart": return restart(command, variables: &context.variables)
         case "playerclass": return setPlayerClass(command, variables: &context.variables)
-        case "save": return save(command)
+        case "save": return save(command, variables: context.variables)
         case "disconnect": disconnect()  // `CL_Disconnect_f`.
         case "maxplayers": return setMaximumPlayers(command, variables: &context.variables)
         case "listen": return setListening(command)
@@ -49,13 +50,10 @@ extension LocalGame {
         case "status":
             guard server != nil else { return forward(command) }
             return status()
-        case "sizeup", "sizedown":  // SCR_SizeUp_f and SCR_SizeDown_f.
-            let size = HexenNumber.value(of: context.variables.value(named: "viewsize") ?? "100")
-            let step: Float = command.name.lowercased() == "sizeup" ? 10 : -10
-            _ = context.variables.set("viewsize", to: String(format: "%g", Double(min(max(size + step, 30), 110))))
         case "startdemos", "stopdemo":
             break  // The start-up demo loop is not played; the main menu opens instead.
         case "load": return load(command, variables: &context.variables)
+        case "create": return create(command, variables: context.variables)
         case "reconnect": client.reconnect()
         case "name": return setName(command, variables: &context.variables)
         case "color": return setColor(command, variables: &context.variables)
@@ -85,6 +83,11 @@ extension LocalGame {
 
     /// `Host_Map_f`: ends any game, spawns the level and connects to it.
     private mutating func startMap(_ command: ConsoleCommand, variables: inout ConsoleVariables) -> String {
+        guard !command.arguments.isEmpty else {
+            let title = client.world?.levelName ?? ""
+            return "map <levelname>: start a new server\nCurrently on: \(title)\n\(mapString)\n"
+        }
+        mapString = command.words.map { $0 + " " }.joined() + "\n"
         disconnect()  // `CL_Disconnect` and `Host_ShutdownServer`.
         isMenuOpen = false
         let output = spawn(command.arguments.first ?? "", variables: &variables)
@@ -113,7 +116,7 @@ extension LocalGame {
         if let server {  // `SV_SendReconnect`.
             if server.isChangeLevelIssued {
                 do {
-                    hub.clients = try server.savedClients()
+                    hub.clientsFile = try server.savedClients().bytes
                 } catch {
                     fail(error.description)
                     return ""
@@ -138,7 +141,7 @@ extension LocalGame {
             consoleOutput += next.takeConsoleOutput()
             server = next
         } catch {
-            if var previous { try? previous.shutDown(network: &network) }
+            if var previous { try? previous.shutDown(network: &network, afterFailure: true) }
             fail("SV_SpawnServer \(level): \(error)")
             return ""
         }

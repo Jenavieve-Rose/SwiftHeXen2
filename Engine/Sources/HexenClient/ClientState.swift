@@ -83,6 +83,8 @@ struct ClientState: Sendable {
     var items: ItemFlags = []
     var itemPickupTimes = [Double](repeating: 0, count: ItemFlags.bitCount)
     var status = PlayerStatus()
+    /// The inventory row's order and selection (`cl.inv_*`); SB_InvReset empties it with the rest of `cl`.
+    var inventory = InventorySelection()
     var lightStyles = [String](repeating: "", count: ServerMessageParser.lightStyleCount)
 
     /// Server time of the newest message and of the one before (`cl.mtime`).
@@ -121,6 +123,7 @@ struct ClientState: Sendable {
 
     /// The intermission screen, 0 when there is none (`cl.intermission`).
     var intermission = 0
+    /// `cl.completed_time`: when the intermission started, in whole seconds (C keeps it in an int).
     var completedTime: Double = 0
     var centerText = ""
     var centerPrintTime: Double = 0

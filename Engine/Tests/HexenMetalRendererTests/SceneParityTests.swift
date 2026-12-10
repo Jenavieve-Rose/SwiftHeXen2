@@ -83,9 +83,8 @@ struct SceneParityTests {
         let pairs = try Self.cachedPairs(demo)
         #expect(pairs.count == Self.checkpoints[demo]?.count)
         for (number, pair) in pairs {
-            // At viewsize 100 the bar takes the rows below the view (SCR_CalcRefdef). Neither renderer clears the
-            // rest of that strip the same way (the software screen keeps old pixels), so the pixels the 2D layer
-            // draws are compared; HeXen II's own bar, which covers the whole strip, is Phase 8's.
+            // At viewsize 100 the bar takes the rows below the view (SCR_CalcRefdef). The pixels the 2D layer
+            // draws there, HeXen II's bar, are compared.
             let rows = pair.viewRect.bottom..<200
             #expect(rows.count >= 46, "\(demo) frame \(number): the bar takes \(rows.count) rows")
             let drawn = (rows.lowerBound * 320..<rows.upperBound * 320).filter { pair.layer[$0] < 256 }

@@ -183,8 +183,8 @@ final class GameView: NSView {
     override func mouseUp(with event: NSEvent) { mouseButton(0, isPressed: false) }
     override func rightMouseDown(with event: NSEvent) { mouseButton(1, isPressed: true) }
     override func rightMouseUp(with event: NSEvent) { mouseButton(1, isPressed: false) }
-    override func otherMouseDown(with event: NSEvent) { mouseButton(2, isPressed: true) }
-    override func otherMouseUp(with event: NSEvent) { mouseButton(2, isPressed: false) }
+    override func otherMouseDown(with event: NSEvent) { mouseButton(event.buttonNumber, isPressed: true) }
+    override func otherMouseUp(with event: NSEvent) { mouseButton(event.buttonNumber, isPressed: false) }
 
     override func mouseMoved(with event: NSEvent) { pointerMoved(event) }
     override func mouseDragged(with event: NSEvent) { pointerMoved(event) }
@@ -198,9 +198,14 @@ final class GameView: NSView {
         controller?.enqueue(.key(KeyEvent(key: key, isPressed: false)))
     }
 
+    /// A press reaches the game while it holds the mouse, and the menus while one is open, so the keys menu can
+    /// bind a mouse button (as the fullscreen original, whose mouse stays active over the menus).
     private func mouseButton(_ button: Int, isPressed: Bool) {
-        guard isMouseCaptured || !isPressed else { return }
-        controller?.enqueue(.key(KeyEvent(key: KeyMapping.mouseKey(button: button), isPressed: isPressed)))
+        let reachesMenu = controller?.keyDestination == .menu && window?.isKeyWindow == true
+        guard isMouseCaptured || reachesMenu || !isPressed, let key = KeyMapping.mouseKey(button: button) else {
+            return
+        }
+        controller?.enqueue(.key(KeyEvent(key: key, isPressed: isPressed)))
     }
 
     private func pointerMoved(_ event: NSEvent) {

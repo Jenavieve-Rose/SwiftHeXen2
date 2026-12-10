@@ -1,0 +1,7 @@
+# T8.2: loads the save staged as `x`, waits for the player to sign on, moves, and saves again as `y`, so the
+# loaded state can be compared row by row and the folder written after it byte for byte.
+60	load x
+30	+forward
+10	-forward
+20	save y
+10	-forward

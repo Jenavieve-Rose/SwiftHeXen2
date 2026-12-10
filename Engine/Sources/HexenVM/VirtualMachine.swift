@@ -24,6 +24,8 @@ public struct VirtualMachine: Sendable {
     /// WinQuake's `sv.state == ss_active`: once set, the world entity can no longer be changed
     /// and precaching is an error.
     public var isLevelActive = false
+    /// `ignore_precache`: the `create` command lets a spawn function precache after the level started.
+    public var ignoresPrecacheRestriction = false
     /// How many parameters the current builtin call received (`pr_argc`).
     public private(set) var argumentCount = 0
     /// Set by the `traceon` builtin; tools may print statements while it is on.
@@ -62,6 +64,12 @@ public struct VirtualMachine: Sendable {
     /// The current `time` global, which stamps freed entities and `state` instructions.
     public var time: Float {
         systemGlobals.time.map { globals[$0] } ?? 0
+    }
+
+    /// Sets the mission pack's `cl_playerclass` global, as Host_Loadgame_f and PR_LoadProgs do; the
+    /// original game's programs have none, so nothing changes for them.
+    public mutating func setPlayerClassGlobal(_ playerClass: Float) {
+        if let global = systemGlobals.playerClass { globals[global] = playerClass }
     }
 
     /// The function running now, for error messages and traces.

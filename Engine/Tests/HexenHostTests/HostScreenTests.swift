@@ -31,7 +31,7 @@ struct HostScreenTests {
         var host = Self.host()
         _ = Self.press([.escape], on: &host)
         #expect(host.keyDestination == .menu)
-        #expect(host.takeScreenSounds() == ["misc/menu2.wav"])
+        #expect(host.takeScreenSounds() == ["raven/menu2.wav"])
         _ = Self.press([.escape], on: &host)
         #expect(host.keyDestination == .game)
     }
@@ -87,16 +87,25 @@ struct HostScreenTests {
         #expect(host.isQuitRequested)
     }
 
-    @Test("The main menu draws its plaque, title, items and cursor over a faded game")
+    @Test("The main menu draws its sliding plaque and title, big-font items and cursor over a faded game")
     func mainMenuDraws() {
         var host = Self.host()
         _ = Self.press([.escape, .downArrow], on: &host)
         let menu = host.screenInput(consoleIsDown: false, isConsoleForcedUp: false).menu
         #expect(menu.first == .fadeScreen)
-        #expect(menu.contains(.maskedPicture("gfx/mainmenu.lmp", x: 72, y: 32)))
         #expect(
             menu.contains {
-                if case .maskedPicture(let name, 54, 52) = $0 { name.hasPrefix("gfx/menudot") } else { false }
+                if case .slidingPicture("gfx/menu/title0.lmp", nil, _) = $0 { true } else { false }
+            })
+        #expect(
+            menu.contains {
+                if case .slidingPicture("gfx/menu/hplaque.lmp", 10, _) = $0 { true } else { false }
+            })
+        // M_DrawBigString: 'S' of SINGLE PLAYER is big-font cell 18 at (72, 60).
+        #expect(menu.contains(.bigCharacter(18, x: 72, y: 60)))
+        #expect(
+            menu.contains {
+                if case .maskedPicture(let name, 43, 74) = $0 { name.hasPrefix("gfx/menu/menudot") } else { false }
             })
     }
 

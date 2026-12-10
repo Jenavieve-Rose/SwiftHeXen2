@@ -20,6 +20,8 @@ extension GameClient {
         let particles = rendersView ? drawableParticles() : []
         if isSignedOn { lights.decay(time: state.time, oldTime: state.oldTime) }
         slideConsole(delta: delta)
+        lastFrameDuration = delta
+        expireInventoryRow()
         return try finishFrame(world: world, particles: particles, fraction: fraction)
     }
 

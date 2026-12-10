@@ -174,7 +174,13 @@ int main(int argc, char **argv) {
     else if (!strcmp(mode, "alias")) Ref_AliasCapture();
     else if (!strcmp(mode, "play")) Ref_PlayCapture();
     else if (!strcmp(mode, "traces")) Ref_TraceCapture();
+    else if (!strcmp(mode, "hud")) Ref_HudCapture();
+    else if (!strcmp(mode, "menu")) Ref_MenuCapture();
+    else if (!strcmp(mode, "mix")) Ref_MixCapture();
+    else if (!strcmp(mode, "screenshot")) Ref_ScreenshotCapture();
+    else if (!strcmp(mode, "save")) Ref_SaveCapture();
     else Sys_Error(
-        "Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame, host, spawn, record-demo, replay, frame, alias, play, traces");
+        "Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame, host, spawn, record-demo, replay, frame, alias, play, "
+        "traces, hud, menu, mix, screenshot, save");
     return 0;
 }

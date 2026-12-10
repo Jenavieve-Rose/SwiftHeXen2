@@ -1,0 +1,10 @@
+# T8.2: the Crusader crosses the hub (Blackmarsh to Barbican), fights nothing, and saves there: the save
+# holds both levels' .gip files and info.dat. Each line: host frames (0.05 s each) after the console text.
+40	playerclass 2; map demo1
+40	+forward
+10	-forward
+60	changelevel2 demo2
+40	+forward
+10	-forward
+20	save c1
+20	-forward

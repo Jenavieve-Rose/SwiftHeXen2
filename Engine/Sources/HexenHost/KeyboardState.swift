@@ -21,9 +21,11 @@ struct KeyboardState: Sendable {
         var isEscape = false
     }
 
-    /// Key_Event. With the console forced down (no level yet), console keys type at it even in the game.
+    /// Key_Event. With the console forced down (no level yet), console keys type at it even in the game. While
+    /// the mission pack's opening text is up (`cl.intermission == 12`), any key but escape starts `keep1`.
     mutating func handle(
-        _ event: KeyEvent, bindings: KeyBindings, destination: KeyDestination = .game, isConsoleForcedUp: Bool = false
+        _ event: KeyEvent, bindings: KeyBindings, destination: KeyDestination = .game, isConsoleForcedUp: Bool = false,
+        isShowingMissionPackIntro: Bool = false
     ) -> Result {
         let index = Int(event.key.number)
         isDown[index] = event.isPressed
@@ -44,6 +46,7 @@ struct KeyboardState: Sendable {
             result.isEscape = true
             return result
         }
+        if isShowingMissionPackIntro { result.commands = ["map keep1\n"] }
         let isConsoleKey = Self.isConsoleKey(event.key)
         let toBindings =
             switch destination {
@@ -58,7 +61,7 @@ struct KeyboardState: Sendable {
         }
         guard let binding = bindings[event.key] else { return result }
         // A button binding carries the key number, so the release can be matched to this key.
-        result.commands = [binding.hasPrefix("+") ? "\(binding) \(event.key.number)\n" : binding + "\n"]
+        result.commands += [binding.hasPrefix("+") ? "\(binding) \(event.key.number)\n" : binding + "\n"]
         return result
     }
 

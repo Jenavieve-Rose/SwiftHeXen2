@@ -30,12 +30,20 @@ enum ToolCommand {
     /// steps (route tables are read beside them) and writes `play.tsv` and `contacts.tsv` for
     /// `Reference/verify_play.py`.
     case play(data: URL, steps: URL, output: URL)
-    /// `mix --data <data1> --script <scene> --output <file>`: mixes a sound scene on `e1m1` into raw 16-bit
+    /// `mix --data <data1> --script <scene> --output <file>`: mixes a sound scene on `demo1` into raw 16-bit
     /// stereo for `Reference/verify_mix.py`.
     case mix(data: URL, script: URL, output: URL)
-    /// `save --data <data1> --load <file.sav> --output <file.sav>`: loads a save and saves it again at once,
-    /// for `Reference/verify_save.py`.
-    case save(data: URL, input: URL, output: URL)
+    /// `save --data <data1> --steps <file> --saves <folder> --out <folder> [--clock <seconds>]`: the C
+    /// reference's `save` capture: plays the steps with saves written to and loaded from `--saves`,
+    /// stamped with the pinned clock, and writes `play.tsv` and `contacts.tsv` for
+    /// `Reference/verify_save.py`.
+    case save(data: URL, steps: URL, saves: URL, output: URL, clock: Date)
+    /// `menus --data <data1> [--game <folder>] --steps <menu steps> --out <folder>`: drives HeXen II's menus by
+    /// key presses and writes the finished screens for `Reference/verify_menus.py`.
+    case menus(data: URL, game: String?, steps: URL, output: URL)
+    /// `hud --data <data1> --demo <name> --script <hud script> --out <folder>`: the C reference's `hud` capture,
+    /// for `Reference/verify_hud.py`.
+    case hud(data: URL, capture: HUDCapture)
     /// `netpeer --data <data1>`: a game in real time driven over standard input, for
     /// `Reference/verify_network.py`.
     case netpeer(data: URL)
@@ -49,8 +57,10 @@ enum ToolCommand {
                hexentool benchmark --data <data1 folder> [--demo demo1,demo2,demo3] [--repeats 3]
                hexentool play --data <data1 folder> --steps <play steps> --out <folder>
                hexentool mix --data <data1 folder> --script <scene> --output <file>
-               hexentool save --data <data1 folder> --load <file.sav> --output <file.sav>
+               hexentool save --data <data1 folder> --steps <play steps> --saves <folder> --out <folder> [--clock <seconds>]
+               hexentool menus --data <data1 folder> [--game <folder>] --steps <menu steps> --out <folder>
                hexentool netpeer --data <data1 folder>
+               hexentool hud --data <data1 folder> --demo <name> --script <hud script> --out <folder>
 
         """
 
@@ -103,12 +113,31 @@ enum ToolCommand {
             }
             return .mix(data: directory, script: URL(filePath: script), output: URL(filePath: output))
         case "save":
-            guard let input = options["--load"], let output = options["--output"] else {
-                throw UsageError(description: "--load and --output are required")
+            guard let steps = options["--steps"], let saves = options["--saves"], let output = options["--out"] else {
+                throw UsageError(description: "--steps, --saves and --out are required")
             }
-            return .save(data: directory, input: URL(filePath: input), output: URL(filePath: output))
+            let clock = options["--clock"].flatMap(Double.init).map(Date.init(timeIntervalSince1970:))
+            return .save(
+                data: directory, steps: URL(filePath: steps), saves: URL(filePath: saves, directoryHint: .isDirectory),
+                output: URL(filePath: output), clock: clock ?? ScriptedSave.referenceClock)
+        case "menus":
+            guard let steps = options["--steps"], let output = options["--out"] else {
+                throw UsageError(description: "--steps and --out are required")
+            }
+            return .menus(
+                data: directory, game: options["--game"], steps: URL(filePath: steps),
+                output: URL(filePath: output, directoryHint: .isDirectory))
         case "netpeer":
             return .netpeer(data: directory)
+        case "hud":
+            guard let demo = options["--demo"], let script = options["--script"], let output = options["--out"] else {
+                throw UsageError(description: "--demo, --script and --out are required")
+            }
+            return .hud(
+                data: directory,
+                capture: HUDCapture(
+                    demo: demo, script: URL(filePath: script),
+                    output: URL(filePath: output, directoryHint: .isDirectory)))
         default:
             throw UsageError(description: "unknown command \(name)")
         }
@@ -139,11 +168,22 @@ enum ToolCommand {
             let text = try String(contentsOf: script, encoding: .utf8)
             try Data(try ScriptedMix.mix(script: text, assets: GameAssets(directory: data))).write(to: output)
             return []
-        case .save(let data, let input, let output):
-            return Array(
-                try ScriptedSave.resave(assets: GameAssets(directory: data), input: input, output: output).utf8)
+        case .save(let data, let steps, let saves, let output, let clock):
+            let folder = steps.deletingLastPathComponent()
+            let record = try ScriptedSave.capture(
+                steps: String(contentsOf: steps, encoding: .utf8),
+                routes: { try String(contentsOf: folder.appending(path: $0), encoding: .utf8) },
+                assets: GameAssets(directory: data), folder: saves, clock: clock)
+            try Self.write(record, to: output)
+            return []
+        case .menus(let data, let game, let steps, let output):
+            let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
+            let capture = try MenuCapture(steps: String(contentsOf: steps, encoding: .utf8), output: output)
+            return Array(try capture.run(assets: assets).utf8)
         case .netpeer(let data):
             try NetworkPeer.run(assets: GameAssets(directory: data))
+        case .hud(let data, let capture):
+            return Array(try capture.run(assets: GameAssets(directory: data)).utf8)
         }
     }
 
@@ -168,6 +208,10 @@ enum ToolCommand {
             steps: String(contentsOf: steps, encoding: .utf8),
             routes: { try String(contentsOf: folder.appending(path: $0), encoding: .utf8) },
             assets: GameAssets(directory: data))
+        try write(record, to: output)
+    }
+
+    private static func write(_ record: ScriptedPlay.Record, to output: URL) throws {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         try Data(record.table.utf8).write(to: output.appending(path: "play.tsv"))
         try Data(record.contacts.utf8).write(to: output.appending(path: "contacts.tsv"))

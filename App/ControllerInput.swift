@@ -1,64 +1,86 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Stands in for the joystick code of id Software's WinQuake in_win.c (IN_Commands: buttons as K_JOY1 to K_JOY4 and
-// K_AUX5 on, the POV hat as K_AUX29 to K_AUX32). Every control becomes a key the player binds; none is bound by
-// default (design doc D-2).
+// Stands in for the joystick code of Raven's HeXen II IN_WIN.C (IN_Commands: buttons as K_JOY1 on and K_AUX keys;
+// IN_JoyMove: an axis turns the view). Every button becomes a key the player can bind (`ControllerLayout`); the
+// right stick looks around as the mouse does.
 import GameController
 import HexenCommands
 import HexenHost
 
-/// Reads the first extended gamepad once a frame and reports each control that went down or up as a key.
+/// Reads the first extended gamepad once a frame: buttons that went down or up as keys, the right stick as motion.
 @MainActor
 final class ControllerInput {
-    /// A control and the key it acts as.
+    /// A control and the key it acts as. In a menu or the console, `menuKey` stands in for it, so the pad
+    /// can work the menus (A is Enter, B is Escape).
     private struct Control {
         let key: Key
+        var menuKey: Key?
         let isPressed: (GCExtendedGamepad) -> Bool
     }
 
-    private static func aux(_ index: Int) -> Key { Key(number: UInt8(206 + index)) }
     private static let threshold: Float = 0.5
+    /// How far a fully tilted right stick turns per second, in mouse points at `sensitivity 1`.
+    static let lookSpeed = 1200.0
 
     private static let controls: [Control] = [
-        Control(key: Key(number: 203)) { $0.buttonA.isPressed },
-        Control(key: Key(number: 204)) { $0.buttonB.isPressed },
-        Control(key: Key(number: 205)) { $0.buttonX.isPressed },
-        Control(key: Key(number: 206)) { $0.buttonY.isPressed },
-        Control(key: aux(1)) { $0.leftShoulder.isPressed },
-        Control(key: aux(2)) { $0.rightShoulder.isPressed },
-        Control(key: aux(3)) { $0.leftTrigger.isPressed },
-        Control(key: aux(4)) { $0.rightTrigger.isPressed },
-        Control(key: aux(5)) { $0.buttonMenu.isPressed },
-        Control(key: aux(6)) { $0.buttonOptions?.isPressed == true },
-        Control(key: aux(7)) { $0.leftThumbstickButton?.isPressed == true },
-        Control(key: aux(8)) { $0.rightThumbstickButton?.isPressed == true },
-        Control(key: aux(9)) { $0.leftThumbstick.yAxis.value > threshold },
-        Control(key: aux(10)) { $0.leftThumbstick.xAxis.value > threshold },
-        Control(key: aux(11)) { $0.leftThumbstick.yAxis.value < -threshold },
-        Control(key: aux(12)) { $0.leftThumbstick.xAxis.value < -threshold },
-        Control(key: aux(13)) { $0.rightThumbstick.yAxis.value > threshold },
-        Control(key: aux(14)) { $0.rightThumbstick.xAxis.value > threshold },
-        Control(key: aux(15)) { $0.rightThumbstick.yAxis.value < -threshold },
-        Control(key: aux(16)) { $0.rightThumbstick.xAxis.value < -threshold },
-        Control(key: aux(29)) { $0.dpad.up.isPressed },
-        Control(key: aux(30)) { $0.dpad.right.isPressed },
-        Control(key: aux(31)) { $0.dpad.down.isPressed },
-        Control(key: aux(32)) { $0.dpad.left.isPressed },
+        Control(key: ControllerLayout.jump, menuKey: .enter) { $0.buttonA.isPressed },
+        Control(key: ControllerLayout.crouch, menuKey: .escape) { $0.buttonB.isPressed },
+        Control(key: ControllerLayout.useItem) { $0.buttonX.isPressed },
+        Control(key: ControllerLayout.nextWeapon) { $0.buttonY.isPressed },
+        Control(key: ControllerLayout.inventoryLeft) { $0.leftShoulder.isPressed },
+        Control(key: ControllerLayout.inventoryRight) { $0.rightShoulder.isPressed },
+        Control(key: ControllerLayout.information) { $0.leftTrigger.isPressed },
+        Control(key: ControllerLayout.attack) { $0.rightTrigger.isPressed },
+        // The menu button is Escape, which can never be bound: it opens and closes the menus.
+        Control(key: .escape, menuKey: .escape) { $0.buttonMenu.isPressed },
+        Control(key: ControllerLayout.options) { $0.buttonOptions?.isPressed == true },
+        Control(key: ControllerLayout.leftStickClick) { $0.leftThumbstickButton?.isPressed == true },
+        Control(key: ControllerLayout.rightStickClick) { $0.rightThumbstickButton?.isPressed == true },
+        Control(key: ControllerLayout.stickForward) { $0.leftThumbstick.yAxis.value > threshold },
+        Control(key: ControllerLayout.stickRight) { $0.leftThumbstick.xAxis.value > threshold },
+        Control(key: ControllerLayout.stickBack) { $0.leftThumbstick.yAxis.value < -threshold },
+        Control(key: ControllerLayout.stickLeft) { $0.leftThumbstick.xAxis.value < -threshold },
+        // The pad's cross is the arrow keys: menus move with it, and default.cfg walks and turns with it.
+        Control(key: .upArrow) { $0.dpad.up.isPressed },
+        Control(key: .rightArrow) { $0.dpad.right.isPressed },
+        Control(key: .downArrow) { $0.dpad.down.isPressed },
+        Control(key: .leftArrow) { $0.dpad.left.isPressed },
     ]
 
-    private var held = Set<UInt8>()
+    /// The key each held control went down as, so its release matches even if the destination changed.
+    private var held: [Int: Key] = [:]
 
-    /// The key events since the last poll. A controller that goes away releases everything it held.
-    func poll() -> [KeyEvent] {
+    /// Whether an extended gamepad is connected.
+    static var isConnected: Bool {
+        GCController.controllers().contains { $0.extendedGamepad != nil }
+    }
+
+    /// The input since the last poll. A controller that goes away releases everything it held.
+    func poll(destination: KeyDestination, frameTime: Double) -> [InputEvent] {
         let pad =
             GCController.current?.extendedGamepad ?? GCController.controllers().lazy.compactMap(\.extendedGamepad).first
-        var events: [KeyEvent] = []
-        for control in Self.controls {
+        var events: [InputEvent] = []
+        for (index, control) in Self.controls.enumerated() {
             let isDown = pad.map(control.isPressed) ?? false
-            guard isDown != held.contains(control.key.number) else { continue }
-            if isDown { held.insert(control.key.number) } else { held.remove(control.key.number) }
-            events.append(KeyEvent(key: control.key, isPressed: isDown))
+            if isDown, held[index] == nil {
+                let key = destination == .game ? control.key : control.menuKey ?? control.key
+                held[index] = key
+                events.append(.key(KeyEvent(key: key, isPressed: true)))
+            } else if !isDown, let key = held.removeValue(forKey: index) {
+                events.append(.key(KeyEvent(key: key, isPressed: false)))
+            }
+        }
+        if let pad, destination == .game, let motion = Self.look(pad.rightThumbstick, frameTime: frameTime) {
+            events.append(.pointerMotion(motion))
         }
         return events
+    }
+
+    /// The right stick as pointer motion: right turns right, up looks up (the pointer's y grows downwards).
+    private static func look(_ stick: GCControllerDirectionPad, frameTime: Double) -> SIMD2<Double>? {
+        let tilt = SIMD2(Double(stick.xAxis.value), Double(-stick.yAxis.value))
+        let deadZone = 0.15
+        guard abs(tilt.x) > deadZone || abs(tilt.y) > deadZone else { return nil }
+        return tilt * lookSpeed * frameTime
     }
 
     /// Focus is gone: forget what was held, as the host releases every key itself.

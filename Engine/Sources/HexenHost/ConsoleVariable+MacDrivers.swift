@@ -24,7 +24,9 @@ extension ConsoleVariable {
 
     // MARK: Mac extensions
 
-    public static let integerScale = ConsoleVariable("vid_integerscale", defaultValue: "0", isArchived: true)
+    /// The software screen shown in whole multiples with square pixels (1, design doc chunk 8.9), or stretched to
+    /// 4:3 as on WinQuake's monitors (0).
+    public static let integerScale = ConsoleVariable("vid_integerscale", defaultValue: "1", isArchived: true)
     public static let fullScreen = ConsoleVariable("vid_fullscreen", defaultValue: "0")
     /// The Metal renderer's display: fill the window, render rows (0 native, -1 the 2D layer's own),
     /// HUD style (0 classic, 1 translucent, 2 modern), HUD scale (0 automatic) and the bar's opacity.

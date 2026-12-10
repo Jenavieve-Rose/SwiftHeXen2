@@ -145,10 +145,14 @@ public struct RendererSettings: Sendable, Equatable {
     public var ambientLight = 0
     /// `r_transwater`: `*rtex078` water is drawn translucent, and translucent water tests depth.
     public var translucentWater = true
-    /// Draw the status bar; the parity capture turns it off (design doc D-24).
+    /// Draw the status bar (SB_Draw); a test may turn it off to look at the view alone.
     public var drawsStatusBar = true
     /// `con_notifytime`: seconds a console line stays at the top of the view.
     public var notifyTime: Double = 3
+    /// `scr_centertime`: seconds a centred message stays up; HeXen II's default is 4 (Quake's 2).
+    public var centerTime: Float = 4
+    /// `showpause`: draw the pause picture (SCR_DrawPause; turned off for screenshots).
+    public var showsPause = true
     /// `crosshair`, `cl_crossx` and `cl_crossy`: WinQuake's '+' at the centre of the view, nudged by the offset.
     /// Off by default.
     public var crosshair: CrosshairPlacement?

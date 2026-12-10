@@ -51,12 +51,22 @@ public enum ScriptedPlay {
 
     /// Ref_PlayCapture: closes the menu `hexen.rc` opened, then runs each step of `steps` (a frame
     /// count, a tab and console text; `#` lines are comments). A step `route <name>` walks the route
-    /// table `routes` gives for that name instead.
+    /// table `routes` gives for that name instead. Saves go to `saves`, or to a temporary folder
+    /// removed afterwards, stamped with `saveClock`.
     public static func play(
-        steps: String, routes: (String) throws -> String, assets: GameAssets
+        steps: String, routes: (String) throws -> String, assets: GameAssets, saves: SaveDirectory? = nil,
+        saveClock: (@Sendable () -> Date)? = nil
     ) throws -> Record {
         var run = PlayRun(session: try retailSession(assets: assets))
         run.session.recordsPlayerTouches = true
+        let temporary = FileManager.default.temporaryDirectory.appending(path: "ScriptedPlay-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        run.session.saveDirectory = saves ?? SaveDirectory(directory: temporary)
+        if let saveClock { run.session.saveClock = saveClock }
+        // The C run's hexen.rc (linked from the player's folder) ends with `menu_main`; the packs hold no
+        // hexen.rc, so the menu is opened here for `togglemenu` to close. A script that starts with
+        // `map` never notices; one that starts with `load` would stay in the menu.
+        run.session.openMainMenu()
         run.session.enqueue("togglemenu\n")
         for line in steps.split(separator: "\n", omittingEmptySubsequences: false) {
             guard !line.hasPrefix("#"), let tab = line.firstIndex(of: "\t") else { continue }

@@ -26,7 +26,25 @@
 # player and bite) and `hexentool play` plays them too; every host frame's player state, view-model light
 # and every trigger contact is compared (T6.4 to T6.6, chunk 6.7). Phase 7 adds no C comparison: the C engine
 # has no GPU path, so the Metal renderer is compared with the Swift software renderer that these checks prove
-# (`swift test`, T7.1 to T7.5).
+# (`swift test`, T7.1 to T7.5). Phase 8 draws HeXen II's status bar in the frame checks above (design doc
+# D-24 undone), adds a fifth play run that takes every artifact and uses a torch and a Crystal Vial from the
+# inventory (T8.4), and adds the hud screens: the C engine plays crusader-village1 with artifacts, the inventory
+# row, the information panel, a plaque and two intermission screens injected, and `hexentool hud` draws the
+# same script; every screen is compared index for index (8.4, 8.6).
+# It adds the menus: the C engine's Menu.c, driven by key presses from
+# Reference/menus/menu-steps.txt over the console background, draws 24 screens (main menu sliding in and
+# settled, single player, load and save slots, class, difficulty, options, keys, help, multiplayer and the
+# quit credits) and `hexentool menus` draws them too; every index and palette byte is compared (chunk 8.5).
+# It adds the sound mix: a scripted scene on demo1 with static, entity, stopped, moving and local sounds under
+# a moving listener, mixed by the C engine's SND_DMA.C and SND_MIX.C into a capture buffer and by
+# `hexentool mix`, compared byte for byte (T8.1).
+# It adds the screenshot: the C engine's `screenshot` of a known screen, pinned by hash for the app's PCX
+# writer (chunk 8.9).
+# It adds saved games: with the wall clock pinned, the C engine and
+# `hexentool save` cross the hub and save it, and must write the same save folder byte for byte; each then
+# loads its own save, the other engine's and the player's retail `s0` and `quick` samples, plays on and saves
+# again, and must give the same rows and the same folder (T8.2). `demo1-hub` above also saves the hub, loads it
+# and crosses it again from the save (T8.3).
 # Each later phase that proves parity adds its comparison here, in phase order.
 #
 # Needs the retail data (SWIFTHEXEN2_DATA, or GameData/data1 beside the project): the original
@@ -45,3 +63,8 @@ python3 "$root/Reference/verify_translations.py"
 python3 "$root/Reference/verify_alias_scale.py"
 python3 "$root/Reference/verify_traces.py"
 python3 "$root/Reference/verify_play.py"
+python3 "$root/Reference/verify_hud.py"
+python3 "$root/Reference/verify_menus.py"
+python3 "$root/Reference/verify_mix.py"
+python3 "$root/Reference/verify_screenshot.py"
+python3 "$root/Reference/verify_save.py"

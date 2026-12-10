@@ -9,7 +9,9 @@ on (captures/play.tsv) and the first touch of each trigger, button, door and exi
 
   demo1-opening  the Paladin's first 120 ticks of Blackmarsh: running, strafing and firing (T6.4)
   demo1-route    the Paladin fights, dies, restarts the level and leaves for Barbican (T6.5, T6.6)
-  demo1-hub      the Crusader goes to Barbican and back with changelevel2, the levels held in the hub (6.7)
+  demo1-hub      the Crusader goes to Barbican and back with changelevel2, the levels held in the hub (6.7),
+                 then saves the hub, plays on, loads it and crosses to Barbican again from the save (T8.3)
+  demo1-inventory  the Paladin takes every artifact and uses a Crystal Vial and a torch from the inventory (T8.4)
 
 The C captures must equal the pinned copies in Fixtures/play/, which the Swift tests (ScriptedPlayTests)
 compare with. `hexentool play` then plays each script and must give the same rows: positions and
@@ -28,7 +30,7 @@ from build import HERE, build
 from run import capture, data_directory, original_program, stage_run_directory
 
 PROJECT = HERE.parent
-CASES = ('demo1-opening', 'demo1-route', 'demo1-hub', 'demo1-fight')
+CASES = ('demo1-opening', 'demo1-route', 'demo1-hub', 'demo1-fight', 'demo1-inventory')
 FIXTURES = HERE / 'Fixtures/play'
 UNIT, DEGREE = 1 / 32, 0.1
 # Columns of play.tsv compared with a tolerance; the rest must be the same text.
@@ -51,6 +53,8 @@ def build_hexentool():
 def c_capture(binary, data, workspace, name):
     run = workspace / f'c-{name}'
     stage_run_directory(run, 'v111', data)
+    # The engine saves into the mission pack's folder (com_savedir), even in v111; demo1-hub saves and loads.
+    (run / 'portals').mkdir()
     shutil.copy(HERE / 'play' / f'{name}.txt', run / 'play-steps.txt')
     for route in (HERE / 'play').glob('*.route'):
         shutil.copy(route, run)

@@ -231,7 +231,9 @@ extension ServerRuntime {
         guard flags & Self.classDependentFlag != 0, model != StringReference.empty else {
             return entities[entity, fields.modelIndex].truncatedToInt32
         }
-        var name = try machine.strings.bytes(of: model)
+        // An array, not the string table's slice: a slice keeps the table's indices, so counting from 0
+        // would reach outside the name.
+        var name = Array(try machine.strings.bytes(of: model))
         if name.count >= 5 {
             name[name.count - 5] = UInt8(truncatingIfNeeded: (clients[client].playerClass + 48).truncatedToInt32)
         }

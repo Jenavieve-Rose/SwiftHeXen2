@@ -40,7 +40,7 @@ extension LevelBuiltins {
             default: .none
             }
         guard list != .none else { return }
-        guard !machine.isLevelActive else {
+        guard !machine.isLevelActive || machine.ignoresPrecacheRestriction else {
             throw .programError("PF_Precache_*: Precache can only be done in spawn functions")
         }
         var bytes = Array(try machine.strings.bytes(of: argument))

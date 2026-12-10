@@ -54,6 +54,12 @@ public struct DemoPlayer: Sendable {
         self.init(assets: assets, recording: recording, isTimedemo: isTimedemo)
     }
 
+    /// Lets a capture act on the client between host frames as the C reference's `hud` capture does: console
+    /// commands and server messages of its own (Reference/capture_hud.c).
+    public mutating func changeClient<Result>(_ change: (inout GameClient) throws -> Result) rethrows -> Result {
+        try change(&client)
+    }
+
     /// Runs one host frame of `delta` seconds and returns its snapshot, or `nil` once playback has ended.
     /// A failure ends playback and is thrown as a `MalformedDataError` naming the record and file offset.
     public mutating func advance(delta: Double, observer: Observer? = nil) throws -> RenderFrame? {

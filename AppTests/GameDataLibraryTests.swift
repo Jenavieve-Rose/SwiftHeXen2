@@ -30,16 +30,19 @@ struct GameDataLibraryTests {
         #expect(reported == folder)
     }
 
-    @Test(
-        "The retail folder mounts both packs", .tags(.retailData),
-        .disabled("Needs Phase 8: seeded from SwiftQuake, expects Quake retail data"))
+    @Test("The retail folder mounts both packs", .tags(.retailData), .enabled(if: RetailData.isAvailable))
     func mountsRetailData() throws {
-        let folder = try #require(SeededQuakeData.directory)
+        let folder = try #require(RetailData.directory)
         let library = GameDataLibrary(environment: ["SWIFTHEXEN2_DATA": folder.path])
         guard case .found(_, let packNames) = library.status else {
             Issue.record("Expected .found, got \(library.status)")
             return
         }
         #expect(packNames.count == 2)
+        #expect(library.games.first == "data1")
+        #expect(library.games.contains("portals") == RetailData.hasMissionPack)
+        // The folder above data1 is accepted too, as the launcher's folder picker most often gives it.
+        let install = GameDataLibrary(environment: ["SWIFTHEXEN2_DATA": folder.deletingLastPathComponent().path])
+        #expect(install.folder?.standardizedFileURL == library.folder?.standardizedFileURL)
     }
 }

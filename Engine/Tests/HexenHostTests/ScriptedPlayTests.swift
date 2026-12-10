@@ -7,7 +7,8 @@ import Testing
 
 @testable import HexenHost
 
-/// T6.4–T6.6 and the hub travel of chunk 6.7: local play of retail Blackmarsh matches the C engine frame by frame. The scripts are
+/// T6.4–T6.6, the hub travel of chunk 6.7, T8.3's hub round trip through save files and the inventory
+/// (T8.4): local play of retail Blackmarsh matches the C engine frame by frame. The scripts are
 /// `Reference/play/*.txt`; the C captures of them are pinned in `Reference/Fixtures/play/` by
 /// `Reference/verify_play.py`, which also runs `hexentool play` on them (`Scripts/parity.sh`).
 @Suite("Scripted play", .tags(.retailData, .parity), .enabled(if: RetailData.isAvailable))
@@ -17,6 +18,8 @@ struct ScriptedPlayTests {
 
     /// The route run, played once for the tests that read it.
     static let route = Result { try run("demo1-route") }
+    /// Played once for the hub travel and T8.3 tests.
+    static let hub = Result { try run("demo1-hub") }
 
     static func run(_ script: String) throws -> ScriptedPlay.Record {
         let assets = try GameAssets(directory: try #require(RetailData.directory))
@@ -83,14 +86,29 @@ struct ScriptedPlayTests {
 
     @Test("Hub travel: changelevel2 to demo2 and back brings demo1 back as it was left, as in C")
     func hubTravelMatchesC() throws {
-        let record = try Self.run("demo1-hub")
+        let record = try Self.hub.get()
         Self.expectMatching(record.table, try Self.fixture("demo1-hub.play.tsv"))
         let rows = record.table.split(separator: "\n").dropFirst().map { $0.split(separator: "\t") }
         let maps = rows.map(\.[1]).reduce(into: [Substring]()) { if $0.last != $1 { $0.append($1) } }
-        #expect(maps == ["demo1", "demo2", "demo1"])
+        #expect(maps == ["demo1", "demo2", "demo1", "demo2"])
         // The saved level resumes its own clock (LoadGamestate); a fresh spawn would start again near 1.45.
         let back = try #require(zip(rows, rows.dropFirst()).first { $0[1] == "demo2" && $1[1] == "demo1" })
         #expect(HexenNumber.value(of: back.1[2]) > 5)
+    }
+
+    @Test("T8.3: the hub saved on demo1, played on and loaded again crosses to demo2 from the save, as in C")
+    func hubRoundTripThroughSaveFiles() throws {
+        let record = try Self.hub.get()
+        let rows = record.table.split(separator: "\n").dropFirst().map { $0.split(separator: "\t") }
+        // `load hub` puts demo1's clock back to where `save hub` left it, 50 frames (2.5 s) earlier.
+        let loaded = try #require(
+            zip(rows, rows.dropFirst()).first {
+                $0[1] == "demo1" && $1[1] == "demo1" && HexenNumber.value(of: $1[2]) < HexenNumber.value(of: $0[2])
+            })
+        #expect(HexenNumber.value(of: loaded.0[2]) - HexenNumber.value(of: loaded.1[2]) > 2)
+        // Barbican then comes from the save's demo2.gip, with its own clock, not from a fresh spawn.
+        let arrival = try #require(rows.lastIndex { $0[1] == "demo1" }).advanced(by: 1)
+        #expect(rows[arrival][1] == "demo2" && HexenNumber.value(of: rows[arrival][2]) > 5)
     }
 
     @Test("Monsters see the lit player and bite as in C")
@@ -102,5 +120,17 @@ struct ScriptedPlayTests {
         // The view model's light reaches the server (get_visibility, MG_AI.HC reads it), and the spiders bite.
         #expect(rows.contains { HexenNumber.value(of: $0[22]) > 0 })
         #expect(HexenNumber.value(of: try #require(rows.last)[12]) < HexenNumber.value(of: rows[0][12]))
+    }
+
+    @Test("T8.4: invright, invuse and the server use the selected artifact as in C")
+    func inventoryAsInC() throws {
+        let record = try Self.run("demo1-inventory")
+        Self.expectMatching(record.table, try Self.fixture("demo1-inventory.play.tsv"))
+        let rows = record.table.split(separator: "\n").dropFirst().map { $0.split(separator: "\t") }
+        let last = try #require(rows.last)
+        // A torch, then a Crystal Vial, from the 20 of each impulse 43 gives; the vial heals to the maximum.
+        #expect(HexenNumber.value(of: last[21]) == 19)
+        #expect(HexenNumber.value(of: last[20]) == 19)
+        #expect(HexenNumber.value(of: last[12]) == 72)
     }
 }

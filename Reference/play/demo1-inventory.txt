@@ -1,0 +1,17 @@
+# The inventory (design doc T8.4): the Paladin is bitten by the spiders as in demo1-fight, then takes every
+# artifact (impulse 43, player_everything_cheat in IMPULSE.HC); the client selects the first, the torch. A first
+# invright only shows the inventory row (Sbar.c InvRight_f), and invuse lights the torch (it sends
+# clc_inv_select, then impulse 23; InvUse_f): the torches drop to 19. invuse hides the row, so of the next two
+# presses of invright the first shows it and the second moves to the Crystal Vial: invuse drops the vials to 19
+# and health rises to the maximum. The vials and torches are columns of play.tsv.
+# Each line: host frames (0.05 s each) to run after the console text, a tab, then the text.
+40	playerclass 1; map demo1
+6	+right
+100	-right; +forward
+300	-forward
+5	impulse 43
+2	invright
+10	invuse
+2	invright
+2	invright
+10	invuse

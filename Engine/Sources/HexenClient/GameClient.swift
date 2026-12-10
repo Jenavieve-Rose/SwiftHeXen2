@@ -82,6 +82,12 @@ public struct GameClient: Sendable {
     public var lightLevel: UInt8 = 0
     /// The console settings that decide whether the view weapon is drawn and lit.
     public var viewModelSettings = ViewModelSettings()
+    /// The status bar's height and overlays, as the player's commands left them (Sbar.c's statics).
+    public internal(set) var statusBar = StatusBarControls()
+    /// Sounds the status bar's commands asked for (`S_LocalSound`), until the host takes them.
+    var localSounds: [String] = []
+    /// `host_frametime` of the latest frame, which the status bar and screen animations step by.
+    var lastFrameDuration: Double = 0
 
     public init(assets: GameAssets, source: MessageSource) {
         self.assets = assets
@@ -105,6 +111,10 @@ public struct GameClient: Sendable {
     public var stats: ClientStats { state.stats }
     /// `svc_cdtrack`: the music track the level asked for, and the one to loop after it (0 for none).
     public var musicTrack: (track: Int, loop: Int) { (state.cdTrack, state.loopTrack) }
+    /// `svc_midi_name`: the song the level asked for (`cl.midi_name`), empty for none.
+    public var midiName: String { state.midiName }
+    /// `svc_setpause`: the server has paused the game (`cl.paused`).
+    public var isPaused: Bool { state.isPaused }
     /// `cl.intermission != 0`.
     public var isAtIntermission: Bool { state.intermission != 0 }
     /// The player's status as `svc_update_inv` last set it (`cl.v`).

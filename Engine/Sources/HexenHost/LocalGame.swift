@@ -2,6 +2,7 @@
 // Follows id Software's WinQuake host.c (_Host_Frame, Host_ServerFrame), cl_main.c (CL_SendCmd,
 // CL_ReadFromServer, CL_GetMessage), screen.c (SCR_UpdateScreen) and the cvars of cl_main.c,
 // cl_input.c, view.c and host_cmd.c.
+import Foundation
 import HexenAssets
 import HexenClient
 import HexenCommands
@@ -40,19 +41,31 @@ struct LocalGame: HostFrameRunner, Sendable {
     var replacedFrameDuration: Double?
     var isMenuOpen = false
     var recordsPlayerTouches = false
-    /// The levels of the current hub and the carried players (the `.gip` files, held in memory).
+    /// The levels of the current hub and the carried players: the `.gip` files of Raven's temporary
+    /// folder, held in memory.
     var hub = HubState()
+    /// The wall clock the save comments are stamped with (`time (NULL)` in Host_SavegameComment);
+    /// tests and the parity checks pin it.
+    var saveClock: @Sendable () -> Date = { Date() }
+    /// `cls.mapstring`: the last `map` command's words, each followed by a space, then a newline.
+    var mapString = ""
     var latestRenderFrame: RenderFrame?
     var lastError: String?
     var consoleOutput = ""
     /// Where `save` writes and `load` reads; without one, saving reports it cannot open the file.
     var saves: SaveDirectory?
+    /// The mission pack's first level is installed, so NEW MISSION can start it (design doc D-33).
+    let hasMissionPack: Bool
 
     init(assets: GameAssets, program: HexenProgram, transport: (any DatagramNetwork)? = UDPTransport()) {
         self.assets = assets
         self.program = program
         self.transport = transport
         client = GameClient(assets: assets, source: .localServer)
+        let firstLevel = "maps/keep1.bsp"
+        hasMissionPack =
+            assets.files.packedPaths.contains { $0.lowercased() == firstLevel }
+            || assets.files.looseFileURL(firstLevel) != nil
     }
 
     /// The stage order. A client of a server over the network sends its move after the console
@@ -68,8 +81,11 @@ struct LocalGame: HostFrameRunner, Sendable {
     var menuContext: MenuContext {
         MenuContext(
             isConnected: connection != nil, isServerActive: server != nil,
-            canSave: server != nil && !client.isAtIntermission, saves: saves, isConsoleForcedUp: !client.isSignedOn,
-            videoMenu: videoMenu)
+            // M_Menu_Save_f: an active server, no intermission, and a single-player game.
+            canSave: server?.maximumClients == 1 && !client.isAtIntermission, saves: saves,
+            isConsoleForcedUp: !client.isSignedOn,
+            videoMenu: videoMenu, hasMissionPack: hasMissionPack,
+            isShowingMissionPackIntro: client.intermissionScreen == GameClient.missionPackIntroScreen)
     }
 
     // MARK: Stages

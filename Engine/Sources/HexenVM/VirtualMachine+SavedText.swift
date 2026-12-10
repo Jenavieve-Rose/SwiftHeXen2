@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The text form of entities and globals in a saved game follows id Software's WinQuake pr_edict.c
-// (ED_Write, ED_WriteGlobals, PR_UglyValueString, ED_ParseGlobals, ED_ParseEdict).
+// The text form of entities and globals in a saved game follows Raven's Pr_edict.c (ED_Write,
+// ED_WriteGlobals, PR_UglyValueString, NUM_FOR_EDICT, ED_ParseGlobals, ED_ParseEdict).
 import Foundation
 import HexenAssets
 
@@ -16,16 +16,21 @@ extension VirtualMachine {
     }
 
     /// ED_Write: every field of an edict that is not all zero, skipping the `_x`, `_y` and `_z` names that
-    /// alias vector components. A free edict is an empty block.
+    /// alias vector components (but not `puzzle_piece_1`). A free edict is an empty block. Raven's
+    /// `RemoveBadReferences` makes a field that points at a free edict, or past the last, read `0`.
     public func savedText(of entity: EntityID) throws(VirtualMachineError.Fault) -> [UInt8] {
         guard !entities.isFree(entity) else { return Array("{\n}\n".utf8) }
         var text = Array("{\n".utf8)
         for definition in program.fieldDefinitions.dropFirst() {
             let name = Array(definition.name.utf8)
-            if name.count >= 2, name[name.count - 2] == UInt8(ascii: "_") { continue }
+            if name.count >= 2, name[name.count - 2] == UInt8(ascii: "_"),
+                (UInt8(ascii: "x")...UInt8(ascii: "z")).contains(name[name.count - 1])
+            {
+                continue
+            }
             let value = entities.value(of: definition, for: entity)
             guard value.words.contains(where: { $0 != 0 }) else { continue }
-            text += try Self.pair(definition.name, uglyText(of: value))
+            text += try Self.pair(definition.name, uglyText(of: value, removesBadReferences: true))
         }
         return text + Array("}\n".utf8)
     }
@@ -54,17 +59,25 @@ extension VirtualMachine {
         try EntityFieldParser(program: program).apply(block, to: entity, of: &self, music: &music)
     }
 
-    /// `sv.num_edicts` after a load: edicts are added zeroed, or dropped from the end.
-    public mutating func setEntityCount(_ count: Int) throws(VirtualMachineError.Fault) {
-        guard (entities.reservedCount...EntityStore.capacity).contains(count) else { throw .noFreeEntities }
-        entities.setCount(count)
+    /// Room for an edict a load writes past `sv.num_edicts`, which stays as it is.
+    public mutating func reserveEntity(_ entity: EntityID) throws(VirtualMachineError.Fault) {
+        guard entity.index < EntityStore.capacity else { throw .noFreeEntities }
+        entities.reserveStorage(through: entity)
+    }
+
+    /// NUM_FOR_EDICT's checks: past `sv.num_edicts`, or free while ED_Write runs, reads as the world.
+    private func isBadReference(_ entity: EntityID, removingFree: Bool) -> Bool {
+        entity.index >= entities.count || (removingFree && entities.isFree(entity))
     }
 
     // PR_UglyValueString: floats as `%f`, entities as numbers, functions and fields by name.
-    private func uglyText(of value: HexenCValue) throws(VirtualMachineError.Fault) -> [UInt8] {
+    private func uglyText(of value: HexenCValue, removesBadReferences: Bool = false)
+        throws(VirtualMachineError.Fault) -> [UInt8]
+    {
         switch value {
         case .string(let reference): Array(try strings.bytes(of: reference))
-        case .entity(let entity): Array(String(entity.index).utf8)
+        case .entity(let entity):
+            Array(String(isBadReference(entity, removingFree: removesBadReferences) ? 0 : entity.index).utf8)
         case .function(let function):
             Array(
                 (program.functions.indices.contains(function.index) ? program.functions[function.index].name : "").utf8)

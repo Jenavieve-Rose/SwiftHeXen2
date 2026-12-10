@@ -24,8 +24,4 @@ void MIDI_Stop(void) {}
 void MIDI_Pause(void) {}
 void MIDI_Loop(int newValue) {}
 
-// No sound device: S_Startup leaves the mixer off. Design doc phase 8 replaces this with a capture buffer.
-qboolean SNDDMA_Init(void) { return false; }
-int SNDDMA_GetDMAPos(void) { return 0; }
-void SNDDMA_Shutdown(void) {}
-void SNDDMA_Submit(void) {}
+// The sound device is platform/sound_reference.c: a capture buffer for the mix mode, off otherwise.

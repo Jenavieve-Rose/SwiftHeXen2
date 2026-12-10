@@ -2,7 +2,9 @@
 // Follows Raven's Host_cmd.c (Host_Changelevel_f, Host_Changelevel2_f, Host_Restart_f,
 // RestoreClients): travel between levels, with the hub's levels kept as LoadGamestate reads them.
 import Foundation
+import HexenClient
 import HexenCommands
+import HexenFoundation
 import HexenServer
 import HexenVM
 
@@ -28,18 +30,12 @@ extension LocalGame {
         guard saveSpawnParameters() else { return "" }
         let startSpot = command.arguments.dropFirst().first ?? ""
         hub.previousTime = current.time
-        do {
-            hub.levels[current.levelName] = try current.savedLevel()
-        } catch {
-            fail(error.description)
-            return ""
-        }
-        if let saved = hub.levels[level] {
-            return returnTo(saved, startSpot: startSpot, load: .changeLevel, variables: &variables)
+        guard saveLevelToHub(variables: variables) else { return "" }
+        if let file = hub.levelFile(level) {
+            return returnTo(file, named: level, startSpot: startSpot, load: .changeLevel, variables: &variables)
         }
         let output = spawn(level, startSpot: startSpot, variables: &variables)
-        restoreClients()
-        return output
+        return output + restoreClients()
     }
 
     /// `Host_Restart_f`: the level again for a dead player. With `restore`, a level saved in the hub
@@ -51,19 +47,55 @@ extension LocalGame {
         guard command.arguments.count == 1, command.arguments[0].lowercased() == "restore" else {
             return spawn(level, startSpot: startSpot, variables: &variables)
         }
-        if let saved = hub.levels[level] {
-            return returnTo(saved, startSpot: startSpot, load: .restart, variables: &variables)
+        if let file = hub.levelFile(level) {
+            return returnTo(file, named: level, startSpot: startSpot, load: .restart, variables: &variables)
         }
         let output = spawn(level, startSpot: startSpot, variables: &variables)
-        restoreClients()
-        return output
+        return output + restoreClients()
     }
 
-    /// LoadGamestate for a level in the hub: the saved skill, the level spawned, its saved state,
-    /// then RestoreClients.
+    /// SaveGamestate(false): the current level's `.gip` in the hub. `false` when the game stopped.
+    mutating func saveLevelToHub(variables: ConsoleVariables) -> Bool {
+        guard let server else { return false }
+        let skill = HexenNumber.value(of: variables.value(named: "skill") ?? "0")
+        do {
+            let level = try server.savedLevel(comment: saveComment(), skill: skill)
+            hub[file: SavedLevel.fileName(of: server.levelName)] = level.bytes
+            return true
+        } catch {
+            fail(error.description)
+            return false
+        }
+    }
+
+    /// LoadGamestate for a level in the hub: the file's skill, the level it names spawned, its saved
+    /// state, then RestoreClients. A file of another version is reported and the level spawns
+    /// afresh, as Host_Changelevel2_f's fallback does.
     private mutating func returnTo(
-        _ saved: HubState.Level, startSpot: String, load: GameServer.HubLoad, variables: inout ConsoleVariables
+        _ file: [UInt8], named level: String, startSpot: String, load: GameServer.HubLoad,
+        variables: inout ConsoleVariables
     ) -> String {
+        let saved: SavedLevel
+        do {
+            saved = try SavedLevel(bytes: file, file: SavedLevel.fileName(of: level))
+        } catch .wrongVersion(let version) {
+            let output = SaveFileError.wrongVersion(version).description + "\n"
+            return output + spawn(level, startSpot: startSpot, variables: &variables) + restoreClients()
+        } catch {
+            fail("LoadGamestate \(level): \(error)")
+            return ""
+        }
+        guard let output = restoreLevel(saved, startSpot: startSpot, load: load, variables: &variables) else {
+            return ""
+        }
+        return output + restoreClients()
+    }
+
+    /// The part of LoadGamestate every mode but the players' shares: `skill` from the file,
+    /// SV_SpawnServer, then the saved state. `nil` when the game stopped.
+    mutating func restoreLevel(
+        _ saved: SavedLevel, startSpot: String, load: GameServer.HubLoad, variables: inout ConsoleVariables
+    ) -> String? {
         variables.set("skill", to: String(format: "%f", Double(saved.skill)))
         let output = spawn(saved.levelName, startSpot: startSpot, variables: &variables)
         guard server != nil else { return output + "Couldn't load map\n" }
@@ -71,30 +103,38 @@ extension LocalGame {
             try server?.restore(saved, as: load)
         } catch {
             fail("LoadGamestate \(saved.levelName): \(error)")
-            return output
+            return nil
         }
-        restoreClients()
         return output
     }
 
     /// RestoreClients: with `clients.gip`, each player's carried edict and `ClientReEnter`, then the
     /// players are saved again as they enter.
-    private mutating func restoreClients() {
-        guard let saved = hub.clients, var current = server else { return }
+    @discardableResult
+    private mutating func restoreClients() -> String {
+        guard let file = hub.clientsFile, var current = server else { return "" }
         server = nil
+        current.random = client.random  // ClientReEnter draws from the shared generator.
         do {
+            let saved = try SavedClients(bytes: file)
             try current.reEnterClients(saved, timeDifference: current.time - hub.previousTime)
-            hub.clients = try current.savedClients()
+            hub.clientsFile = try current.savedClients().bytes
         } catch {
             fail("RestoreClients: \(error)")
+            return ""
         }
+        client.random = current.random
+        consoleOutput += current.takeConsoleOutput()
         server = current
+        return ""
     }
 
     /// SV_SaveSpawnparms; `false` when the server stopped.
     private mutating func saveSpawnParameters() -> Bool {
         do {
+            server?.random = client.random
             try server?.saveSpawnParameters()
+            if let server { client.random = server.random }
             return true
         } catch {
             fail(error.description)

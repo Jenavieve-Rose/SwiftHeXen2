@@ -84,8 +84,12 @@ extension GameServer {
     /// `Host_ShutdownServer`: what is waiting goes out, every client is told the server is leaving,
     /// and every connection closes. WinQuake waits up to eight seconds for slow clients here; this
     /// does not wait. A message that cannot go reliably is also sent unreliably, so a client still
-    /// hears `svc_disconnect` unless the packet is lost.
-    public mutating func shutDown(network: inout ServerNetwork) throws(VirtualMachineError) {
+    /// hears `svc_disconnect` unless the packet is lost. Each player then leaves through
+    /// `SV_DropClient(crash)`: an orderly shutdown runs HexenC's `ClientDisconnect`, as CL_Disconnect's
+    /// `Host_ShutdownServer (false)` does (Host.c); after a failure (`Host_Error`) the players are just dropped.
+    public mutating func shutDown(network: inout ServerNetwork, afterFailure: Bool = false)
+        throws(VirtualMachineError)
+    {
         try lift { (server: inout Self) throws(VirtualMachineError.Fault) in
             for index in server.runtime.clients.indices where server.runtime.clients[index].isActive {
                 guard let connection = server.runtime.clients[index].connection else { continue }
@@ -102,7 +106,7 @@ extension GameServer {
                 }
                 server.runtime.clients[index].connection = nil
                 network.close(connection)
-                try server.dropClient(index, network: &network, crashed: true)
+                try server.dropClient(index, network: &network, crashed: afterFailure)
             }
         }
     }

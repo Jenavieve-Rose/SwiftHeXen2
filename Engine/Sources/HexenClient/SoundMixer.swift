@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Channel allocation and spatialisation follow id Software's WinQuake snd_dma.c (SND_PickChannel,
-// SND_Spatialize, S_StartSound, S_StopSound, S_StopAllSounds, S_StaticSound). The arithmetic keeps C's
+// Channel allocation and spatialisation follow Raven's SND_DMA.C (SND_PickChannel, SND_Spatialize,
+// S_StartSound, S_StopSound, S_UpdateSoundPos, S_StopAllSounds, S_StaticSound), WinQuake's with HeXen II's changes. The arithmetic keeps C's
 // float and double steps so the mix matches the reference byte for byte.
+import Foundation
 import HexenFoundation
 
 /// Where the player hears from: the view origin and its axes. WinQuake pans with `right` alone; spatial
@@ -80,20 +81,25 @@ public struct SoundMixer: Sendable {
         channels.prefix(channelCount).count { $0.sound != nil && ($0.leftVolume != 0 || $0.rightVolume != 0) }
     }
 
+    /// `ATTN_LOOP`: a sound at this attenuation is always started, however far away, and falls off as
+    /// attenuation 1 (SND_DMA.C).
+    static let loopingAttenuation: Float = 4
+
     /// S_StartSound: `volume` 0–1 and `attenuation` 0–4 as the server sent them.
     public mutating func startSound(
         _ sound: MixerSound?, entity: Int, channel entityChannel: Int, origin: SIMD3<Float>, volume: Float,
         attenuation: Float
     ) {
         guard let sound, let index = pickChannel(entity: entity, entityChannel: entityChannel) else { return }
+        let alwaysPlays = attenuation == Self.loopingAttenuation
         var channel = MixerChannel()
         channel.origin = origin
-        channel.distanceMultiplier = Float(Double(attenuation) / Self.nominalClipDistance)
+        channel.distanceMultiplier = Float(Double(alwaysPlays ? 1 : attenuation) / Self.nominalClipDistance)
         channel.masterVolume = Int(volume * 255)
         channel.entity = entity
         channel.entityChannel = entityChannel
         spatialize(&channel)
-        guard channel.leftVolume != 0 || channel.rightVolume != 0 else {
+        guard alwaysPlays || channel.leftVolume != 0 || channel.rightVolume != 0 else {
             channels[index] = channel
             return
         }
@@ -111,15 +117,16 @@ public struct SoundMixer: Sendable {
         channels[index] = channel
     }
 
-    /// S_StopSound. WinQuake searches the first eight channels, the ambients among them.
+    /// S_StopSound (SND_DMA.C): searches the dynamic channels after the ambients. Channel 0 stops every
+    /// sound of the entity; any other channel stops the first match only.
     public mutating func stopSound(entity: Int, channel entityChannel: Int) {
-        guard
-            let index = channels.prefix(Self.dynamicChannelCount).firstIndex(where: {
-                $0.entity == entity && $0.entityChannel == entityChannel
-            })
-        else { return }
-        channels[index].end = 0
-        channels[index].sound = nil
+        for index in Self.ambientChannelCount..<Self.firstStaticChannel
+        where channels[index].entity == entity && (entityChannel == 0 || channels[index].entityChannel == entityChannel)
+        {
+            channels[index].end = 0
+            channels[index].sound = nil
+            if entityChannel != 0 { return }
+        }
     }
 
     /// S_UpdateSoundPos (HeXen II's SND_DMA.C): the entity channel's sound moves to `origin`.
@@ -148,7 +155,11 @@ public struct SoundMixer: Sendable {
         _ sound: MixerSound?, origin: SIMD3<Float>, volume: Float, attenuation: Float
     ) -> String? {
         guard let sound else { return nil }
-        guard channelCount < Self.maximumChannels else { return "total_channels == MAX_CHANNELS\n" }
+        guard channelCount < Self.maximumChannels else {
+            let place = [origin.x, origin.y, origin.z].map { String(format: "%.2f", Double($0)) }.joined(
+                separator: ", ")
+            return "StaticSound: MAX_CHANNELS reached\n failed at (\(place))\n"
+        }
         let index = channelCount
         channelCount += 1
         guard sound.loopStart != nil else { return "Sound \(sound.name) not looped\n" }

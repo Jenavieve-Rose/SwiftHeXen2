@@ -110,18 +110,50 @@ struct SoundMixerTests {
         #expect(sample.x == 0, "directly to the right, the left ear hears nothing")
     }
 
-    @Test("S_StopSound only searches the first eight channels, as WinQuake does")
-    func stopSearchesFirstEightChannels() throws {
+    @Test("S_StopSound searches the eight dynamic channels after the ambients, as SND_DMA.C does")
+    func stopSearchesDynamicChannels() throws {
         var mixer = SoundMixer()
         mixer.viewEntity = 1
         let sound = Self.sound(try Self.wave(samples: [Int](repeating: 50, count: 4000)))
         for channel in 1...8 {
             mixer.startSound(sound, entity: 1, channel: channel, origin: .zero, volume: 1, attenuation: 1)
         }
-        // Channel 8 of entity 1 sits in mixer slot 11, past the first eight.
+        // Channel 8 of entity 1 sits in mixer slot 11, the last dynamic channel; WinQuake never reached it.
         mixer.stopSound(entity: 1, channel: 8)
         mixer.stopSound(entity: 1, channel: 1)
-        #expect(mixer.audibleChannelCount == 7)
+        #expect(mixer.audibleChannelCount == 6)
+    }
+
+    @Test("S_StopSound on channel 0 stops every sound of the entity")
+    func stopChannelZeroStopsEntity() throws {
+        var mixer = SoundMixer()
+        let sound = Self.sound(try Self.wave(samples: [Int](repeating: 50, count: 4000)))
+        for channel in 1...3 {
+            mixer.startSound(sound, entity: 7, channel: channel, origin: .zero, volume: 1, attenuation: 1)
+        }
+        mixer.startSound(sound, entity: 9, channel: 1, origin: .zero, volume: 1, attenuation: 1)
+        mixer.stopSound(entity: 7, channel: 0)
+        #expect(mixer.audibleChannelCount == 1)
+    }
+
+    @Test("A sound at ATTN_LOOP starts out of earshot and falls off as attenuation 1")
+    func loopingAttenuationAlwaysStarts() throws {
+        var mixer = SoundMixer()
+        let sound = Self.sound(try Self.wave(samples: [Int](repeating: 50, count: 4000)))
+        mixer.startSound(sound, entity: 7, channel: 1, origin: [5000, 0, 0], volume: 1, attenuation: 1)
+        mixer.startSound(sound, entity: 8, channel: 1, origin: [5000, 0, 0], volume: 1, attenuation: 4)
+        // Walk up to both: only the ATTN_LOOP sound kept its channel while out of earshot.
+        mixer.update(listener: SoundListener(origin: [4900, 0, 0]), ambientLevels: nil, frameTime: 0)
+        #expect(mixer.audibleChannelCount == 1)
+        var looping = SoundMixer()
+        looping.startSound(sound, entity: 8, channel: 1, origin: [500, 0, 0], volume: 1, attenuation: 4)
+        var plain = SoundMixer()
+        plain.startSound(sound, entity: 8, channel: 1, origin: [500, 0, 0], volume: 1, attenuation: 1)
+        var loopingMix = Collector()
+        var plainMix = Collector()
+        looping.paint(soundTime: 0, capacity: 4096, into: &loopingMix)
+        plain.paint(soundTime: 0, capacity: 4096, into: &plainMix)
+        #expect(loopingMix.samples == plainMix.samples)
     }
 
     @Test("Statics of the same sound are combined into the first one")
@@ -139,13 +171,13 @@ struct SoundMixerTests {
     }
 
     @Test(
-        "T8.1: a 512-frame stereo mix of e1m1 matches the C reference byte for byte", .tags(.retailData, .parity),
-        .disabled("Needs Phase 8: seeded from SwiftQuake, expects Quake retail data"))
+        "T8.1: a 512-frame stereo mix of demo1 matches the C reference byte for byte", .tags(.retailData, .parity),
+        .enabled(if: RetailData.isAvailable))
     func matchesReferenceMix() throws {
         let fixtures = ClientFixture.fixtures
-        let script = try String(contentsOf: fixtures.appending(path: "e1m1-mix.tsv"), encoding: .utf8)
-        let pinned = try String(contentsOf: fixtures.appending(path: "e1m1-mix.sha256"), encoding: .utf8)
-        let assets = try GameAssets(directory: try #require(SeededQuakeData.directory))
+        let script = try String(contentsOf: fixtures.appending(path: "demo1-mix.tsv"), encoding: .utf8)
+        let pinned = try String(contentsOf: fixtures.appending(path: "demo1-mix.sha256"), encoding: .utf8)
+        let assets = try GameAssets(directory: try #require(RetailData.directory))
         let mix = try ScriptedMix.mix(script: script, assets: assets)
         #expect(mix.count == 379_992)
         let digest = SHA256.hash(data: Data(mix)).map { String(format: "%02x", $0) }.joined()

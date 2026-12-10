@@ -9,3 +9,14 @@
 60	changelevel2 demo1
 40	+back
 10	-back
+# 8.7 (T8.3): back on Blackmarsh, the hub is saved, played on, loaded again from the save, and left once more
+# for Barbican, which now comes from the save's demo2.gip.
+20	save hub
+40	+forward
+10	-forward
+60	load hub
+40	+back
+10	-back
+60	changelevel2 demo2
+40	+forward
+10	-forward

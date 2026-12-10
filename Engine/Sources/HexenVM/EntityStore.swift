@@ -37,10 +37,14 @@ public struct EntityStore: Sendable {
         bookkeeping = Array(repeating: Bookkeeping(), count: reservedCount)
         bookkeeping += repeatElement(
             Bookkeeping(isFree: true, freeTime: Self.temporaryFreeTime, allocationTime: 0), count: temporarySlots)
+        count = total
     }
 
-    /// `sv.num_edicts`: entities allocated so far, free or not.
-    public var count: Int { bookkeeping.count }
+    /// `sv.num_edicts`: entities allocated so far, free or not. The storage may hold edicts past it,
+    /// which a saved game wrote there (LoadGamestate parses edicts past `sv.num_edicts` without
+    /// counting them): they keep their fields, but nothing counts, runs or saves them until
+    /// allocation reaches them and clears them.
+    public internal(set) var count: Int
     public var ids: [EntityID] { (0..<count).map(EntityID.init) }
 
     public func contains(_ entity: EntityID) -> Bool { (0..<count).contains(entity.index) }

@@ -1,0 +1,38 @@
+# The status bar's moving parts over crusader-village1 (design doc 8.4, 8.6), for capture_hud.c and
+# `hexentool hud`. Each line: a host frame (60 a second), a tab, then an action:
+#   command <text>     console text run at the start of the frame
+#   message <hex ...>  a server message parsed just before the frame
+#   capture            the finished screen after the frame
+#
+# The status bar draws the class the player chose (_cl_playerclass), not the demo's: the Crusader. Its default,
+# 5, would draw the Demoness's portrait, which the original game's data does not have.
+1	command _cl_playerclass 2
+# Four artifacts arrive (svc_update_inv 49: 5 torches, 3 Crystal Vials, 2 Tomes of Power, 1 Haste), and
+# invright raises the inventory row over the bar.
+300	message 31 06 8C 08 05 03 02 01
+301	command invright
+320	capture
+# The row hides itself 4 seconds later (DrawArtifactInventory sends clc_inv_select).
+560	capture
+# +showinfo slides the bar up to show the information panel; part way, then all the way.
+600	command +showinfo
+606	capture
+700	capture
+720	command -showinfo
+760	capture
+# A plaque (svc_plaque 44) over the view, then none.
+800	message 2C 03 00
+830	capture
+900	message 2C 00 00
+# +showdm outside deathmatch: the puzzle pieces held (none here) over the view.
+950	command +showdm
+960	capture
+970	command -showdm
+# The intermission screens (svc_intermission 30): Mesopotamia's text being typed, then all of it.
+1000	message 1E 01
+1060	capture
+1400	capture
+# The ending's first screen, before its text starts (2.5 seconds), then typing.
+1450	message 1E 06
+1500	capture
+1700	capture

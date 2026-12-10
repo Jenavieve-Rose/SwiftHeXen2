@@ -86,7 +86,9 @@ void Ref_ReplayCapture(void);
 // The frame capture mode (capture_frame.c), called through patches/65-frame-stages.patch.
 void Ref_RenderStage(const char *stage);
 void Ref_FrameCapture(void);
-int Ref_SkipsStatusBar(void);
+
+// The hud capture mode (capture_hud.c).
+void Ref_HudCapture(void);
 
 // capture_play.c
 struct edict_s;
@@ -98,5 +100,17 @@ int Ref_LightsViewModel(void);
 
 // capture_traces.c
 void Ref_TraceCapture(void);
+void Ref_MixCapture(void);
+
+// capture_menu.c
+void Ref_MenuCapture(void);
+
+// The screenshot capture mode (capture_screenshot.c).
+void Ref_ScreenshotCapture(void);
+
+// capture_save.c; Ref_SaveClock is called through patches/85-save-clock.patch.
+#include <time.h>
+time_t Ref_SaveClock(void);
+void Ref_SaveCapture(void);
 
 #endif

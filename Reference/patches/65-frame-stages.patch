@@ -43,15 +43,3 @@ SPDX-License-Identifier: GPL-2.0-or-later
  
  	V_SetContentsColor (r_viewleaf->contents);
  
---- a/sbar.c
-+++ b/sbar.c
-@@ -204,6 +204,9 @@
- 	int maxMana;
- 	int y;
- 
-+	if (Ref_SkipsStatusBar ())
-+		return;	// reference: the frame capture leaves the status bar to Phase 8 (design doc D-24)
-+
- 	if (intro_playing)
- 	{
- 		scr_fullupdate = 0;

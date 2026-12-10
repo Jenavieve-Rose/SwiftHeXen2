@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import SwiftUI
 
-/// The SwiftHeXen2 application: a launcher that picks the data, the game and the renderer, then the game window.
+/// The SwiftHeXen2 application: a launcher that picks the data, the game, the class and the renderer, then the game
+/// window.
 @main
 struct SwiftHeXen2App: App {
     @State private var settings: LaunchSettings
@@ -21,7 +22,7 @@ struct SwiftHeXen2App: App {
         }
         .windowResizability(.contentSize)
 
-        WindowGroup("Quake", id: "game", for: LaunchChoice.self) { $choice in
+        WindowGroup("HeXen II", id: "game", for: LaunchChoice.self) { $choice in
             if let choice {
                 GameWindowView(choice: choice)
             }

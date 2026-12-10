@@ -6,8 +6,8 @@ import HexenFoundation
 
 /// Mixes a scripted sound scene on a level, as the C reference's `mix` capture does (T8.1).
 ///
-/// The script has one event per line, in frame order: `static`, `start`, `stop` and `local` events, then
-/// a `listener` line that ends the frame with `S_Update`. Lines starting with `#` are comments.
+/// The script has one event per line, in frame order: `static`, `start`, `stop`, `move` (HeXen II's
+/// `S_UpdateSoundPos`) and `local` events, then a `listener` line that ends the frame with `S_Update`. Lines starting with `#` are comments.
 public enum ScriptedMix {
     public static let frameRate = 60
     /// The player's entity in the scene.
@@ -35,7 +35,7 @@ public enum ScriptedMix {
     }
 
     /// Plays `script` on `level` and returns the mix as raw bytes.
-    public static func mix(script: String, level: String = "e1m1", assets: GameAssets) throws -> [UInt8] {
+    public static func mix(script: String, level: String = "demo1", assets: GameAssets) throws -> [UInt8] {
         let map = try assets.map(named: level)
         var audio = GameAudio(assets: assets)
         audio.mixer.viewEntity = viewEntity
@@ -80,6 +80,11 @@ public enum ScriptedMix {
         case "stop":
             let values = try numbers(fields[...], count: 2)
             audio.mixer.stopSound(entity: Int(values[0]), channel: Int(values[1]))
+        case "move":
+            let entity = try numbers(fields.prefix(2), count: 2)
+            let values = try numbers(fields.dropFirst(2), count: 3)
+            audio.mixer.moveSound(
+                entity: Int(entity[0]), channel: Int(entity[1]), to: SIMD3(values[0], values[1], values[2]))
         case "local":
             guard let name = fields.first else { throw ScriptError(description: "missing sound") }
             audio.playLocalSound(name)

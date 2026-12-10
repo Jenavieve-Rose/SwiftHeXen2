@@ -4,7 +4,8 @@ import Testing
 
 @testable import HexenSoftwareRenderer
 
-/// The finished screens of the reference demos at the checkpoint frames, console and centre print included.
+/// The finished screens of the reference demos at the checkpoint frames: status bar, console and centre print
+/// included.
 ///
 /// The expected values are SHA-256 digests of the screens HeXen II itself drew (`Reference/capture_frame.c`,
 /// `demo-NNN.idx`), so equal digests mean 0 differing indices without committing game pixels.
@@ -16,22 +17,22 @@ import Testing
 struct RetailCheckpointTests {
     static let referenceDigests: [String: [Int: String]] = [
         "paladin-demo1": [
-            32: "6ed620c2b3fbc7cb98c2aa5cea1b8b4672621baac894cc646b055544ceb347bc",
-            128: "3ea8fff48f21e1636ee8b9f4ef0a2f902f6b78d71d701a109b6c442c7d101587",
-            256: "4cd2c09b8395889373487a6bd50ac841f593c1f4858445fae69bdc2123dd4d9e",
+            32: "4e4fb0981af204520289991196e0cc636a83652f68353324408417264c084458",
+            128: "a723b1d65dc4193cf91e7fd006fa0797c09f7aa2cf8325b202060484ee3e4836",
+            256: "be5b84aa600e304acee889f59056d2560291b5dd8abe92ffbb37b6367acde928",
         ],
         "crusader-village1": [
-            32: "75120dcf4e5b33ea07e1baa7eb608bec64c4b2d7986e257e020c68c2405a9286",
-            128: "4c4691827f6623ec57f629992dde416be6c62f69d9899d8138ff51b3995342ca",
-            230: "73d094dfadd81d96cca6fe350ec27d1681a4d6dce979a5d549b33a6323f3166a",
-            256: "afc90452d39d3780e2c8bf8864237a2a698d6e280d335e54722b8b6e901bf7be",
-            1000: "319c222478adc838038a196086c53a6b9688bc033a785e2572013ee41ce9509a",
-            1700: "94906ca41d91dddc1de37d766378f2e300c7066e79435981775ed260c516642a",
+            32: "1cb8c24651648a7b2b1b0907d38835b2634d74ef33d357eebf28c50f9b6e7f7d",
+            128: "342895811e2be2fdd04c7a79749c41959b315dda14fa8343125a565140a59c4a",
+            230: "4b3f54ed3d5e25c47cfc93717938e8a8f799ed0fe2f0ae1bf6241928fd07d4be",
+            256: "22a28561c3e99b6ab89a09f5445b452295355454a3fc37ef7430051088c8738f",
+            1000: "25d41f846dae49694f1cb19734f21e77f38efcc21110fcfadccdcb2b12b8a5f0",
+            1700: "a1d38e5ce01b2aaad90ad6797d90b121bb34e02372903d711815e5ffda134099",
         ],
         "paladin-rider1a": [
-            32: "cf85479ca3d6e543644203a08734e6804f06e27008a5557b4ee22d9fbd9bed47",
-            128: "3fbf84a96a6ff55b1aac2e956f5ed7f25d05217a7343938f9972643302a67993",
-            256: "0b89b7a81427764a381716e10281cf17008598944e3ad68b9f2151b18b80a150",
+            32: "7818b087d1b2f1c136a4f0995b61f8e95c9f13a9d3e7e63bd89d67f75e2115d6",
+            128: "6f04ba1229484cebf6cc5ea6bd0ae109c996d279a2bddcbf8c92789bcd42200d",
+            256: "60ebfa9b81995c04155f95122ec9b14c34278311c7f55e82393afc245475d92b",
         ],
     ]
 

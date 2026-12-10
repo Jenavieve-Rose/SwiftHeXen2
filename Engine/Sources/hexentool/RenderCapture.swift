@@ -17,11 +17,10 @@ struct RenderCapture {
         var player = try DemoPlayer(assets: assets, demoNamed: options.demo, isTimedemo: options.isTimedemo)
         let renderer = try SoftwareRenderer(assets: assets)
         renderer.settings.notifyTime = 0
-        // The C reference's frame capture plays at viewsize 110, so the view fills the screen (D-21), and leaves
-        // out the status bar, which is Phase 8's (D-24).
+        // The C reference's frame capture plays at viewsize 110, so the view fills the screen (D-21), with
+        // HeXen II's status bar drawn over it at its starting height.
         renderer.settings.viewSize = 110
         player.viewSize = 110
-        renderer.settings.drawsStatusBar = false
         var clock = HostClock()
         var saved: Set<Int> = []
         while player.ending == nil {

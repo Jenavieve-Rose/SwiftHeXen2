@@ -1,0 +1,12 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/host_cmd.c
++++ b/host_cmd.c
+@@ -459,7 +459,7 @@
+ 	memcpy (text, cl.levelname, strlen(cl.levelname));
+ //	sprintf (kills,"kills:%3i/%3i", cl.stats[STAT_MONSTERS], cl.stats[STAT_TOTALMONSTERS]);
+ 
+-	TempTime = time(NULL);
++	TempTime = Ref_SaveClock ();	// reference: the save capture pins the wall clock
+ 	tblock = localtime(&TempTime);
+ 	strftime(kills,sizeof(kills),ShortTime,tblock);
+ 

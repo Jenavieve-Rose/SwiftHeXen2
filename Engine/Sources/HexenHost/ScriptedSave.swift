@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The load check of Reference/capture.c (`load`, then `save` at once), run on the Swift session so
-// saves can be passed between the two engines.
+// The driver of Reference/capture_save.c (Ref_SaveCapture): the play capture with saves written to
+// and read from a given folder, stamped with a pinned clock, so the two engines' save folders can be
+// compared byte for byte.
 import Foundation
 import HexenAssets
 
-/// Loads a saved game into a fresh retail session and saves it again before any frame runs.
+/// Plays a script whose steps save and load, as the C reference's `save` capture does.
 public enum ScriptedSave {
-    /// Reads `input`, loads it, and writes the save to `output`. Returns the console text.
-    public static func resave(assets: GameAssets, input: URL, output: URL) throws -> String {
-        var session = try GameSession(assets: assets)
-        session.start(scripts: ScriptedPlay.PackScriptsOnly(files: assets.files))
-        session.saveDirectory = SaveDirectory(
-            directory: output.deletingLastPathComponent(), importDirectory: input.deletingLastPathComponent())
-        session.enqueue("load \(input.lastPathComponent)\nsave \(output.lastPathComponent)\n")
-        var console = ""
-        for _ in 0..<60 where !console.contains("done.\n") {
-            console += session.advance(by: ScriptedPlay.frameDuration)?.consoleOutput ?? ""
-            console += session.takeConsoleOutput()
-            if let error = session.lastError { throw ScriptedPlay.ScriptError(error) }
-        }
-        guard console.contains("done.\n") else { throw ScriptedPlay.ScriptError("Save failed:\n\(console)") }
-        return console
+    /// The wall clock both engines stamp save comments with in the parity checks:
+    /// 2020-09-13 12:26:40 UTC (`HEXEN2_REFERENCE_CLOCK`).
+    public static let referenceClock = Date(timeIntervalSince1970: 1_600_000_000)
+
+    /// Plays `steps` with saves in `folder` (written there and loaded from there), stamped with
+    /// `clock`. Returns the play record, as `ScriptedPlay.play` does.
+    public static func capture(
+        steps: String, routes: (String) throws -> String, assets: GameAssets, folder: URL,
+        clock: Date = referenceClock
+    ) throws -> ScriptedPlay.Record {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return try ScriptedPlay.play(
+            steps: steps, routes: routes, assets: assets, saves: SaveDirectory(directory: folder),
+            saveClock: { clock })
     }
 }

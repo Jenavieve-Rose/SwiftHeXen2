@@ -11,51 +11,145 @@ import Testing
 
 @testable import HexenHost
 
-/// The version 5 save file (8.4). The C cross-load (T8.2) runs in `Reference/verify_save.py`.
+/// HeXen II's save files (8.7): `info.dat`, the `.gip` of each level and `clients.gip`, written and read
+/// as Host_cmd.c and cl_effect.c write and read them. The C comparisons (T8.2) run in
+/// `Reference/verify_save.py`.
 @Suite("Saved games")
 struct SavedGameTests {
-    static let sample = SavedGame(
-        comment: SavedGame.comment(levelName: Array("the Slipgate Complex".utf8), killedMonsters: 0, totalMonsters: 23),
-        spawnParameters: [4097, 100, 0, 25] + Array(repeating: 0, count: 12), skill: 1, levelName: "e1m1",
-        time: Double(Float(3.35)),
+    static let utc = TimeZone(identifier: "UTC")!
+    static let comment = SaveComment.make(
+        levelTitle: Array("Blackmarsh".utf8), date: ScriptedSave.referenceClock, timeZone: utc)
+
+    static let info = SavedGameInfo(
+        comment: comment, spawnParameters: [4097, 100] + Array(repeating: 0, count: 14), skill: 1,
+        levelName: "demo1", time: Double(Float(3.35)), maximumClients: 1, deathmatch: 0, coop: 0, teamplay: 0,
+        randomClass: 0,
+        playerClass: 2, objectiveMasks: [5, 0x8000_0000])
+
+    static let level = SavedLevel(
+        comment: comment, skill: 1, levelName: "demo1", time: Double(Float(221.797009)),
         lightStyles: [Array("m".utf8), Array("mmnmmommommnonmmonqnmmo".utf8)]
             + Array(repeating: Array("m".utf8), count: 62),
-        entityText: Array("{\n\"time\" \"3.333333\"\n}\n{\n}\n".utf8))
+        effects: Self.effects,
+        blocks: [
+            .globals(text: Array("{\n\"time\" \"221.787048\"\n}\n".utf8)),
+            .entity(number: 1, text: Array("{\n\"classname\" \"player\"\n}\n".utf8)),
+            .entity(number: 2, text: Array("{\n}\n".utf8)),
+        ])
 
-    @Test("The comment pads the level name, puts kills at column 22 and turns spaces into underscores")
+    /// One effect of each saved layout, gravity well and the newline-less kinds included.
+    static var effects: [EffectSlot?] {
+        let origin = SIMD3<Float>(1, -2, 3.5)
+        let payloads: [(EffectKind, EffectStart.Payload)] = [
+            (
+                .rain,
+                .rain(minimum: origin, maximum: origin, size: origin, direction: origin, color: 4, count: 9, wait: 0.5)
+            ),
+            (.snow, .snow(minimum: origin, maximum: origin, flags: 3, direction: origin, count: 7)),
+            (.fountain, .fountain(position: origin, angles: origin, moveDirection: origin, color: 2, count: 5)),
+            (.quake, .quake(origin: origin, radius: 300)),
+            (.whiteSmoke, .smoke(origin: origin, velocity: origin, frameLength: 0.05, frame: 1)),
+            (.boneShard, .missile(origin: origin, velocity: origin, angles: origin, angularVelocity: origin)),
+            (.chunk, .chunk(origin: origin, material: 3, sourceVelocity: origin, count: 12)),
+            (.largeExplosion, .burst(origin: origin)),
+        ]
+        var slots = [EffectSlot?](repeating: nil, count: LevelBuiltins.maximumEffects)
+        for (index, (kind, payload)) in payloads.enumerated() {
+            slots[index * 3] = EffectSlot(
+                start: EffectStart(slot: index * 3, kind: kind, payload: payload),
+                expiryTime: index.isMultiple(of: 2) ? nil : 12.5)
+        }
+        return slots
+    }
+
+    @Test("The comment is the level title, then the date and time at column 21, spaces as underscores")
     func comment() {
-        #expect(String(decoding: Self.sample.comment, as: UTF8.self) == "the_Slipgate_Complex__kills:__0/_23____")
-        #expect(Self.sample.title == "the Slipgate Complex  kills:  0/ 23    ")
+        #expect(String(decoding: Self.comment, as: UTF8.self) == "Blackmarsh___________09/13/2020_12:26__")
+        let info = Array("5\nBarbican_____________08/12/2020_09:00__\n".utf8)
+        #expect(SaveComment.title(ofInfoFile: info) == "Barbican             08/12/2020 09:00  ")
+        let long = SaveComment.make(levelTitle: Array(repeating: UInt8(ascii: "a"), count: 50), date: .now)
+        #expect(long.count == 39 && long[20] == UInt8(ascii: "a") && long[21] != UInt8(ascii: "a"))
     }
 
-    @Test("A save reads back to the same values and the same bytes")
-    func roundTrip() throws {
-        let bytes = Self.sample.bytes
+    @Test("info.dat is written line for line as Host_Savegame_f writes it, and reads back")
+    func infoRoundTrip() throws {
+        let text = String(decoding: Self.info.bytes, as: UTF8.self)
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        #expect(lines.count == 30 && lines[0] == "5" && lines[2] == "4097.000000")
         #expect(
-            String(decoding: bytes.prefix(60), as: UTF8.self).hasPrefix(
-                "5\nthe_Slipgate_Complex__kills:__0/_23____\n4097.000000\n"))
-        let read = try SavedGame(bytes: bytes, file: "s0.sav")
-        #expect(read == Self.sample)
-        #expect(read.bytes == bytes)
+            lines[18...29] == [
+                "1", "demo1", "3.350000", "1", "0.000000", "0.000000", "0.000000", "0.000000", "2.000000", "5",
+                "-2147483648", "",
+            ])
+        #expect(try SavedGameInfo(bytes: Self.info.bytes) == Self.info)
     }
 
-    @Test("Saves from Quake 1.06 with a float skill load, and other versions are refused")
-    func olderSaves() throws {
-        var text = String(decoding: Self.sample.bytes, as: UTF8.self)
-        text = text.replacingOccurrences(of: "\n1\ne1m1\n", with: "\n2.000000\ne1m1\n")
-        #expect(try SavedGame(bytes: Array(text.utf8), file: "old.sav").skill == 2)
-        #expect(throws: MalformedDataError.self) { try SavedGame(bytes: Array("4\nx\n".utf8), file: "v4.sav") }
+    @Test(
+        "Host_Loadgame_f's reading: a float skill, settings left alone when missing or negative, other versions refused"
+    )
+    func infoReading() throws {
+        var lines = String(decoding: Self.info.bytes, as: UTF8.self).split(separator: "\n").map(String.init)
+        lines[18] = "2.000000"
+        lines[22] = "-1.000000"
+        let read = try SavedGameInfo(bytes: Array(lines.prefix(24).joined(separator: "\r\n").utf8))
+        #expect(read.skill == 2 && read.deathmatch == nil && read.coop == 0 && read.playerClass == nil)
+        #expect(read.objectiveMasks == [nil, nil])
+        #expect(throws: SaveFileError.wrongVersion(4)) { try SavedGameInfo(bytes: Array("4\nx\n".utf8)) }
     }
 
-    @Test("A8.2: numbers are written and read with a decimal point whatever the locale")
+    @Test("A level's .gip reads back to the same values and the same bytes")
+    func levelRoundTrip() throws {
+        let bytes = Self.level.bytes
+        let text = String(decoding: bytes, as: UTF8.self)
+        #expect(text.hasPrefix("5\nBlackmarsh___________09/13/2020_12:26__\n1.000000\ndemo1\n221.797012\nm\nmmnm"))
+        #expect(text.contains("\nEffects: 8\nEffect: 0 1 0.000000: 1.000000 -2.000000 3.500000 "))
+        // Snow, bone shards and chunks end without a newline.
+        #expect(text.contains("3.500000 7 Effect: 6 "))
+        #expect(text.contains("\n-1\n{\n\"time\" \"221.787048\"\n}\n1\n{\n"))
+        let read = try SavedLevel(bytes: bytes, file: "demo1.gip")
+        #expect(read.effects == Self.level.effects)
+        #expect(read.lightStyles == Self.level.lightStyles && read.time == Self.level.time)
+        #expect(read.blocks.map(\.text) == Self.level.blocks.map { Array($0.text.dropLast()) })
+        // Retail saves end their lines with CRLF.
+        let crlf = try SavedLevel(bytes: Array(text.replacingOccurrences(of: "\n", with: "\r\n").utf8), file: "x")
+        #expect(crlf.effects == read.effects && crlf.lightStyles == read.lightStyles && crlf.blocks.count == 3)
+    }
+
+    @Test("A gravity well is written without separators and read back as fscanf reads it")
+    func gravityWellQuirk() throws {
+        var slots = [EffectSlot?](repeating: nil, count: LevelBuiltins.maximumEffects)
+        slots[4] = EffectSlot(
+            start: EffectStart(
+                slot: 4, kind: .gravityWell, payload: .gravityWell(origin: [1, 2, 3], color: 5, lifetime: 2)),
+            expiryTime: nil)
+        let text = SavedEffects.text(of: slots)
+        #expect(
+            String(decoding: text, as: UTF8.self)
+                == "Effects: 1\nEffect: 4 44 0.000000: 1.000000 2.000000 3.00000052.000000\n")
+        var scanner = FormattedTextScanner(text + Array("-1\n".utf8))
+        let read = try SavedEffects.read(from: &scanner, file: "x.gip")
+        // `%f` takes "3.0000005", `%d` fails on the second point, and `%f` reads ".000000".
+        #expect(read[4]?.start.payload == .gravityWell(origin: [1, 2, Float("3.0000005")!], color: 0, lifetime: 0))
+        #expect(scanner.integerOfAnyBase() == -1)
+    }
+
+    @Test("clients.gip holds the version and the players' blocks")
+    func clientsRoundTrip() throws {
+        let clients = SavedClients(blocks: [.entity(number: 1, text: Array("{\n\"health\" \"75.000000\"\n}\n".utf8))])
+        #expect(String(decoding: clients.bytes, as: UTF8.self) == "5\n1\n{\n\"health\" \"75.000000\"\n}\n")
+        #expect(try SavedClients(bytes: clients.bytes).blocks.count == 1)
+    }
+
+    @Test("A8.2: saves are the same bytes and read the same under a German locale")
     func localeIndependence() throws {
+        let english = (Self.info.bytes, Self.level.bytes)
         let previous = String(cString: setlocale(LC_ALL, nil))
         defer { setlocale(LC_ALL, previous) }
         try #require(setlocale(LC_ALL, "de_DE.UTF-8") != nil)
         #expect(String(cString: localeconv().pointee.decimal_point) == ",")  // The C library now uses commas.
-        let bytes = Self.sample.bytes
-        #expect(String(decoding: bytes, as: UTF8.self).contains("\n4097.000000\n"))
-        #expect(try SavedGame(bytes: bytes, file: "s0.sav") == Self.sample)
+        #expect(Self.info.bytes == english.0 && Self.level.bytes == english.1)
+        #expect(try SavedGameInfo(bytes: english.0) == Self.info)
+        #expect(try SavedLevel(bytes: english.1, file: "demo1.gip").effects == Self.level.effects)
         #expect(CLocaleNumbers.double("1.5") == 1.5)
     }
 
@@ -69,106 +163,11 @@ struct SavedGameTests {
         #expect(CLocaleNumbers.double(text) == value)
     }
 
-    @Test("Save names get `.sav` unless they have an extension, and may not leave the folder")
+    @Test("Save names may not leave the folder; a save is a folder")
     func names() {
-        #expect(SaveDirectory.fileName(for: "s0") == "s0.sav")
-        #expect(SaveDirectory.fileName(for: "quick.dat") == "quick.dat")
-        #expect(SaveDirectory.fileName(for: "dir.x/s1") == "dir.x/s1.sav")
         #expect(!SaveDirectory.isAllowed("../s0"))
         #expect(!SaveDirectory.isAllowed("/tmp/s0"))
         #expect(SaveDirectory.isAllowed("s0"))
-    }
-
-    @Test("Saves are found in the settings folder first, then imported from the game folder")
-    func importsFromGameFolder() throws {
-        let root = FileManager.default.temporaryDirectory.appending(path: "SavedGameTests-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let saves = SaveDirectory(
-            directory: root.appending(path: "support"), importDirectory: root.appending(path: "game"))
-        try FileManager.default.createDirectory(at: root.appending(path: "game"), withIntermediateDirectories: true)
-        try Data("5\nold\n".utf8).write(to: root.appending(path: "game/s0.sav"))
-        #expect(saves.read("s0") == Array("5\nold\n".utf8))
-        try saves.write(Array("5\nnew\n".utf8), as: "s0")
-        #expect(saves.read("s0") == Array("5\nnew\n".utf8))
-        #expect(saves.slotTitles(count: 2) == ["new", nil])
-        #expect(try Data(contentsOf: root.appending(path: "game/s0.sav")) == Data("5\nold\n".utf8))
-    }
-}
-
-/// T8.3, engine part: play, save, quit, start again, load, continue and change level.
-@Suite(
-    "Save and resume", .tags(.retailData), .disabled("Needs Phase 8: seeded from SwiftQuake, expects Quake retail data")
-)
-struct SaveAndResumeTests {
-    @Test("A saved e1m1 resumes where it was saved and goes on to e1m2")
-    func saveQuitResume() throws {
-        let root = FileManager.default.temporaryDirectory.appending(path: "SaveAndResume-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let saves = SaveDirectory(directory: root)
-        let assets = try GameAssets(directory: try #require(SeededQuakeData.directory))
-
-        let saved = try playAndSave(assets: assets, saves: saves)
-        let file = try SavedGame(bytes: try #require(saves.read("s0")), file: "s0.sav")
-        #expect(file.title.hasPrefix("the Slipgate Complex  kills:  0/ 23"))
-        #expect(file.levelName == "e1m1")
-
-        // Quit: a new session, as after relaunching the app.
-        var second = try GameSession(assets: assets)
-        second.start(scripts: ScriptedPlay.PackScriptsOnly(files: assets.files))
-        second.saveDirectory = saves
-        second.enqueue("load s0\n")
-        try run(&second) { $0.server != nil }
-        let loaded = try #require(second.server)
-        #expect(loaded.levelName == "e1m1")
-        #expect(loaded.isPaused)  // Until the player is back in.
-        #expect(loaded.time == file.time)
-        let status = loaded.status(of: EntityID(1))
-        let player = try BSPMap.Entity.blocks(in: file.entityText, file: "s0.sav")[2]
-        let words = try #require(player.fields.first { $0.key == "origin" }).value.split(separator: " ")
-        #expect(status.origin == SIMD3(words.map { CLocaleNumbers.float(String($0)) }))
-        #expect(status.health == saved.health && status.values == saved.values)
-        try run(&second) { $0.client.isSignedOn }
-        #expect(try #require(second.server).isPaused == false)
-
-        second.enqueue("+forward\n")
-        for _ in 0..<30 { second.advance(by: ScriptedPlay.frameDuration) }
-        #expect(try #require(second.server).status(of: EntityID(1)).origin != saved.origin)
-        #expect(second.lastError == nil)
-
-        second.enqueue("-forward\nchangelevel e1m2\n")
-        try run(&second) { $0.server?.levelName == "e1m2" && $0.client.isSignedOn }
-        #expect(try #require(second.server).status(of: EntityID(1)).health == saved.health)
-    }
-
-    /// Plays e1m1 a little, lets the player come to rest and saves to `s0`; returns the player as saved.
-    private func playAndSave(assets: GameAssets, saves: SaveDirectory) throws -> HexenServer.PlayerStatus {
-        var session = try ScriptedPlay.retailSession(assets: assets)
-        session.saveDirectory = saves
-        try run(&session) { $0.client.isSignedOn }
-        session.enqueue("+forward\n")
-        for _ in 0..<60 { session.advance(by: ScriptedPlay.frameDuration) }
-        session.enqueue("-forward\n")
-        for _ in 0..<120 { session.advance(by: ScriptedPlay.frameDuration) }  // Friction stops the player.
-        session.enqueue("save s0\n")
-        try run(&session, untilPrinting: "done.\n")
-        return try #require(session.server).status(of: EntityID(1))
-    }
-
-    private func run(_ session: inout GameSession, until done: (GameSession) -> Bool) throws {
-        var frames = 0
-        while !done(session) {
-            frames += 1
-            try #require(frames < 2_000, "Timed out")
-            session.advance(by: ScriptedPlay.frameDuration)
-            #expect(session.lastError == nil)
-        }
-    }
-
-    private func run(_ session: inout GameSession, untilPrinting text: String) throws {
-        var output = ""
-        for _ in 0..<60 where !output.contains(text) {
-            output += session.advance(by: ScriptedPlay.frameDuration)?.consoleOutput ?? ""
-        }
-        #expect(output.contains(text), "\(output)")
+        #expect(SaveDirectory(directory: URL(filePath: "/x")).folder(for: "s1").path == "/x/s1")
     }
 }

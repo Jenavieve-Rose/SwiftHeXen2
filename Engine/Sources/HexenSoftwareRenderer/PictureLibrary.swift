@@ -18,6 +18,8 @@ public struct PictureLibrary: Sendable {
     public let smallCharacters: [UInt8]
     /// `gfx/menu/skull0.lmp` to `skull17.lmp`: the skull Draw_BeginDisc spins while a level loads.
     public let loadingDisc: [IndexedImage]
+    /// The text tables the status bar, plaques and intermissions show.
+    public let texts: ScreenTexts
     let wadPictures: [String: IndexedImage]
     private var files: [String: IndexedImage] = [:]
     private let assets: GameAssets
@@ -36,6 +38,7 @@ public struct PictureLibrary: Sendable {
             MenuPictures.loadingDiscFrame(frame).flatMap { try? assets.picture(at: $0) }
         }
         self.assets = assets
+        texts = ScreenTexts(assets: assets)
         for path in Self.screenPictures { files[path] = try? assets.picture(at: path) }
         if let background = files[Self.consoleBackground] {
             files[Self.consoleBackground] = stampVersion(on: background)
@@ -45,9 +48,7 @@ public struct PictureLibrary: Sendable {
     /// The `.lmp` pictures the screen and status bar draw, loaded up front so drawing never touches the disk.
     static let consoleBackground = "gfx/menu/conback.lmp"
     static let screenPictures = [
-        consoleBackground, MenuPictures.backgroundTile, "gfx/pause.lmp", "gfx/loading.lmp", "gfx/complete.lmp",
-        "gfx/inter.lmp", "gfx/finale.lmp",
-        "gfx/ranking.lmp",
+        consoleBackground, MenuPictures.backgroundTile, "gfx/menu/paused.lmp", "gfx/menu/loading.lmp",
     ]
 
     /// Draw_PicFromWad: a picture from `gfx.wad`, by case-insensitive name.

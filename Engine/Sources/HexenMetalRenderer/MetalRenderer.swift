@@ -182,7 +182,11 @@ public final class MetalRenderer {
         viewRect = view.projection.rect
         let plan = try FramePlan.build(frame, view: view, level: level, renderer: self, arena: arena)
         let screen = try composeLayer(frame, view: view, arena: arena)
-        encodeScene(plan, view: view, level: level, arena: arena, targets: targets, commandBuffer: commandBuffer)
+        // SCR_UpdateScreen skips V_RenderView while an intermission screen, 1 to 12, covers it.
+        let drawsView = !(1...12).contains(frame.hud.intermission)
+        encodeScene(
+            plan, view: view, level: level, arena: arena, targets: targets, drawsView: drawsView,
+            commandBuffer: commandBuffer)
         encodeCompose(screen, targets: targets, arena: arena, commandBuffer: commandBuffer)
         return try encodePresent(
             palette: frame.palette, layout: layout, arena: arena, targets: targets, target: target,

@@ -17,10 +17,15 @@ extension MetalRenderer {
     /// sprites, translucent faces, the weapon, then particles. Blends read the pixel below in the shader.
     func encodeScene(
         _ plan: FramePlan, view: FrameView, level: LevelResources, arena: UploadArena, targets: SceneTargets,
-        commandBuffer: any MTL4CommandBuffer
+        drawsView: Bool = true, commandBuffer: any MTL4CommandBuffer
     ) {
         let pass = targets.scenePass(clearColor: settings.clearColor)
         guard let encoder = beginScenePass(pass, label: "3D view", commandBuffer: commandBuffer) else { return }
+        // Without the view the pass only clears the targets, so nothing of the world shows around the picture.
+        guard drawsView else {
+            encoder.endEncoding()
+            return
+        }
         let viewport = Self.viewport(of: view)
         encoder.setViewport(viewport)
         encoder.setScissorRect(Self.scissor(viewport, targets: targets))
@@ -118,6 +123,8 @@ extension MetalRenderer {
         layout.centresMenusVertically = display.fillsWindow
         layout.viewRect = viewRect
         layout.crosshair = settings.crosshair
+        layout.centerTime = settings.centerTime
+        layout.showsPause = settings.showsPause
         overlay.layout = layout
         var dark = IndexedFramebuffer(width: canvas.width, height: canvas.height)
         var light = dark

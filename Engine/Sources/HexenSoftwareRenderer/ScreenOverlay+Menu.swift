@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Follows id Software's WinQuake menu.c (M_Draw, M_DrawPic, M_DrawTransPic, M_DrawCharacter) and draw.c
-// (Draw_ConsoleBackground), and Raven's HeXen II DRAW.C (Draw_FadeScreen).
+// (Draw_ConsoleBackground), and Raven's HeXen II DRAW.C (Draw_FadeScreen, Draw_TransPicCropped) and Menu.c
+// (ScrollTitle, M_DrawBigCharacter).
 import HexenAssets
 import HexenClient
 
 extension ScreenOverlay {
+    /// The menus' big font: 27 glyphs in cells 20 pixels apart, eight to a row (`M_DrawBigCharacter`).
+    static let bigFont = "gfx/menu/bigfont.lmp"
+
     /// M_Draw: the menu goes over everything else, last.
     /// Menus are laid out on 320 by 200 and centred across a wider screen (`(vid.width - 320) >> 1`).
     mutating func drawMenu(_ menu: [MenuDrawing], into framebuffer: inout IndexedFramebuffer) {
@@ -20,16 +24,24 @@ extension ScreenOverlay {
                 }
             case .picture(let path, let x, let y):
                 if let picture = pictures.picture(at: path) { framebuffer.drawPicture(picture, x: x + dx, y: y + dy) }
-            case .centredPicture(let path, let y):
-                if let picture = pictures.picture(at: path) {
-                    framebuffer.drawPicture(picture, x: (320 - picture.width) / 2 + dx, y: y + dy)
-                }
             case .maskedPicture(let path, let x, let y):
                 if let picture = pictures.picture(at: path) {
                     framebuffer.drawMaskedPicture(picture, x: x + dx, y: y + dy)
                 }
-            case .character(let character, let x, let y):
-                framebuffer.drawCharacter(character, x: x + dx, y: y + dy, sheet: pictures.characters)
+            case .slidingPicture(let path, let x, let shown):
+                if let picture = pictures.picture(at: path) {
+                    // ScrollTitle: `finaly = ((float)p->height * TitlePercent) - p->height`, kept as an int.
+                    let height = Float(picture.height)
+                    let y = Int(height * shown - height)
+                    let left = x ?? (320 - picture.width) / 2
+                    framebuffer.drawCroppedPicture(picture, x: left + dx, y: y + dy, masked: true)
+                }
+            case .character(let glyph, let x, let y):
+                framebuffer.drawGlyph(glyph, x: x + dx, y: y + dy, sheet: pictures.characters)
+            case .bigCharacter(let glyph, let x, let y):
+                if let font = pictures.picture(at: Self.bigFont) {
+                    framebuffer.drawBigCharacter(glyph, x: x + dx, y: y + dy, font: font)
+                }
             }
         }
     }

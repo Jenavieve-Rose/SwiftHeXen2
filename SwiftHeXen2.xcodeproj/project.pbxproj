@@ -15,33 +15,44 @@
 		2B17D9010858D5DD9BEFDB13 /* LaunchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E182542A4DF625775BCC4BDA /* LaunchView.swift */; };
 		397D83E8065AA45A0406858A /* HexenHost in Frameworks */ = {isa = PBXBuildFile; productRef = 9E4DECDC5B4B0BC7C7354F1D /* HexenHost */; };
 		3BBD82A961225A6C1F852D37 /* HexenCommands in Frameworks */ = {isa = PBXBuildFile; productRef = 5995E440E0B90F7111112BB8 /* HexenCommands */; };
+		52742981F625CEE5218CBF62 /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09F2D60B3559EF207A693B18 /* ScreenshotTests.swift */; };
 		5E867D9E76CCA69A9991EABC /* GameController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF023FECE3A9297A567EC4EA /* GameController.swift */; };
+		687979EF9551D36C3C8DD884 /* screenshot.sha256 in Resources */ = {isa = PBXBuildFile; fileRef = 97201BFAB0F5556AE3D75830 /* screenshot.sha256 */; };
 		6FF6859D6C4BA8C97191A483 /* LaunchSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30544572DE8E72BBB52CCCCB /* LaunchSettingsTests.swift */; };
 		739295EA279035BEE7BA0504 /* HexenAssets in Frameworks */ = {isa = PBXBuildFile; productRef = 4BD4BE6C793B6ED96CE60116 /* HexenAssets */; };
 		7613126D1D22CB42500A37C8 /* HexenCommands in Frameworks */ = {isa = PBXBuildFile; productRef = B883D626256ECD5022AE0C87 /* HexenCommands */; };
 		77642837F5876A9FE77244C6 /* HexenClient in Frameworks */ = {isa = PBXBuildFile; productRef = 4A327CA5D34EE435121D569E /* HexenClient */; };
+		77FCFB33FA948A7B61EC43F1 /* InputMappingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E02E3BF737CB0D70B794AC7 /* InputMappingTests.swift */; };
 		7C8CDCF97AFAC2D048B8131D /* GameWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CF2C891C860F1289CCF7562 /* GameWindowView.swift */; };
+		7CCF4681F4CCE95DA63A3768 /* MusicDirector.swift in Sources */ = {isa = PBXBuildFile; fileRef = F268CB8E630356B21F372D36 /* MusicDirector.swift */; };
 		7D76C20340C4FBDDC414A7EF /* AudioOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578E159B5A65D5BFF4FD5C7D /* AudioOutput.swift */; };
 		8E19EDDEAEA3D45855051264 /* HexenMetalRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = A6D6F4F51BC2998016F3282D /* HexenMetalRenderer */; };
 		8E4573644D63928948486C29 /* MusicPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61EA2E801B24B4C8C027F762 /* MusicPlayer.swift */; };
 		90B9378502604B3697986084 /* HexenSoftwareRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = 1634EEA2BC6DE6F4116D0098 /* HexenSoftwareRenderer */; };
 		93428C43B40AB5F50B850237 /* WindowFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5CD375C1CEE79C0F829FAD4 /* WindowFitTests.swift */; };
+		9714A54E9FBFC0243264A84D /* MusicDirectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29A96D91D091A4E111304544 /* MusicDirectorTests.swift */; };
+		99DE85886DC32F0E1F4341C5 /* ControllerLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4C9E013201968465E9A4AB3 /* ControllerLayout.swift */; };
 		A045511145D49DF887DC3667 /* HexenFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = DD377EF5F533061682CDD010 /* HexenFoundation */; };
 		A317E2AA6080DD9E8FB81D88 /* KeyMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEF8597265855AA94AE0BD3A /* KeyMapping.swift */; };
 		A36467D1BD60348ED468516D /* MusicPlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42F6A0C13E18593B174762B1 /* MusicPlayerTests.swift */; };
 		A443C44A03D4BD56D90C8285 /* GameLoopTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80F76ACEEE8B171489CDADCA /* GameLoopTests.swift */; };
+		A6DAA2B01FB8F1EA61BBC981 /* PCXImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8243D86319052816B97C32B1 /* PCXImage.swift */; };
 		AA6D3403529D38811A88A598 /* GameDataLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9010BB1D52984548D3F1D3B2 /* GameDataLibrary.swift */; };
+		AAB7480C6B4EFB36ABA5B2F6 /* MusicLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1254A03CC087C446E212992C /* MusicLibrary.swift */; };
 		ABCD380E59CE045C23B3F54D /* HexenServer in Frameworks */ = {isa = PBXBuildFile; productRef = FFBF9F640BEB07337A757403 /* HexenServer */; };
+		AC307DF69802039F1C2644EB /* GameMusic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F42711C299E26E2F46EFEB6 /* GameMusic.swift */; };
 		B1040792890F2E6947320E19 /* HexenClient in Frameworks */ = {isa = PBXBuildFile; productRef = C08AE80610266D832F788C0E /* HexenClient */; };
 		BB96362FABF74C76A1EBDB18 /* LaunchSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764A7F4F10731E9265771FB6 /* LaunchSettings.swift */; };
 		D15DE1D44FA6F0957128DD5B /* ControllerInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24AFBF14B23F186AD453F990 /* ControllerInput.swift */; };
 		D3FE58CE63F5A8B6D74BE07C /* HexenAssets in Frameworks */ = {isa = PBXBuildFile; productRef = D3FE68B22A14DC0D538AD28D /* HexenAssets */; };
 		D43C90B4D7329CCE8C9059E7 /* HexenMetalRenderer in Frameworks */ = {isa = PBXBuildFile; productRef = B196F4AF8BA67A5F563BB4A3 /* HexenMetalRenderer */; };
+		D885584111392972EE7DD763 /* GameController+Video.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFA7DCD4CD75A62E46BB4EA9 /* GameController+Video.swift */; };
 		DA84F411A9F3383B85971066 /* COPYING in Resources */ = {isa = PBXBuildFile; fileRef = 7245306C368569049C24C08F /* COPYING */; };
 		E30D08762918EF7E27A40AA1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CBE4398666219D3B530426C7 /* Assets.xcassets */; };
 		E5F832E52A747CAE1EE9B7FD /* HexenTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A2861B552F4BA0691EC000B2 /* HexenTestSupport */; };
 		EC24955D4D8F760539F77AA5 /* HexenHost in Frameworks */ = {isa = PBXBuildFile; productRef = 9AE1DE77A72698526E824F70 /* HexenHost */; };
 		F087F30B11148A15760A6BEC /* NOTICE in Resources */ = {isa = PBXBuildFile; fileRef = DAD26BD5F67687C75F2BBC01 /* NOTICE */; };
+		FD12E424DD3961B4A4CF8227 /* ScreenshotFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABA2C70CDB2852E9E4D834BA /* ScreenshotFolder.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -55,21 +66,30 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		09F2D60B3559EF207A693B18 /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
+		1254A03CC087C446E212992C /* MusicLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicLibrary.swift; sourceTree = "<group>"; };
 		24AFBF14B23F186AD453F990 /* ControllerInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerInput.swift; sourceTree = "<group>"; };
+		29A96D91D091A4E111304544 /* MusicDirectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicDirectorTests.swift; sourceTree = "<group>"; };
 		30544572DE8E72BBB52CCCCB /* LaunchSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchSettingsTests.swift; sourceTree = "<group>"; };
 		36E8FD22117D4A3D5484B3DB /* WindowFit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowFit.swift; sourceTree = "<group>"; };
+		3F42711C299E26E2F46EFEB6 /* GameMusic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameMusic.swift; sourceTree = "<group>"; };
 		42F6A0C13E18593B174762B1 /* MusicPlayerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPlayerTests.swift; sourceTree = "<group>"; };
 		4CF2C891C860F1289CCF7562 /* GameWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameWindowView.swift; sourceTree = "<group>"; };
 		54A2C133C828519DABC7F043 /* GameDataLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameDataLibraryTests.swift; sourceTree = "<group>"; };
 		578E159B5A65D5BFF4FD5C7D /* AudioOutput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioOutput.swift; sourceTree = "<group>"; };
+		5E02E3BF737CB0D70B794AC7 /* InputMappingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputMappingTests.swift; sourceTree = "<group>"; };
 		60A6150262C5178F9957339C /* SwiftHeXen2.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftHeXen2.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		61EA2E801B24B4C8C027F762 /* MusicPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPlayer.swift; sourceTree = "<group>"; };
 		7245306C368569049C24C08F /* COPYING */ = {isa = PBXFileReference; path = COPYING; sourceTree = "<group>"; };
 		764A7F4F10731E9265771FB6 /* LaunchSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchSettings.swift; sourceTree = "<group>"; };
 		80F76ACEEE8B171489CDADCA /* GameLoopTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameLoopTests.swift; sourceTree = "<group>"; };
+		8243D86319052816B97C32B1 /* PCXImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PCXImage.swift; sourceTree = "<group>"; };
 		9010BB1D52984548D3F1D3B2 /* GameDataLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameDataLibrary.swift; sourceTree = "<group>"; };
+		97201BFAB0F5556AE3D75830 /* screenshot.sha256 */ = {isa = PBXFileReference; path = screenshot.sha256; sourceTree = "<group>"; };
 		9A22E50B45F45238D6542F88 /* SwiftHeXen2App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftHeXen2App.swift; sourceTree = "<group>"; };
 		9E1328A0B38909992286D72E /* Engine */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Engine; path = Engine; sourceTree = SOURCE_ROOT; };
+		ABA2C70CDB2852E9E4D834BA /* ScreenshotFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotFolder.swift; sourceTree = "<group>"; };
+		B4C9E013201968465E9A4AB3 /* ControllerLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerLayout.swift; sourceTree = "<group>"; };
 		B5CD375C1CEE79C0F829FAD4 /* WindowFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowFitTests.swift; sourceTree = "<group>"; };
 		BBCC708A4FAE6FD5CF68A95A /* SwiftHeXen2Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SwiftHeXen2Tests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BEF8597265855AA94AE0BD3A /* KeyMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyMapping.swift; sourceTree = "<group>"; };
@@ -78,6 +98,8 @@
 		D64EBD778EBC6C918847FB69 /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
 		DAD26BD5F67687C75F2BBC01 /* NOTICE */ = {isa = PBXFileReference; path = NOTICE; sourceTree = "<group>"; };
 		E182542A4DF625775BCC4BDA /* LaunchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchView.swift; sourceTree = "<group>"; };
+		F268CB8E630356B21F372D36 /* MusicDirector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicDirector.swift; sourceTree = "<group>"; };
+		FFA7DCD4CD75A62E46BB4EA9 /* GameController+Video.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GameController+Video.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -119,18 +141,33 @@
 				CBE4398666219D3B530426C7 /* Assets.xcassets */,
 				578E159B5A65D5BFF4FD5C7D /* AudioOutput.swift */,
 				24AFBF14B23F186AD453F990 /* ControllerInput.swift */,
+				B4C9E013201968465E9A4AB3 /* ControllerLayout.swift */,
 				BF023FECE3A9297A567EC4EA /* GameController.swift */,
+				FFA7DCD4CD75A62E46BB4EA9 /* GameController+Video.swift */,
 				9010BB1D52984548D3F1D3B2 /* GameDataLibrary.swift */,
+				3F42711C299E26E2F46EFEB6 /* GameMusic.swift */,
 				D64EBD778EBC6C918847FB69 /* GameView.swift */,
 				4CF2C891C860F1289CCF7562 /* GameWindowView.swift */,
 				BEF8597265855AA94AE0BD3A /* KeyMapping.swift */,
 				764A7F4F10731E9265771FB6 /* LaunchSettings.swift */,
 				E182542A4DF625775BCC4BDA /* LaunchView.swift */,
+				F268CB8E630356B21F372D36 /* MusicDirector.swift */,
+				1254A03CC087C446E212992C /* MusicLibrary.swift */,
 				61EA2E801B24B4C8C027F762 /* MusicPlayer.swift */,
+				8243D86319052816B97C32B1 /* PCXImage.swift */,
+				ABA2C70CDB2852E9E4D834BA /* ScreenshotFolder.swift */,
 				9A22E50B45F45238D6542F88 /* SwiftHeXen2App.swift */,
 				36E8FD22117D4A3D5484B3DB /* WindowFit.swift */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		3767B6EAF8C2BA9E05874C36 /* Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				97201BFAB0F5556AE3D75830 /* screenshot.sha256 */,
+			);
+			path = Fixtures;
 			sourceTree = "<group>";
 		};
 		629156649AF72DA760B6606B = {
@@ -165,10 +202,14 @@
 		C9CE830115410EEC3951CAC2 /* AppTests */ = {
 			isa = PBXGroup;
 			children = (
+				3767B6EAF8C2BA9E05874C36 /* Fixtures */,
 				54A2C133C828519DABC7F043 /* GameDataLibraryTests.swift */,
 				80F76ACEEE8B171489CDADCA /* GameLoopTests.swift */,
+				5E02E3BF737CB0D70B794AC7 /* InputMappingTests.swift */,
 				30544572DE8E72BBB52CCCCB /* LaunchSettingsTests.swift */,
+				29A96D91D091A4E111304544 /* MusicDirectorTests.swift */,
 				42F6A0C13E18593B174762B1 /* MusicPlayerTests.swift */,
+				09F2D60B3559EF207A693B18 /* ScreenshotTests.swift */,
 				B5CD375C1CEE79C0F829FAD4 /* WindowFitTests.swift */,
 			);
 			path = AppTests;
@@ -208,6 +249,7 @@
 			buildConfigurationList = D2993C367EAFAA5AC0B524DF /* Build configuration list for PBXNativeTarget "SwiftHeXen2Tests" */;
 			buildPhases = (
 				E0357862DA617B9EE369AE91 /* Sources */,
+				14263CC10E2F4BD2D9EB9120 /* Resources */,
 				A9418EB8823EB9A4CD8E5901 /* Frameworks */,
 			);
 			buildRules = (
@@ -273,6 +315,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		14263CC10E2F4BD2D9EB9120 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				687979EF9551D36C3C8DD884 /* screenshot.sha256 in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		FD497FF8452EF42591E23392 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -292,14 +342,21 @@
 			files = (
 				7D76C20340C4FBDDC414A7EF /* AudioOutput.swift in Sources */,
 				D15DE1D44FA6F0957128DD5B /* ControllerInput.swift in Sources */,
+				99DE85886DC32F0E1F4341C5 /* ControllerLayout.swift in Sources */,
+				D885584111392972EE7DD763 /* GameController+Video.swift in Sources */,
 				5E867D9E76CCA69A9991EABC /* GameController.swift in Sources */,
 				AA6D3403529D38811A88A598 /* GameDataLibrary.swift in Sources */,
+				AC307DF69802039F1C2644EB /* GameMusic.swift in Sources */,
 				04F1FB14F3C50F4BBA85FCB4 /* GameView.swift in Sources */,
 				7C8CDCF97AFAC2D048B8131D /* GameWindowView.swift in Sources */,
 				A317E2AA6080DD9E8FB81D88 /* KeyMapping.swift in Sources */,
 				BB96362FABF74C76A1EBDB18 /* LaunchSettings.swift in Sources */,
 				2B17D9010858D5DD9BEFDB13 /* LaunchView.swift in Sources */,
+				7CCF4681F4CCE95DA63A3768 /* MusicDirector.swift in Sources */,
+				AAB7480C6B4EFB36ABA5B2F6 /* MusicLibrary.swift in Sources */,
 				8E4573644D63928948486C29 /* MusicPlayer.swift in Sources */,
+				A6DAA2B01FB8F1EA61BBC981 /* PCXImage.swift in Sources */,
+				FD12E424DD3961B4A4CF8227 /* ScreenshotFolder.swift in Sources */,
 				08C170FB7788C88D6609B468 /* SwiftHeXen2App.swift in Sources */,
 				17139DE78B75E3113FF1093B /* WindowFit.swift in Sources */,
 			);
@@ -311,8 +368,11 @@
 			files = (
 				070917DE4E0C11288C10C504 /* GameDataLibraryTests.swift in Sources */,
 				A443C44A03D4BD56D90C8285 /* GameLoopTests.swift in Sources */,
+				77FCFB33FA948A7B61EC43F1 /* InputMappingTests.swift in Sources */,
 				6FF6859D6C4BA8C97191A483 /* LaunchSettingsTests.swift in Sources */,
+				9714A54E9FBFC0243264A84D /* MusicDirectorTests.swift in Sources */,
 				A36467D1BD60348ED468516D /* MusicPlayerTests.swift in Sources */,
+				52742981F625CEE5218CBF62 /* ScreenshotTests.swift in Sources */,
 				93428C43B40AB5F50B850237 /* WindowFitTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

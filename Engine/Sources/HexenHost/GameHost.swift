@@ -28,9 +28,12 @@ public struct GameHost: Sendable {
 
     private var gameTime = Self.startTime
     private var lastWallTime: Double?
-    private var pendingEvents: [InputEvent] = []
-    private var keyboard = KeyboardState()
+    var pendingEvents: [InputEvent] = []
+    var keyboard = KeyboardState()
     private var configurationSaveRequests: [String] = []
+    /// Commands the platform layer runs itself (music, screenshots), and those reached since it last took them.
+    var driverCommandNames: Set<String> = []
+    var driverCommandRequests: [ConsoleCommand] = []
     var screen = HostScreen()
 
     public init(interpreter: CommandInterpreter = CommandInterpreter()) {
@@ -72,6 +75,8 @@ public struct GameHost: Sendable {
         for command in keyboard.releaseAll(bindings: interpreter.bindings) {
             interpreter.enqueue(command)
         }
+        // A button held from a menu (crouch ignores its release there) would otherwise stay down.
+        buttons.releaseKeyHeldButtons()
     }
 
     /// Where typed keys go: the game, the console, the chat line or a menu.
@@ -86,9 +91,10 @@ public struct GameHost: Sendable {
 
     /// The console line, chat line and menu to draw over the game this frame.
     public func screenInput(consoleIsDown: Bool, isConsoleForcedUp: Bool) -> ScreenInput {
-        screen.screenInput(
-            consoleIsDown: consoleIsDown, isConsoleForcedUp: isConsoleForcedUp, time: gameTime,
-            variables: interpreter.variables, bindings: interpreter.bindings)
+        let frame = MenuFrame(
+            hostTime: gameTime, realTime: clock.realTime, variables: interpreter.variables,
+            bindings: interpreter.bindings, isMouseLooking: buttons[.mouseLook].isHeld)
+        return screen.screenInput(consoleIsDown: consoleIsDown, isConsoleForcedUp: isConsoleForcedUp, menuFrame: frame)
     }
 
     /// Opens the console, as `toggleconsole` does when it is up.
@@ -156,6 +162,9 @@ public struct GameHost: Sendable {
         }
         for stage in HostRole.stagesAfterTicks { run(stage, duration: clock.frameDuration, &work, &runner) }
 
+        // SCR_UpdateScreen's M_Draw moves the sliding titles and the credits once a drawn frame.
+        screen.animateMenu(frameTime: clock.frameDuration)
+
         let frame = HostFrame(
             number: (latestFrame?.number ?? 0) + 1, time: gameTime, duration: clock.frameDuration,
             tickDuration: clock.tickDuration, tickCount: clock.tickCount, pointerMotion: work.pointerMotion,
@@ -178,7 +187,7 @@ public struct GameHost: Sendable {
     ) {
         switch stage {
         case .input:
-            work.pointerMotion = processPendingEvents(output: &work.consoleOutput, context: runner.menuContext)
+            work.pointerMotion = processPendingEvents(output: &work.consoleOutput, context: menuContext(runner))
             for command in screen.updateTimers(realTime: clock.realTime) { interpreter.enqueue(command) }
         case .commands:
             work.consoleOutput += runCommands(forwardingTo: &runner, forwarded: &work.forwardedCommands)
@@ -215,69 +224,46 @@ public struct GameHost: Sendable {
         var buttons = self.buttons
         var screen = self.screen
         var saveRequests = configurationSaveRequests
+        var driverRequests = driverCommandRequests
         defer {
             self.buttons = buttons
             self.screen = screen
             configurationSaveRequests = saveRequests
+            driverCommandRequests = driverRequests
         }
-        let menuContext = runner.menuContext
+        let screenContext = menuContext(runner)
+        defer {
+            for command in screen.queuedCommands { interpreter.enqueue(command) }
+            screen.queuedCommands = []
+        }
+        let driverNames = driverCommandNames
         return interpreter.executeWithContext { command, context in
             if command.name.lowercased() == "saveconfig" { return Self.saveConfiguration(command, to: &saveRequests) }
+            if driverNames.contains(command.name.lowercased()) {
+                driverRequests.append(command)
+                return ""
+            }
             if let output = Self.runButtonCommand(command, on: &buttons, keyDestination: screen.destination) {
                 return output
             }
-            if let output = screen.run(command, context: menuContext) { return output }
+            if let output = screen.run(command, context: screenContext) { return output }
             forwarded.append(command)
             return runner.run(command, context: &context)
         }
+    }
+
+    /// The runner's menu context with what only the host knows: mouse look and `host_time`.
+    private func menuContext(_ runner: some HostFrameRunner) -> MenuContext {
+        var context = runner.menuContext
+        context.isMouseLooking = buttons[.mouseLook].isHeld
+        context.hostTime = gameTime
+        return context
     }
 
     /// Copies the values a stage assigned into the console's variables.
     private mutating func takeAssignments(from variables: ConsoleVariables) {
         for (name, value) in variables.assignments where interpreter.variables.value(named: name) != value {
             interpreter.setVariable(named: name, to: value)
-        }
-    }
-
-    // MARK: Input
-
-    private mutating func processPendingEvents(output: inout String, context: MenuContext) -> SIMD2<Double> {
-        var motion = SIMD2<Double>.zero
-        for event in pendingEvents {
-            switch event {
-            case .key(let key):
-                let result = keyboard.handle(
-                    key, bindings: interpreter.bindings, destination: screen.destination,
-                    isConsoleForcedUp: context.isConsoleForcedUp)
-                output += result.output
-                for command in result.commands { interpreter.enqueue(command) }
-                if let command = wheelWeaponCommand(for: key, result: result) { interpreter.enqueue(command) }
-                var screen = self.screen
-                if result.isEscape { screen.pressEscape(context: context, interpreter: &interpreter) }
-                if let typed = result.typed {
-                    output += screen.type(typed, context: context, interpreter: &interpreter)
-                }
-                self.screen = screen
-            case .pointerMotion(let delta):
-                // Only the game turns with the mouse (IN_Move runs while the keys go to the game).
-                if screen.destination == .game { motion += delta }
-            }
-        }
-        pendingEvents.removeAll(keepingCapacity: true)
-        return motion
-    }
-
-    /// `cl_wheelweapons`: in the game, an unbound wheel turn picks the next weapon (down) or the previous (up).
-    /// A binding on the wheel always wins.
-    private func wheelWeaponCommand(for event: KeyEvent, result: KeyboardState.Result) -> String? {
-        guard event.isPressed, screen.destination == .game, result.commands.isEmpty, result.typed == nil,
-            interpreter.bindings[event.key] == nil,
-            HexenNumber.value(of: interpreter.variables.value(named: "cl_wheelweapons") ?? "0") != 0
-        else { return nil }
-        switch event.key {
-        case .mouseWheelDown: return "impulse 10\n"
-        case .mouseWheelUp: return "impulse 12\n"
-        default: return nil
         }
     }
 }

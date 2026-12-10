@@ -1,45 +1,48 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// What Raven's Host_cmd.c (SaveGamestate, LoadGamestate) keeps in the temporary folder as
-// `<level>.gip` and `clients.gip`. Phase 6 holds it in memory; Phase 8 gives it files.
-import HexenVM
+// What Raven's Host_cmd.c (SaveGamestate, LoadGamestate) and cl_main.c (CL_RemoveGIPFiles,
+// CL_CopyFiles) keep in the temporary folder: `<level>.gip` for each level of the hub and
+// `clients.gip`. The engine holds that folder in memory; `save` and `load` copy it to and from a
+// save's folder on disk.
 
-/// The levels of the current hub as they were left, and the players carried between them.
-/// The edicts are kept as the text ED_Write gives (floats as `%f`), so a level comes back with
-/// the same rounding Raven's files give it.
+/// The `.gip` files of the current hub, by name, byte for byte as Raven's engine would hold them in
+/// its temporary folder, and the time the last level was left.
 public struct HubState: Sendable, Equatable {
-    /// One edict's `ED_Write` block and its number.
-    public struct SavedEntity: Sendable, Equatable {
-        public var number: Int
-        public var text: [UInt8]
-    }
-
-    /// `<level>.gip`: a level as `changelevel2` left it.
-    public struct Level: Sendable, Equatable {
-        /// `skill`, read back as a float (`%f` then `fscanf`).
-        public var skill: Float
-        public var levelName: String
-        /// `sv.time`, written with `%f` and read into a float.
-        public var time: Float
-        /// The 64 light styles; a style without a pattern is saved as `m`.
-        public var lightStyles: [[UInt8]]
-        /// SV_SaveEffects: the effect slots.
-        public var effects: [EffectSlot?]
-        public var globalsText: [UInt8]
-        public var entities: [SavedEntity]
-    }
-
-    /// The levels left by `changelevel2`, by name.
-    public var levels: [String: Level] = [:]
-    /// `clients.gip`: each active player's edict, written when a level is entered.
-    public var clients: [SavedEntity]?
+    /// File name, lower-cased as the Windows file system compares it, to the file's bytes.
+    public private(set) var files: [String: [UInt8]] = [:]
     /// `old_time`: `sv.time` when the last `changelevel2` left its level.
     public var previousTime: Double = 0
 
     public init() {}
 
-    /// CL_RemoveGIPFiles: a new game, or a disconnect, forgets the hub.
+    private static func key(_ name: String) -> String { name.lowercased() }
+
+    public subscript(file name: String) -> [UInt8]? {
+        get { files[Self.key(name)] }
+        set { files[Self.key(name)] = newValue }
+    }
+
+    /// `<level>.gip`, when the level was left in this hub.
+    public func levelFile(_ levelName: String) -> [UInt8]? { self[file: SavedLevel.fileName(of: levelName)] }
+
+    /// `clients.gip`.
+    public var clientsFile: [UInt8]? {
+        get { self[file: SavedClients.fileName] }
+        set { self[file: SavedClients.fileName] = newValue }
+    }
+
+    /// Every `.gip` but `clients.gip`: Host_Savegame_f deletes that one before it copies the folder,
+    /// so a save never holds it.
+    public var savedFiles: [String: [UInt8]] {
+        files.filter { $0.key != Self.key(SavedClients.fileName) }
+    }
+
+    /// CL_RemoveGIPFiles: a new game, a load or a disconnect forgets the hub.
     public mutating func removeAll() {
-        levels = [:]
-        clients = nil
+        files = [:]
+    }
+
+    /// Host_Loadgame_f's CL_CopyFiles: a save's `.gip` files become the hub.
+    public mutating func replaceFiles(with saved: [String: [UInt8]]) {
+        files = Dictionary(saved.map { (Self.key($0.key), $0.value) }, uniquingKeysWith: { _, last in last })
     }
 }

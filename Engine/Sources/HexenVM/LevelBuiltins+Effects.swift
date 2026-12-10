@@ -11,6 +11,11 @@ public struct EffectSlot: Sendable, Equatable {
     public let expiryTime: Float?
 
     public var kind: EffectKind { start.kind }
+
+    public init(start: EffectStart, expiryTime: Float?) {
+        self.start = start
+        self.expiryTime = expiryTime
+    }
 }
 
 extension LevelBuiltins {

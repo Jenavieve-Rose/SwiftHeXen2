@@ -106,7 +106,9 @@ extension LocalGame {
     /// closes. A listening server keeps listening for the next level.
     mutating func shutDownServer() {
         guard var server else { return }
+        server.random = client.random  // ClientDisconnect may draw from the shared generator.
         try? server.shutDown(network: &network)
+        client.random = server.random
         consoleOutput += server.takeConsoleOutput()
         self.server = nil
         network.loopback = nil

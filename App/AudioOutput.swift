@@ -85,11 +85,10 @@ final class AudioOutput {
         }
     }
 
-    func pause() { engine.pause() }
-
-    func resume() {
-        guard !engine.isRunning else { return }
-        try? engine.start()
+    /// Stops the engine, so the device is free while the game is in the background.
+    func release() {
+        engine.stop()
+        isRunning = false
     }
 
     private func connectVoices(format: AVAudioFormat) {
