@@ -1,33 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Layout from id Software's WinQuake modelgen.h (mdl_t, stvert_t, dtriangle_t, trivertx_t).
+// Layouts from Raven's HeXen II genmodel.h (mdl_t, newmdl_t, stvert_t, dtriangle_t, dnewtriangle_t, trivertx_t);
+// loading follows MODEL.C (Mod_LoadAliasModel, Mod_LoadAliasModelNew).
 import Foundation
 import HexenFoundation
 
 /// An animated `.mdl` model: monsters, weapons and items.
+///
+/// Two formats exist. Version 6 (`IDPO`) is WinQuake's, with one texture coordinate per vertex. Version 50
+/// (`RAPO`), which the mission pack introduced, counts texture coordinates separately and gives each triangle
+/// its own texture-coordinate indices, so a vertex on a seam need not be duplicated.
 public struct AliasModel: Sendable {
-    public static let version: Int32 = 6
-    /// Limits from WinQuake's `r_alias.c`, which the software renderer depends on.
+    /// The two versions and their signatures.
+    public enum Format: Int32, Sendable {
+        /// `IDPO`, `ALIAS_VERSION`.
+        case original = 6
+        /// `RAPO`, `ALIAS_NEWVERSION`.
+        case expanded = 50
+
+        var signature: String { self == .original ? "IDPO" : "RAPO" }
+    }
+
+    /// Limits from HeXen II's `D_IFACE.H` (`MAX_SKIN_HEIGHT`) and `R_LOCAL.H` (`MAXALIASVERTS`).
     public static let maximumSkinHeight = 480
     public static let maximumVertexCount = 2000
 
     public enum SyncType: Int32, Sendable {
         case synchronized = 0
         case random = 1
-    }
-
-    /// Effects such as rocket trails, from the model's `flags` field.
-    public struct Effects: OptionSet, Sendable {
-        public let rawValue: Int32
-        public init(rawValue: Int32) { self.rawValue = rawValue }
-
-        public static let rocketTrail = Effects(rawValue: 1 << 0)
-        public static let grenadeTrail = Effects(rawValue: 1 << 1)
-        public static let bloodTrail = Effects(rawValue: 1 << 2)
-        public static let rotates = Effects(rawValue: 1 << 3)
-        public static let wizardTrail = Effects(rawValue: 1 << 4)
-        public static let zombieTrail = Effects(rawValue: 1 << 5)
-        public static let knightTrail = Effects(rawValue: 1 << 6)
-        public static let vortTrail = Effects(rawValue: 1 << 7)
     }
 
     /// A skin texture coordinate. Seam vertices shift by half the skin width on back-facing triangles.
@@ -40,6 +39,8 @@ public struct AliasModel: Sendable {
     public struct Triangle: Sendable, Equatable {
         public let facesFront: Bool
         public let vertexIndices: SIMD3<Int>
+        /// Indices into `textureCoordinates`. Version 6 models copy `vertexIndices` (`stindex` in `MODEL.C`).
+        public let textureCoordinateIndices: SIMD3<Int>
     }
 
     /// One posed set of vertices. Positions are bytes scaled by `scale` and offset by `origin`.
@@ -56,6 +57,7 @@ public struct AliasModel: Sendable {
         public let poses: AnimationSequence<Pose>
     }
 
+    public let format: Format
     public let scale: SIMD3<Float>
     public let origin: SIMD3<Float>
     public let eyePosition: SIMD3<Float>
@@ -66,114 +68,65 @@ public struct AliasModel: Sendable {
     public let skinHeight: Int
     public let vertexCount: Int
     public let syncType: SyncType
-    public let effects: Effects
+    public let flags: ModelFlags
     /// Palette-indexed skins, `skinWidth × skinHeight` bytes each.
     public let skins: [AnimationSequence<[UInt8]>]
     public let textureCoordinates: [TextureCoordinate]
     public let triangles: [Triangle]
     public let frames: [Frame]
+    /// The box around every pose of every frame in model space. HeXen II computes it at load
+    /// (`R_AliasTransformVector2` in `MODEL.C`) where WinQuake used a fixed ±16.
+    public let bounds: BSPBounds
 
     public init(data: Data, file: String) throws {
         var reader = BinaryReader(data, file: file, section: "alias model")
-        try reader.expectSignature("IDPO")
-        try reader.require(try reader.read(Int32.self) == Self.version, "expected MDL version 6")
-        scale = try reader.readVector3()
-        origin = try reader.readVector3()
-        boundingRadius = try reader.readFloat()
-        eyePosition = try reader.readVector3()
-        let skinCount = try reader.readInt(as: Int32.self)
-        skinWidth = try reader.readInt(as: Int32.self)
-        skinHeight = try reader.readInt(as: Int32.self)
-        vertexCount = try reader.readInt(as: Int32.self)
-        let triangleCount = try reader.readInt(as: Int32.self)
-        let frameCount = try reader.readInt(as: Int32.self)
-        let syncCode = try reader.read(Int32.self)
-        effects = Effects(rawValue: try reader.read(Int32.self))
-        averageTriangleSize = try reader.readFloat()
+        let format = try Self.readFormat(from: &reader)
+        let header = try Header(format: format, reader: &reader)
+        self.format = format
+        scale = header.scale
+        origin = header.origin
+        boundingRadius = header.boundingRadius
+        eyePosition = header.eyePosition
+        skinWidth = header.skinWidth
+        skinHeight = header.skinHeight
+        vertexCount = header.vertexCount
+        syncType = header.syncType
+        flags = header.flags
+        averageTriangleSize = header.averageTriangleSize
 
-        guard let syncType = SyncType(rawValue: syncCode) else { throw reader.error("unknown sync type \(syncCode)") }
-        self.syncType = syncType
+        skins = try Self.readSkins(count: header.skinCount, width: skinWidth, height: skinHeight, from: &reader)
+        textureCoordinates = try Self.readTextureCoordinates(count: header.textureCoordinateCount, from: &reader)
+        triangles = try Self.readTriangles(
+            count: header.triangleCount, format: format, vertexCount: vertexCount,
+            textureCoordinateCount: header.textureCoordinateCount, from: &reader)
+        frames = try Self.readFrames(count: header.frameCount, vertexCount: vertexCount, from: &reader)
+        bounds = Self.bounds(of: frames, scale: scale, origin: origin)
+    }
+
+    private static func readFormat(from reader: inout BinaryReader) throws -> Format {
+        let signatureReader = reader
+        let signature = String(decoding: try reader.readBytes(4), as: UTF8.self)
+        guard let format = [Format.original, .expanded].first(where: { $0.signature == signature }) else {
+            throw signatureReader.error("expected IDPO or RAPO")
+        }
         try reader.require(
-            skinWidth.isMultiple(of: 4) && skinHeight <= Self.maximumSkinHeight
-                && vertexCount <= Self.maximumVertexCount,
-            "model exceeds WinQuake alias limits")
-
-        skins = try Self.readSkins(count: skinCount, width: skinWidth, height: skinHeight, from: &reader)
-        textureCoordinates = try (0..<reader.validatedCount(vertexCount, recordSize: 12, allowsZero: false)).map { _ in
-            TextureCoordinate(
-                isOnSeam: try reader.read(Int32.self) != 0,
-                s: try reader.readInt(as: Int32.self),
-                t: try reader.readInt(as: Int32.self))
-        }
-        triangles = try Self.readTriangles(count: triangleCount, vertexCount: vertexCount, from: &reader)
-        frames = try Self.readFrames(count: frameCount, vertexCount: vertexCount, from: &reader)
+            try reader.read(Int32.self) == format.rawValue, "expected MDL version \(format.rawValue) for \(signature)")
+        return format
     }
 
-    private static func readSkins(
-        count: Int, width: Int, height: Int, from reader: inout BinaryReader
-    ) throws -> [AnimationSequence<[UInt8]>] {
-        let pixelCount = try reader.validatedPixelCount(width: width, height: height)
-        return try (0..<reader.validatedCount(count, recordSize: pixelCount + 4, allowsZero: false)).map { _ in
-            guard try reader.readIsGroup() else {
-                return .single(try reader.readByteArray(pixelCount))
+    /// The model-space box around every vertex: `scale × position + origin` per axis.
+    private static func bounds(of frames: [Frame], scale: SIMD3<Float>, origin: SIMD3<Float>) -> BSPBounds {
+        var minimum = SIMD3<Float>(repeating: 32768)
+        var maximum = SIMD3<Float>(repeating: -32768)
+        for frame in frames {
+            for pose in frame.poses.elements {
+                for vertex in pose.vertices {
+                    let point = SIMD3<Float>(vertex.position) * scale + origin
+                    minimum = pointwiseMin(minimum, point)
+                    maximum = pointwiseMax(maximum, point)
+                }
             }
-            let intervals = try reader.readIntervals(count: reader.readInt(as: Int32.self))
-            try reader.validatedCount(intervals.count, recordSize: pixelCount)
-            return .sequence(
-                try intervals.map { endTime in
-                    .init(element: try reader.readByteArray(pixelCount), endTime: endTime)
-                })
         }
-    }
-
-    private static func readTriangles(
-        count: Int, vertexCount: Int, from reader: inout BinaryReader
-    ) throws -> [Triangle] {
-        let vertexRange = 0..<vertexCount
-        return try (0..<reader.validatedCount(count, recordSize: 16, allowsZero: false)).map { _ in
-            let facesFront = try reader.read(Int32.self) != 0
-            let indices = SIMD3(
-                try reader.readInt(as: Int32.self),
-                try reader.readInt(as: Int32.self),
-                try reader.readInt(as: Int32.self))
-            try reader.require(
-                vertexRange.contains(indices.x) && vertexRange.contains(indices.y) && vertexRange.contains(indices.z),
-                "triangle vertex out of range")
-            return Triangle(facesFront: facesFront, vertexIndices: indices)
-        }
-    }
-
-    private static func readFrames(
-        count: Int, vertexCount: Int, from reader: inout BinaryReader
-    ) throws -> [Frame] {
-        try (0..<reader.validatedCount(count, recordSize: 4, allowsZero: false)).map { _ in
-            guard try reader.readIsGroup() else {
-                let pose = try readPose(vertexCount: vertexCount, from: &reader)
-                return Frame(boundsMinimum: pose.boundsMinimum, boundsMaximum: pose.boundsMaximum, poses: .single(pose))
-            }
-            let poseCount = try reader.readInt(as: Int32.self)
-            let minimum = try reader.readPackedVertex()
-            let maximum = try reader.readPackedVertex()
-            let intervals = try reader.readIntervals(count: poseCount)
-            try reader.validatedCount(poseCount, recordSize: 24 + vertexCount * 4)
-            let poses = try intervals.map { endTime in
-                AnimationSequence<Pose>.TimedElement(
-                    element: try readPose(vertexCount: vertexCount, from: &reader), endTime: endTime)
-            }
-            return Frame(boundsMinimum: minimum, boundsMaximum: maximum, poses: .sequence(poses))
-        }
-    }
-
-    private static func readPose(vertexCount: Int, from reader: inout BinaryReader) throws -> Pose {
-        let minimum = try reader.readPackedVertex()
-        let maximum = try reader.readPackedVertex()
-        let name = try reader.readFixedLengthString(byteCount: 16)
-        let vertices = try (0..<reader.validatedCount(vertexCount, recordSize: 4)).map { _ in
-            let vertex = try reader.readPackedVertex()
-            try reader.require(
-                vertex.normalIndex < PackedVertex.normalCount, "invalid alias normal index \(vertex.normalIndex)")
-            return vertex
-        }
-        return Pose(name: name, boundsMinimum: minimum, boundsMaximum: maximum, vertices: vertices)
+        return BSPBounds(minimum: minimum, maximum: maximum)
     }
 }

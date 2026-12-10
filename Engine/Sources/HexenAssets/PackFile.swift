@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Layout from id Software's WinQuake common.c (dpackheader_t, dpackfile_t).
+// Layout from Raven's HeXen II COMMON.C (dpackheader_t, dpackfile_t), as WinQuake's common.c.
 import Foundation
 import HexenFoundation
 
@@ -9,8 +9,10 @@ public struct PackFile: Sendable {
     static let pathFieldSize = 56
 
     public let name: String
-    /// Entry paths in directory order. Later duplicates of a path are ignored, as in WinQuake.
+    /// Entry paths in directory order. Later duplicates of a path are ignored, as `COM_FindFile` returns the first.
     public let paths: [String]
+    /// Directory entries, duplicates included (`numpackfiles`).
+    public let entryCount: Int
     private let data: Data
     private let entries: [String: Range<Data.Index>]
 
@@ -43,6 +45,7 @@ public struct PackFile: Sendable {
         }
         self.name = name
         self.data = data
+        self.entryCount = directoryLength / Self.directoryEntrySize
         self.paths = paths
         self.entries = entries
     }

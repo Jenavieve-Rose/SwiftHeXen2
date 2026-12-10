@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Traversals follow id Software's WinQuake model.c (Mod_PointInLeaf, Mod_DecompressVis),
-// world.c (SV_HullPointContents) and r_light.c (RecursiveLightPoint).
+// Traversals follow Raven's HeXen II MODEL.C (Mod_PointInLeaf, Mod_DecompressVis),
+// WORLD.C (SV_HullPointContents) and R_LIGHT.C (RecursiveLightPoint).
 import HexenFoundation
 
 /// The leaves potentially visible from one leaf: a bit per leaf, starting at leaf 1.
@@ -50,15 +50,14 @@ extension BSPMap {
     }
 
     /// What fills a point in one of a model's hulls. A point exactly on a plane goes to the front.
-    public func contents(at point: SIMD3<Float>, model modelIndex: Int = 0, hull: CollisionHull = .point) throws
+    public func contents(at point: SIMD3<Float>, model modelIndex: Int = 0, hull: ClipHull = .point) throws
         -> BSPContents
     {
         guard submodels.indices.contains(modelIndex) else {
             throw MalformedDataError(file: file, section: "models", offset: 0, reason: "unknown model \(modelIndex)")
         }
         let model = submodels[modelIndex]
-        switch hull {
-        case .point:
+        guard var child = model.clipRoot(of: hull) else {
             var child = model.pointHullRoot
             while true {
                 switch child {
@@ -69,16 +68,14 @@ extension BSPMap {
                     child = node.child(onBackSide: planes[node.planeIndex].signedDistance(to: point) < 0)
                 }
             }
-        case .player, .large:
-            var child = model.clipHullRoots[hull.rawValue - 1]
-            while true {
-                switch child {
-                case .contents(let contents):
-                    return contents
-                case .node(let index):
-                    let node = clipNodes[index]
-                    child = node.child(onBackSide: planes[node.planeIndex].signedDistance(to: point) < 0)
-                }
+        }
+        while true {
+            switch child {
+            case .contents(let contents):
+                return contents
+            case .node(let index), .wrappedNode(let index):
+                let node = clipNodes[index]
+                child = node.child(onBackSide: planes[node.planeIndex].signedDistance(to: point) < 0)
             }
         }
     }

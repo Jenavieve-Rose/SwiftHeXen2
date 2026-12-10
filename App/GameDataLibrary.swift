@@ -19,7 +19,7 @@ final class GameDataLibrary {
     static let environmentKey = "SWIFTHEXEN2_DATA"
 
     private(set) var status: Status = .notChosen
-    /// `id1` and the mission packs or mods beside it: the `-game` folders the launcher offers.
+    /// `data1` and the mission packs or mods beside it: the `-game` folders the launcher offers.
     private(set) var games: [String] = []
 
     init(environment: [String: String] = [:], remembered: URL? = nil) {
@@ -40,7 +40,7 @@ final class GameDataLibrary {
             let fileSystem = try GameFileSystem(directory: folder)
             // Loose files alone are legal for the engine, but not enough to start a game.
             guard !fileSystem.packs.isEmpty else {
-                status = .unusable(folder: folder, reason: "no pak0.pak was found in it or in its id1 folder")
+                status = .unusable(folder: folder, reason: "no pak0.pak was found in it or in its data1 folder")
                 games = []
                 return
             }
@@ -55,9 +55,8 @@ final class GameDataLibrary {
     /// The name the launcher shows for a game folder.
     static func title(of game: String) -> String {
         switch game {
-        case "id1": "Quake"
-        case "hipnotic": "Mission Pack 1 (hipnotic)"
-        case "rogue": "Mission Pack 2 (rogue)"
+        case GameFileSystem.baseGame: "HeXen II"
+        case "portals": "Portal of Praevus"
         default: game
         }
     }

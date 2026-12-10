@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Disk layout and loading follow id Software's WinQuake bspfile.h and model.c (Mod_LoadBrushModel).
+// Disk layout and loading follow Raven's HeXen II BSPFILE.H and MODEL.C (Mod_LoadBrushModel).
 import Foundation
 import HexenFoundation
 
@@ -39,7 +39,7 @@ public struct BSPMap: Sendable {
             case .markSurfaces: 2
             case .edges: 4
             case .surfaceEdges: 4
-            case .models: 64
+            case .models: 80
             }
         }
     }

@@ -3,7 +3,7 @@ import HexenMetalRenderer
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The launcher: the data folder, the game (Quake or a mission pack), the renderer, and Play.
+/// The launcher: the data folder, the game (HeXen II or its mission pack), the renderer, and Play.
 struct LaunchView: View {
     let library: GameDataLibrary
     @Bindable var settings: LaunchSettings
@@ -16,11 +16,11 @@ struct LaunchView: View {
                 Section {
                     Label {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Choose your Quake folder to play").font(.headline)
+                            Text("Choose your HeXen II folder to play").font(.headline)
                             Text(
                                 "SwiftHeXen2 comes without the game's data. Choose the folder of your own copy of "
-                                    + "Quake: the one that holds the id1 folder with pak0.pak, and pak1.pak for the "
-                                    + "full game. Copies from Steam, GOG or the original CD all work."
+                                    + "HeXen II: the one that holds the data1 folder with pak0.pak and pak1.pak, and "
+                                    + "the portals folder for the mission pack. Copies from Steam, GOG or the CD work."
                             )
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -39,7 +39,7 @@ struct LaunchView: View {
                     }
                 }
             } footer: {
-                Text("The folder that contains id1. It is only read, never changed.")
+                Text("The folder that contains data1. It is only read, never changed.")
                     .foregroundStyle(.secondary)
             }
             Section {
@@ -77,10 +77,10 @@ struct LaunchView: View {
             guard case .success(let folder) = result else { return }
             library.choose(folder)
             settings.folder = library.folder
-            if !library.games.contains(settings.game) { settings.game = "id1" }
+            if !library.games.contains(settings.game) { settings.game = "data1" }
         }
         .onAppear {
-            if !library.games.contains(settings.game) { settings.game = "id1" }
+            if !library.games.contains(settings.game) { settings.game = "data1" }
         }
     }
 

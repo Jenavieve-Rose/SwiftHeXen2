@@ -5,7 +5,7 @@ import HexenClient
 import HexenHost
 import Synchronization
 
-/// `netpeer --data <id1>`: a game in real time for `Reference/verify_network.py` (T9.5), talking the
+/// `netpeer --data <data1>`: a game in real time for `Reference/verify_network.py` (T9.5), talking the
 /// same line protocol as the C reference's `netpeer` mode. Console commands arrive on standard
 /// input, one a line; the console goes to standard output with an `@state <signon> <level>` line at
 /// every sign-on stage or level change. End of input shuts the game down.

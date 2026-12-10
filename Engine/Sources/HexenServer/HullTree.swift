@@ -46,14 +46,14 @@ struct HullNode: Sendable {
 /// Hull 0 is the map's rendering tree, where a box is a point; hulls 1 and 2 are the clip trees
 /// the map compiler built for player-sized and large boxes. A box hull stands in for any entity
 /// that is not a brush model.
-struct ClipHull: Sendable {
+struct HullTree: Sendable {
     let nodes: [HullNode]
     let root: ClipChild
     /// The box this hull was built for: a trace offsets its start and end by this minimum.
     let clipMinimum: SIMD3<Float>
 
     /// WinQuake's `box_hull`: six axial planes around a box, empty outside and solid inside.
-    static func box(minimum: SIMD3<Float>, maximum: SIMD3<Float>) -> ClipHull {
+    static func box(minimum: SIMD3<Float>, maximum: SIMD3<Float>) -> HullTree {
         let distances = [maximum.x, minimum.x, maximum.y, minimum.y, maximum.z, minimum.z]
         let nodes = (0..<6).map { index in
             let inner: ClipChild = index == 5 ? .contents(.solid) : .node(index + 1)
@@ -63,7 +63,7 @@ struct ClipHull: Sendable {
                 front: isMaximumPlane ? .contents(.empty) : inner,
                 back: isMaximumPlane ? inner : .contents(.empty))
         }
-        return ClipHull(nodes: nodes, root: .node(0), clipMinimum: .zero)
+        return HullTree(nodes: nodes, root: .node(0), clipMinimum: .zero)
     }
 
     /// `SV_HullPointContents`: what fills `point`, starting the walk at `start`.
@@ -73,7 +73,7 @@ struct ClipHull: Sendable {
             switch child {
             case .contents(let contents):
                 return contents
-            case .node(let index):
+            case .node(let index), .wrappedNode(let index):
                 let node = nodes[index]
                 child = node.child(onBackSide: node.plane.signedDistance(to: point) < 0)
             }
@@ -117,13 +117,13 @@ struct MapHulls: Sendable {
 
     /// The hull of one submodel for a box of `size`: a point under 3 units wide, the player hull up
     /// to 32, otherwise the large hull (`SV_HullForEntity`).
-    func hull(ofSubmodel index: Int, forBoxSize size: SIMD3<Float>) -> ClipHull {
+    func hull(ofSubmodel index: Int, forBoxSize size: SIMD3<Float>) -> HullTree {
         let roots = roots[index]
-        if size.x < 3 { return ClipHull(nodes: pointNodes, root: roots.point, clipMinimum: .zero) }
-        if size.x <= 32 { return ClipHull(nodes: clipNodes, root: roots.player, clipMinimum: Self.playerClipMinimum) }
-        return ClipHull(nodes: clipNodes, root: roots.large, clipMinimum: Self.largeClipMinimum)
+        if size.x < 3 { return HullTree(nodes: pointNodes, root: roots.point, clipMinimum: .zero) }
+        if size.x <= 32 { return HullTree(nodes: clipNodes, root: roots.player, clipMinimum: Self.playerClipMinimum) }
+        return HullTree(nodes: clipNodes, root: roots.large, clipMinimum: Self.largeClipMinimum)
     }
 
     /// The world's point hull, for `SV_PointContents`.
-    var worldPointHull: ClipHull { ClipHull(nodes: pointNodes, root: roots[0].point, clipMinimum: .zero) }
+    var worldPointHull: HullTree { HullTree(nodes: pointNodes, root: roots[0].point, clipMinimum: .zero) }
 }

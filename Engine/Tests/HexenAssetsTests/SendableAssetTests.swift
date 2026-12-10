@@ -2,7 +2,7 @@
 import HexenAssets
 import Testing
 
-@Suite("Asset values")
+@Suite("A2.3 Asset values")
 struct SendableAssetTests {
     private static func requireSendable(_ types: (any Sendable.Type)...) -> Int { types.count }
 
@@ -13,7 +13,10 @@ struct SendableAssetTests {
             GameFileSystem.self, PackFile.self, GameFile.self, GameAssets.self, Palette.self, Colormap.self,
             IndexedImage.self, WADArchive.self, WADLumpKind.self, SoundEffect.self, BSPMap.self, PlaneKind.self,
             BSPChild.self, ClipChild.self, PotentiallyVisibleSet.self, AliasModel.self, SpriteModel.self,
-            PackedVertex.self, AnimationSequence<PackedVertex>.self)
-        #expect(checked == 19)
+            PackedVertex.self, AnimationSequence<PackedVertex>.self, ClipHull.self, ModelFlags.self,
+            AliasModel.Format.self, SpriteModel.Blend.self, TintTable.self, InversePalette.self,
+            ClassColorTranslation.self, ConsoleFont.self, BigFontKerning.self, StringTable.self, ObjectiveList.self,
+            PuzzleNames.self, ProgramMapList.self, MusicSequence.self, DecodedAsset.self, BSPContents.self)
+        #expect(checked == 35)
     }
 }

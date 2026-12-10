@@ -9,7 +9,7 @@ import Testing
 @Suite("Launch settings")
 @MainActor
 struct LaunchSettingsTests {
-    @Test("Folder, game, renderer and full screen are remembered; a first launch picks id1 and software")
+    @Test("Folder, game, renderer and full screen are remembered; a first launch picks data1 and software")
     func remembers() throws {
         let suite = "SwiftHeXen2Tests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -17,18 +17,18 @@ struct LaunchSettingsTests {
 
         let first = LaunchSettings(defaults: defaults)
         #expect(first.folder == nil)
-        #expect(first.game == "id1")
+        #expect(first.game == "data1")
         #expect(first.renderer == .software)
         #expect(!first.startsFullScreen)
 
-        first.folder = URL(filePath: "/Games/Quake", directoryHint: .isDirectory)
-        first.game = "rogue"
+        first.folder = URL(filePath: "/Games/HeXen II", directoryHint: .isDirectory)
+        first.game = "portals"
         first.renderer = .metal
         first.startsFullScreen = true
 
         let second = LaunchSettings(defaults: defaults)
-        #expect(second.folder?.path == "/Games/Quake")
-        #expect(second.game == "rogue")
+        #expect(second.folder?.path == "/Games/HeXen II")
+        #expect(second.game == "portals")
         #expect(second.renderer == .metal)
         #expect(second.startsFullScreen)
     }

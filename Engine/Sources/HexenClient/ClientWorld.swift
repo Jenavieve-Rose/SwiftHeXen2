@@ -13,8 +13,8 @@ public enum ClientModel: Sendable {
     case alias(AliasModel)
     case sprite(SpriteModel)
 
-    var trailEffects: AliasModel.Effects {
-        if case .alias(let model) = self { return model.effects }
+    var trailEffects: ModelFlags {
+        if case .alias(let model) = self { return model.flags }
         return []
     }
 

@@ -27,7 +27,7 @@ public struct TraceResult: Sendable, Equatable {
     }
 }
 
-extension ClipHull {
+extension HullTree {
     /// `DIST_EPSILON`: a hit stops this far in front of the plane.
     static let surfaceEpsilon = 0.03125
 
@@ -43,7 +43,7 @@ extension ClipHull {
         _ child: ClipChild, startFraction: Float, endFraction: Float, _ start: SIMD3<Float>,
         _ end: SIMD3<Float>, _ result: inout TraceResult
     ) -> Bool {
-        guard case .node(let index) = child else {
+        guard let index = child.nodeIndex else {
             if case .contents(let contents) = child { Self.recordLeaf(contents, in: &result) }
             return true
         }

@@ -53,7 +53,7 @@ final class GameController {
         session.videoMenu = display.backend == .software ? .software : .metal
         audio = GameAudio(assets: assets)
         music = MusicPlayer(files: files)
-        let launchArguments = choice.game == "id1" ? [] : ["-game", choice.game]
+        let launchArguments = choice.game == GameFileSystem.baseGame ? [] : ["-game", choice.game]
         session.start(scripts: profile, launchArguments: launchArguments)
         // WinQuake plays the start-up demos here; SwiftHeXen2 opens the main menu instead.
         session.openMainMenu()

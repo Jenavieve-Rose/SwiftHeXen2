@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Disk structures from id Software's WinQuake bspfile.h.
+// Disk structures from Raven's HeXen II BSPFILE.H, which keeps WinQuake's bspfile.h but for MAX_MAP_HULLS.
 import HexenFoundation
 
 /// What fills a leaf or a clip-hull region. Raw values are the negative codes stored on disk.
@@ -37,16 +37,19 @@ public enum BSPChild: Sendable, Hashable {
 public enum ClipChild: Sendable, Hashable {
     case node(Int)
     case contents(BSPContents)
-}
+    /// A clip node past index 32,767, whose 16-bit child field wrapped to a negative number. Five retail maps
+    /// have more clip nodes than that, in hulls 4 and 5 and their brush models. WORLD.C reads the negative
+    /// number as contents no rule names (not solid, so a trace treats it as open water); the index here is
+    /// what the map compiler meant. Phase 6 decides which reading the server follows.
+    case wrappedNode(Int)
 
-/// The three collision hulls WinQuake's tools build for every brush model.
-public enum CollisionHull: Int, Sendable, CaseIterable {
-    /// A point. Traces use the rendering tree.
-    case point = 0
-    /// A player-sized box: 32 × 32 × 56 units.
-    case player = 1
-    /// A large monster box: 64 × 64 × 88 units.
-    case large = 2
+    /// The clip node this child leads to, reading a wrapped child by the index the map compiler meant.
+    public var nodeIndex: Int? {
+        switch self {
+        case .node(let index), .wrappedNode(let index): index
+        case .contents: nil
+        }
+    }
 }
 
 /// How a plane lines up with the axes. Axial planes let point tests read one coordinate instead of a dot product.
@@ -186,6 +189,13 @@ extension BSPMap {
 
         public var isSky: Bool { name.hasPrefix("sky") }
         public var isLiquid: Bool { name.hasPrefix("*") }
+        /// `*black…`: drawn tiled and black, not as turbulent liquid (`Mod_LoadFaces` in `MODEL.C`).
+        public var isBlack: Bool { name.hasPrefix("*BLACK") }
+        /// `*rtex078…`: translucent when `r_transwater` is set (`Mod_LoadFaces`, compared ignoring case).
+        public var isTranslucentWater: Bool { isLiquid && name.lowercased().hasPrefix("*rtex078") }
+        /// `*lowlight…`: translucent whatever `r_transwater` says, because of the precedence of the C condition
+        /// `r_transwater.value && (A) || (B)` in `Mod_LoadFaces`.
+        public var isAlwaysTranslucent: Bool { isLiquid && name.lowercased().hasPrefix("*lowlight") }
 
         public static func == (lhs: Texture, rhs: Texture) -> Bool {
             lhs.name == rhs.name && lhs.width == rhs.width && lhs.height == rhs.height
@@ -198,8 +208,14 @@ extension BSPMap {
         public let bounds: BSPBounds
         public let origin: SIMD3<Float>
         public let pointHullRoot: BSPChild
-        /// Roots of the player, large and unused fourth hulls, as stored in `headnode[1...3]`.
-        public let clipHullRoots: [3 of ClipChild]
+        /// Roots of clip hulls 1 to 7, as stored in `headnode[1...7]`. Hulls 1 to 5 are the ones `ClipHull`
+        /// names; 6 and 7 are stored by the compiler but never used.
+        public let clipHullRoots: [7 of ClipChild]
+
+        /// The root of a hull's tree: the rendering tree for the point hull, a clip tree otherwise.
+        public func clipRoot(of hull: ClipHull) -> ClipChild? {
+            hull == .point ? nil : clipHullRoots[hull.rawValue - 1]
+        }
         public let visibleLeafCount: Int
         public let faceRange: Range<Int>
 

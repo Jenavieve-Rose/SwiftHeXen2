@@ -4,61 +4,60 @@ import HexenAssets
 import HexenTestSupport
 import Testing
 
-@Suite(
-    "Retail game data", .tags(.retailData),
-    .disabled("Needs Phase 2: seeded from SwiftQuake, expects Quake retail data"))
+/// T2.8: every packed file of the retail game decodes with the decoder its name calls for.
+@Suite("T2.8 Retail game data", .tags(.retailData), .enabled(if: RetailData.isAvailable))
 struct RetailAssetTests {
+    /// How many unique packed paths of each extension the v1.11 `pak0` and `pak1` hold.
+    private static let expectedCounts = [
+        "bsp": 42, "mdl": 367, "spr": 50, "wav": 431, "lmp": 297, "mid": 16, "wad": 1,
+    ]
+
     private let assets: GameAssets
 
     init() throws {
-        assets = try GameAssets(directory: try #require(SeededQuakeData.directory))
+        assets = try GameAssets(directory: try #require(RetailData.directory))
     }
 
     private func paths(withExtension fileExtension: String) -> [String] {
-        assets.files.packedPaths.filter { $0.hasSuffix(".\(fileExtension)") }
+        assets.files.packedPaths.filter { ($0 as NSString).pathExtension.lowercased() == fileExtension }
     }
 
-    @Test("Every level decodes")
-    func levels() throws {
-        let levels = paths(withExtension: "bsp")
-        #expect(levels.count == 51)
-        for path in levels {
-            let file = try assets.files.file(path)
-            _ = try BSPMap(data: file.contents, file: path, source: file.source)
+    @Test("Each kind of file has the retail count")
+    func counts() {
+        for (fileExtension, count) in Self.expectedCounts {
+            #expect(paths(withExtension: fileExtension).count == count, "\(fileExtension)")
         }
     }
 
-    @Test("Every alias model and sprite decodes")
-    func models() throws {
-        let aliasModels = paths(withExtension: "mdl")
-        let sprites = paths(withExtension: "spr")
-        #expect(aliasModels.count == 79)
-        #expect(sprites.count == 3)
-        for path in aliasModels { _ = try assets.aliasModel(at: path) }
-        for path in sprites { _ = try assets.spriteModel(at: path) }
-    }
-
-    @Test("Every sound decodes")
-    func sounds() throws {
-        let sounds = paths(withExtension: "wav")
-        #expect(sounds.count == 225)
-        for path in sounds {
-            let sound = try assets.sound(at: path)
-            #expect(sound.sampleRate == 11025 || sound.sampleRate == 22050, "\(path)")
+    @Test("Every packed file decodes", arguments: ["bsp", "mdl", "spr", "wav", "lmp", "mid", "wad", "txt"])
+    func decodes(fileExtension: String) throws {
+        for path in paths(withExtension: fileExtension) {
+            let asset = try assets.decodeAsset(at: path)
+            if case .uninterpreted = asset, fileExtension != "txt" {
+                Issue.record("\(path) has no decoder")
+            }
+            if case .sound(let sound) = asset {
+                #expect(sound.sampleRate == 11025 || sound.sampleRate == 22050, "\(path)")
+            }
         }
     }
 
-    @Test("Every picture decodes")
-    func pictures() throws {
-        // Tables, not pictures: the palette, the colormap, the video mode list and the registered-version check.
-        let nonPictures = ["gfx/palette.lmp", "gfx/colormap.lmp", "gfx/vidmodes.lmp", "gfx/pop.lmp"]
-        let lumpPictures = paths(withExtension: "lmp").filter { !nonPictures.contains($0) }
-        #expect(lumpPictures.count == 53)
-        for path in lumpPictures { _ = try assets.picture(at: path) }
-
+    @Test("Every WAD picture decodes")
+    func wadPictures() throws {
         let wad = try assets.wad()
-        let wadPictures = wad.lumps.filter { $0.kind == .picture }
-        #expect(wadPictures.count == 162)
-        for lump in wadPictures { _ = try wad.picture(named: lump.name) }
+        let pictures = wad.lumps.filter { $0.kind == .picture }
+        #expect(!pictures.isEmpty)
+        for lump in pictures { _ = try wad.picture(named: lump.name) }
+    }
+
+    @Test("Every file of the mission pack decodes", .enabled(if: RetailData.hasMissionPack))
+    func missionPack() throws {
+        let directory = try #require(RetailData.directory)
+        let files = try GameFileSystem(directory: directory, game: "portals")
+        let portals = try GameAssets(files: files)
+        let packed = try #require(files.packs.first { $0.name.lowercased() == "pak3.pak" })
+        for path in packed.paths where !path.hasSuffix(".dat") && !path.hasSuffix(".cfg") {
+            _ = try portals.decodeAsset(at: path)
+        }
     }
 }

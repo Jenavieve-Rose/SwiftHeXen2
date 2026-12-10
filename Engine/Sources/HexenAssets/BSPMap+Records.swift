@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Record layouts from id Software's WinQuake bspfile.h (dplane_t, dnode_t, texinfo_t, dface_t,
+// Record layouts from Raven's HeXen II BSPFILE.H (eight head nodes per model) and WinQuake's bspfile.h (dplane_t, dnode_t, texinfo_t, dface_t,
 // dclipnode_t, dleaf_t, dmodel_t).
 import HexenFoundation
 
@@ -63,7 +63,7 @@ extension BSPMap {
         let bounds = BSPBounds(minimum: try reader.readVector3(), maximum: try reader.readVector3())
         let origin = try reader.readVector3()
         let pointHullRoot = BSPChild(rawValue: try reader.readInt(as: Int32.self))
-        let clipHullRoots = try [3 of ClipChild] { _ in try reader.readClipChild(as: Int32.self) }
+        let clipHullRoots = try [7 of ClipChild] { _ in try reader.readClipChild(as: Int32.self) }
         return Submodel(
             bounds: bounds,
             origin: origin,
@@ -104,9 +104,11 @@ extension BinaryReader {
     fileprivate mutating func readClipChild<Raw: FixedWidthInteger>(as raw: Raw.Type = Int16.self) throws -> ClipChild {
         let value = try readInt(as: Raw.self)
         if value >= 0 { return .node(value) }
-        guard let contents = BSPContents(rawValue: Int32(clamping: value)) else {
+        if let contents = BSPContents(rawValue: Int32(clamping: value)) { return .contents(contents) }
+        // dclipnode_t (bspfile.h) stores children as `short`; an index past 32,767 wraps below every contents value.
+        guard Raw.self == Int16.self else {
             throw error("invalid clip contents \(value)")
         }
-        return .contents(contents)
+        return .wrappedNode(value + 65_536)
     }
 }

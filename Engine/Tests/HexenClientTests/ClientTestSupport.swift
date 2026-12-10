@@ -21,6 +21,8 @@ final class ClientFixture {
         // A palette whose entries differ, so tints visibly change it.
         try Data((0..<768).map { UInt8($0 % 256) }).write(to: directory.appending(path: "gfx/palette.lmp"))
         try Data(count: 64 * 256).write(to: directory.appending(path: "gfx/colormap.lmp"))
+        // A registered game: HeXen II reads loose files in sub-folders only then (COMMON.C, COM_FindFile).
+        try RegisteredCheck.genuineFileContents.write(to: directory.appending(path: RegisteredCheck.path))
         for name in ["first", "second"] {
             try manager.copyItem(
                 at: Self.fixtures.appending(path: "room.bsp"), to: directory.appending(path: "maps/\(name).bsp"))

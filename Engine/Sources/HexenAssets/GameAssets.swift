@@ -36,6 +36,10 @@ public struct GameAssets: Sendable {
         try SoundEffect(data: files.file(path).contents, file: path)
     }
 
+    public func music(at path: String) throws -> MusicSequence {
+        try MusicSequence(data: files.file(path).contents, file: path)
+    }
+
     public func wad(at path: String = "gfx.wad") throws -> WADArchive {
         try WADArchive(data: files.file(path).contents, file: path)
     }
@@ -43,18 +47,47 @@ public struct GameAssets: Sendable {
     public func picture(at path: String) throws -> IndexedImage {
         try IndexedImage(data: files.file(path).contents, file: path)
     }
-}
 
-/// Lets console scripts such as `default.cfg` be read from the game's pack files.
-public struct PackedScripts: ScriptSource {
-    public let files: GameFileSystem
+    // MARK: Tables
 
-    public init(files: GameFileSystem) {
-        self.files = files
+    /// `gfx/tinttab.lmp` (particles and models) or `gfx/tinttab2.lmp` (surfaces and sprites).
+    public func tintTable(at path: String) throws -> TintTable {
+        try TintTable(data: files.file(path).contents, file: path)
     }
 
-    public func script(named name: String) -> String? {
-        guard let contents = try? files.file(name).contents else { return nil }
-        return String(decoding: contents.prefix { $0 != 0 }, as: UTF8.self)
+    public func classColorTranslation() throws -> ClassColorTranslation {
+        try ClassColorTranslation(data: files.file(ClassColorTranslation.path).contents)
+    }
+
+    public func consoleFont() throws -> ConsoleFont {
+        try ConsoleFont(data: files.file(ConsoleFont.path).contents)
+    }
+
+    public func bigFontKerning() throws -> BigFontKerning {
+        try BigFontKerning(data: files.file(BigFontKerning.path).contents)
+    }
+
+    public func inversePalette() throws -> InversePalette {
+        try InversePalette(data: files.file(InversePalette.path).contents)
+    }
+
+    // MARK: Text
+
+    public func stringTable() throws -> StringTable {
+        try StringTable(data: files.file(StringTable.path).contents)
+    }
+
+    public func objectiveList() throws -> ObjectiveList {
+        try ObjectiveList(data: files.file(ObjectiveList.path).contents)
+    }
+
+    public func puzzleNames() throws -> PuzzleNames {
+        PuzzleNames(data: try files.file(PuzzleNames.path).contents)
+    }
+
+    /// The map list, or an empty one when the game has none (the mission pack ships without it).
+    public func programMapList() throws -> ProgramMapList {
+        ProgramMapList(
+            data: files.contains(ProgramMapList.path) ? try files.file(ProgramMapList.path).contents : Data())
     }
 }

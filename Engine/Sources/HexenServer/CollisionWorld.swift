@@ -46,9 +46,9 @@ struct CollisionWorld: Sendable {
     /// coordinates into the hull's.
     func hull(
         of entity: EntityID, boxMinimum: SIMD3<Float>, boxMaximum: SIMD3<Float>, in store: EntityStore
-    ) throws(VirtualMachineError.Fault) -> (hull: ClipHull, offset: SIMD3<Float>) {
+    ) throws(VirtualMachineError.Fault) -> (hull: HullTree, offset: SIMD3<Float>) {
         guard store.solid(entity, fields) == .bsp else {
-            let hull = ClipHull.box(
+            let hull = HullTree.box(
                 minimum: store[entity, fields.minimum] - boxMaximum, maximum: store[entity, fields.maximum] - boxMinimum
             )
             return (hull, store[entity, fields.origin])

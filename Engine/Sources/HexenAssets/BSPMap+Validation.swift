@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Limits follow id Software's WinQuake model.c, which stops with Sys_Error on the same conditions.
+// Limits follow Raven's HeXen II MODEL.C, which stops with Sys_Error on the same conditions.
 import Foundation
 import HexenFoundation
 
 extension BSPMap {
-    /// WinQuake's software lightmap buffer holds 18 × 18 samples, so a face spans at most 256 texels.
+    /// The software lightmap buffer (`blocklights`, R_SURF.C) holds 18 × 18 samples: a face spans at most 256 texels.
     public static let maximumSurfaceExtent = 256
     /// Texture coordinates beyond 2²⁸ overflow the software rasterizer's 16.16 fixed point.
     static let maximumTextureCoordinate: Float = 268_435_456
@@ -76,8 +76,9 @@ extension BSPMap {
                     && model.faceRange.upperBound <= faces.count,
                 in: .models, record: index, "invalid model ranges")
             try require(isValid(model.pointHullRoot), in: .models, record: index, "invalid point hull root")
-            for hull in 0..<2 {
-                try require(isValid(model.clipHullRoots[hull]), in: .models, record: index, "invalid clip hull root")
+            for hull in ClipHull.allCases {
+                guard let root = model.clipRoot(of: hull) else { continue }
+                try require(isValid(root), in: .models, record: index, "invalid \(hull) hull root")
             }
         }
     }
@@ -100,9 +101,7 @@ extension BSPMap {
             }
         }
         try requireAcyclic(nodeCount: clipNodes.count, in: .clipNodes) { index in
-            [clipNodes[index].front, clipNodes[index].back].compactMap { child in
-                if case .node(let next) = child { next } else { nil }
-            }
+            [clipNodes[index].front, clipNodes[index].back].compactMap(\.nodeIndex)
         }
     }
 
@@ -155,10 +154,8 @@ extension BSPMap {
     }
 
     private func isValid(_ child: ClipChild) -> Bool {
-        switch child {
-        case .node(let index): clipNodes.indices.contains(index)
-        case .contents: true
-        }
+        guard let index = child.nodeIndex else { return true }
+        return clipNodes.indices.contains(index)
     }
 
     /// Depth-first search with three colours. A grey node reached again closes a cycle.

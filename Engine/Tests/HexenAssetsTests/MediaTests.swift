@@ -61,7 +61,7 @@ struct PictureTests {
     }
 }
 
-@Suite("Sound effects")
+@Suite("T2.3 Sound effects")
 struct SoundEffectTests {
     private static func chunk(_ name: String, _ contents: [UInt8]) -> [UInt8] {
         var builder = ByteBuilder()
@@ -138,5 +138,24 @@ struct SoundEffectTests {
     func loopPastEnd() {
         let file = Self.wave(Self.loopingChunks + Self.chunk("data", Self.pcm([1])))
         expectMalformed(file: "bad.wav") { try SoundEffect(data: file, file: "bad.wav") }
+    }
+
+    @Test("Files without a fmt or data chunk, or with a chunk past the end, are rejected")
+    func badChunks() {
+        let data = Self.chunk("data", Self.pcm(Self.samples))
+        var overlong = ByteBuilder()
+        overlong.append(signature: "data")
+        overlong.append(Int32(1_000))
+        overlong.append(bytes: Self.pcm([1, 2]))
+        let cases: [Data] = [
+            Self.wave(data),
+            Self.wave(Self.format(bitsPerSample: 16)),
+            Self.wave(Self.format(bitsPerSample: 16) + overlong.bytes),
+            Data("RIFX".utf8) + Self.wave(Self.format(bitsPerSample: 16) + data).dropFirst(4),
+            Data(),
+        ]
+        for file in cases {
+            expectMalformed(file: "bad.wav") { try SoundEffect(data: file, file: "bad.wav") }
+        }
     }
 }

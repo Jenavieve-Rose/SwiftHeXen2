@@ -10,48 +10,48 @@ import HexenVM
 
 /// One parsed `hexentool` invocation.
 enum ToolCommand {
-    /// `program --data <id1>`: the facts of the game's `progs.dat`.
+    /// `program --data <data1>`: the facts of the game's `progs.dat`.
     case program(data: URL)
-    /// `spawn --data <id1> [--game <folder>] --map <name> [--fields]`: the C reference's spawn trace for a map,
-    /// with `--game` naming a mission pack folder beside `id1`.
+    /// `spawn --data <data1> [--game <folder>] --map <name> [--fields]`: the C reference's spawn trace for a map,
+    /// with `--game` naming a mission pack folder beside `data1`.
     case spawn(data: URL, game: String?, map: String, includesFields: Bool)
-    /// `replay --data <id1> --demo <name> --frames 32,128,256 --out <dir> [--timedemo]`: plays a demo and writes
+    /// `replay --data <data1> --demo <name> --frames 32,128,256 --out <dir> [--timedemo]`: plays a demo and writes
     /// its opcode trace and client checkpoints for `Reference/verify_replay.py`.
     case replay(data: URL, options: ReplayCapture.Options)
     /// `render` with the same options: plays a demo through the software renderer and writes the view's stages
     /// and the finished screen at each checkpoint for `Reference/verify_software.py`.
     case render(data: URL, options: ReplayCapture.Options)
-    /// `encounter --data <id1>`: the C reference's local-play encounter on `e1m1`, as a table.
+    /// `encounter --data <data1>`: the C reference's local-play encounter on `e1m1`, as a table.
     case encounter(data: URL)
-    /// `campaign --data <id1> [--game <folder>] --map <name>`: the C reference's campaign checkpoint of a level.
+    /// `campaign --data <data1> [--game <folder>] --map <name>`: the C reference's campaign checkpoint of a level.
     case campaign(data: URL, game: String?, map: String)
-    /// `benchmark --data <id1> [--demo demo1] [--repeats 3]`: timedemo frame times in both renderers (10.3).
+    /// `benchmark --data <data1> [--demo demo1] [--repeats 3]`: timedemo frame times in both renderers (10.3).
     case benchmark(data: URL, demos: [String], repeats: Int)
-    /// `route --data <id1> --route <table> --out <folder>`: walks the route to `e1m2` and writes
+    /// `route --data <data1> --route <table> --out <folder>`: walks the route to `e1m2` and writes
     /// `route.tsv` and `contacts.tsv` for `Reference/verify_encounter.py`.
     case route(data: URL, route: URL, output: URL)
-    /// `mix --data <id1> --script <scene> --output <file>`: mixes a sound scene on `e1m1` into raw 16-bit
+    /// `mix --data <data1> --script <scene> --output <file>`: mixes a sound scene on `e1m1` into raw 16-bit
     /// stereo for `Reference/verify_mix.py`.
     case mix(data: URL, script: URL, output: URL)
-    /// `save --data <id1> --load <file.sav> --output <file.sav>`: loads a save and saves it again at once,
+    /// `save --data <data1> --load <file.sav> --output <file.sav>`: loads a save and saves it again at once,
     /// for `Reference/verify_save.py`.
     case save(data: URL, input: URL, output: URL)
-    /// `netpeer --data <id1>`: a game in real time driven over standard input, for
+    /// `netpeer --data <data1>`: a game in real time driven over standard input, for
     /// `Reference/verify_network.py`.
     case netpeer(data: URL)
 
     static let usage = """
-        usage: hexentool program --data <id1 folder>
-               hexentool spawn --data <id1 folder> [--game <folder>] --map <name> [--fields]
-               hexentool replay --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
-               hexentool render --data <id1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
-               hexentool encounter --data <id1 folder>
-               hexentool campaign --data <id1 folder> [--game <folder>] --map <name>
-               hexentool benchmark --data <id1 folder> [--demo demo1,demo2,demo3] [--repeats 3]
-               hexentool route --data <id1 folder> --route <route table> --out <folder>
-               hexentool mix --data <id1 folder> --script <scene> --output <file>
-               hexentool save --data <id1 folder> --load <file.sav> --output <file.sav>
-               hexentool netpeer --data <id1 folder>
+        usage: hexentool program --data <data1 folder>
+               hexentool spawn --data <data1 folder> [--game <folder>] --map <name> [--fields]
+               hexentool replay --data <data1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
+               hexentool render --data <data1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
+               hexentool encounter --data <data1 folder>
+               hexentool campaign --data <data1 folder> [--game <folder>] --map <name>
+               hexentool benchmark --data <data1 folder> [--demo demo1,demo2,demo3] [--repeats 3]
+               hexentool route --data <data1 folder> --route <route table> --out <folder>
+               hexentool mix --data <data1 folder> --script <scene> --output <file>
+               hexentool save --data <data1 folder> --load <file.sav> --output <file.sav>
+               hexentool netpeer --data <data1 folder>
 
         """
 

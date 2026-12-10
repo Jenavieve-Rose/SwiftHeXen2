@@ -17,20 +17,20 @@ extension EffectsSystem {
         case rocket, smoke, blood, wizardTracer, slightBlood, knightTracer, voreTrail
 
         /// The trail for a model's flags, in the order `CL_RelinkEntities` tests them.
-        init?(_ effects: AliasModel.Effects) {
+        init?(_ effects: ModelFlags) {
             if effects.contains(.bloodTrail) {
                 self = .blood
-            } else if effects.contains(.zombieTrail) {
+            } else if effects.contains(.smallBloodTrail) {
                 self = .slightBlood
-            } else if effects.contains(.wizardTrail) {
+            } else if effects.contains(.greenSplitTrail) {
                 self = .wizardTracer
-            } else if effects.contains(.knightTrail) {
+            } else if effects.contains(.orangeSplitTrail) {
                 self = .knightTracer
             } else if effects.contains(.rocketTrail) {
                 self = .rocket
             } else if effects.contains(.grenadeTrail) {
                 self = .smoke
-            } else if effects.contains(.vortTrail) {
+            } else if effects.contains(.purpleTrail) {
                 self = .voreTrail
             } else {
                 return nil

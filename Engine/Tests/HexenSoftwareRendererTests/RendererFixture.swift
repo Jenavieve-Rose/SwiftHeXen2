@@ -27,6 +27,8 @@ final class RendererFixture {
         try Data((0..<Self.colormapSize).map { UInt8(truncatingIfNeeded: $0) })
             .write(to: directory.appending(path: "gfx/colormap.lmp"))
         try Self.characterWAD.write(to: directory.appending(path: "gfx.wad"))
+        // A registered game: HeXen II reads loose files in sub-folders only then (COMMON.C, COM_FindFile).
+        try RegisteredCheck.genuineFileContents.write(to: directory.appending(path: RegisteredCheck.path))
         try manager.copyItem(
             at: Self.fixtures.appending(path: "room.bsp"), to: directory.appending(path: "maps/qrefroom.bsp"))
         try Self.roomDemo.write(to: directory.appending(path: "room.dem"))

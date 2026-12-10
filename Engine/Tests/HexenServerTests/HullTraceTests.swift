@@ -72,7 +72,7 @@ struct HullTraceTests {
 
     @Test("A box hull is solid inside and open outside")
     func boxHull() {
-        let box = ClipHull.box(minimum: SIMD3(-8, -8, -8), maximum: SIMD3(8, 8, 8))
+        let box = HullTree.box(minimum: SIMD3(-8, -8, -8), maximum: SIMD3(8, 8, 8))
         #expect(box.contents(at: .zero) == .solid)
         #expect(box.contents(at: SIMD3(9, 0, 0)) == .empty)
         #expect(box.contents(at: SIMD3(0, -9, 0)) == .empty)
@@ -92,7 +92,7 @@ struct HullTraceTests {
 
 /// Point queries need no entities, so tests reach them through the world's hulls directly.
 private struct CollisionWorldProbe {
-    let hull: ClipHull
+    let hull: HullTree
 
     init(map: BSPMap) {
         hull = MapHulls(map).worldPointHull
