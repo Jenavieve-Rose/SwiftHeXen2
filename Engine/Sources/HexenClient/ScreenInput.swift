@@ -37,6 +37,8 @@ public struct ScreenInput: Sendable, Equatable {
     public var menu: [MenuDrawing] = []
     /// `realtime`, which blinks the cursors.
     public var realTime: Double = 0
+    /// The Mac's frame counter (`scr_showfps`): frames per second, or nil when it is off.
+    public var framesPerSecond: Int?
 
     public init() {}
 }

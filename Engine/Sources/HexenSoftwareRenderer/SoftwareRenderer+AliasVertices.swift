@@ -32,7 +32,7 @@ extension SoftwareRenderer {
                 corners[corner].flags = coordinate.isOnSeam ? .onSeam : []
             }
             if setup.subdivides {
-                aliasState.rasterizer.drawCorners(corners, setup: setup, into: &framebuffer)
+                aliasState.rasterizer.drawCorners(corners, setup: setup, into: &bandDraws)
             }
             drawAliasTriangle(corners[0], corners[1], corners[2], facesFront: triangle.facesFront)
         }
@@ -84,10 +84,10 @@ extension SoftwareRenderer {
     func drawAliasTriangle(_ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, facesFront: Bool) {
         if aliasState.setup.subdivides {
             aliasState.rasterizer.drawSubdivided(
-                first, second, third, facesFront: facesFront, setup: aliasState.setup, into: &framebuffer)
+                first, second, third, facesFront: facesFront, setup: aliasState.setup, into: &bandDraws)
         } else {
             aliasState.rasterizer.drawSpans(
-                first, second, third, facesFront: facesFront, setup: aliasState.setup, into: &framebuffer)
+                first, second, third, facesFront: facesFront, setup: aliasState.setup, into: &bandDraws)
         }
     }
 

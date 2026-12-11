@@ -1,12 +1,46 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Keeping the surfaces under the scan position sorted front to back follows Raven's HeXen II R_EDGE.C
-// (R_LeadingEdge, R_TrailingEdge): WinQuake's, with translucent surfaces left out of the first pass.
+// Turning one row's active edges into spans follows Raven's HeXen II R_EDGE.C (R_GenerateSpans,
+// R_LeadingEdge, R_TrailingEdge, R_CleanupSpan): WinQuake's, with translucent surfaces left out of the first
+// pass.
 
-extension SoftwareRenderer {
+extension ScanState {
+    /// R_GenerateSpans: one row's edges, left to right, opening and closing surfaces. Notes in
+    /// `isTranslucentFoundOnRow` whether a translucent surface starts on the row.
+    mutating func generateSpans() {
+        isTranslucentFoundOnRow = false
+        let background = SurfaceSlot.background
+        surfaces[background].next = background
+        surfaces[background].previous = background
+        surfaces[background].lastU = edges[EdgeNode.head].u >> 20
+        var edge = edges[EdgeNode.head].next
+        while edge != EdgeNode.tail {
+            let trailing = edges[edge].trailingSurface
+            if trailing != 0 {
+                trailingEdge(surface: trailing, edge: edge)
+                if edges[edge].leadingSurface == 0 {
+                    edge = edges[edge].next
+                    continue
+                }
+            }
+            leadingEdge(edge)
+            edge = edges[edge].next
+        }
+        cleanupSpan()
+    }
+
+    /// Records a span on a surface (`span_p++`).
+    @inline(__always)
+    mutating func addSpan(to surface: Int, from start: Int32, to end: Int32) {
+        guard spanCount < ScanLimits.spanCapacity else { return }
+        spans[spanCount] = Span(u: start, v: currentRow, count: end &- start, next: surfaces[surface].spans)
+        surfaces[surface].spans = spanCount
+        spanCount += 1
+    }
+
     /// R_TrailingEdge: a surface ends here; if it was in front, its span closes and the next one's starts.
     /// HeXen II resets the count of a surface that does not close (an inverted span, or a translucent
     /// surface that never opened) to 0 rather than leaving it below zero.
-    func trailingEdge(surface: Int, edge: Int) {
+    private mutating func trailingEdge(surface: Int, edge: Int) {
         surfaces[surface].spanState -= 1
         guard surfaces[surface].spanState == 0 else {
             surfaces[surface].spanState = 0
@@ -26,11 +60,11 @@ extension SoftwareRenderer {
     /// R_LeadingEdge: a surface starts here; it is inserted by key, and if it lands in front the span of
     /// the surface it covers closes. A translucent surface is not inserted: the row is marked for the
     /// second pass (`FoundTrans`).
-    func leadingEdge(_ edge: Int) {
+    private mutating func leadingEdge(_ edge: Int) {
         let surface = edges[edge].leadingSurface
         guard surface != 0 else { return }
         guard !surfaces[surface].flags.contains(.translucent) else {
-            translucentPass.isFoundOnRow = true
+            isTranslucentFoundOnRow = true
             return
         }
         surfaces[surface].spanState += 1
@@ -66,7 +100,9 @@ extension SoftwareRenderer {
     // Brush entities in one leaf share a key, so their order comes from depth at the edge: in front if
     // nearer by more than 1%, or within 1% and getting nearer faster to the right.
     private func submodelSortsInFront(_ surface: Int, of other: Int, at edge: Int) -> Bool {
-        let column = Double(Float(edges[edge].u &- Self.fixed20Fraction)) * (1.0 / Double(Self.fixed20One))
+        let column =
+            Double(Float(edges[edge].u &- SoftwareRenderer.fixed20Fraction))
+            * (1.0 / Double(SoftwareRenderer.fixed20One))
         let newDepth = inverseDepth(of: surfaces[surface], column: column)
         let testDepth = inverseDepth(of: surfaces[other], column: column)
         if newDepth * 0.99 >= testDepth { return true }
@@ -78,5 +114,20 @@ extension SoftwareRenderer {
     private func inverseDepth(of surface: ScanSurface, column: Double) -> Double {
         Double(surface.inverseDepthOrigin + currentRowFloat * surface.inverseDepthStepV)
             + column * Double(surface.inverseDepthStepU)
+    }
+
+    /// R_CleanupSpan: closes the frontmost surface at the right edge and resets every surface's depth count.
+    private mutating func cleanupSpan() {
+        let background = SurfaceSlot.background
+        let front = surfaces[background].next
+        let right = (edges[EdgeNode.tail].u) >> 20
+        if right > surfaces[front].lastU, !surfaces[front].flags.contains(.translucent) {
+            addSpan(to: front, from: surfaces[front].lastU, to: right)
+        }
+        var surface = front
+        repeat {
+            surfaces[surface].spanState = 0
+            surface = surfaces[surface].next
+        } while surface != background
     }
 }

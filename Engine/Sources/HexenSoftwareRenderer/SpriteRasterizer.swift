@@ -7,7 +7,7 @@ import HexenAssets
 import HexenFoundation
 
 /// How texture coordinates and inverse depth vary across the screen for one sprite.
-struct SpriteGradients {
+struct SpriteGradients: Sendable {
     var sOverZStepU: Float
     var tOverZStepU: Float
     var sOverZStepV: Float
@@ -68,7 +68,7 @@ struct SpriteGradients {
 }
 
 /// One screen row of a sprite (`sspan_t`).
-struct SpriteSpan {
+struct SpriteSpan: Sendable {
     var u: Int32 = 0
     var v: Int32 = 0
     var count: Int32 = 0
@@ -82,9 +82,9 @@ struct SpriteRasterizer {
 
     /// D_DrawSprite: find the top and bottom corners, scan both edges into spans, then draw them, blended
     /// through `blendTable` (`mainTransTable`) for a `DRF_TRANSLUCENT` entity.
-    mutating func draw(
+    mutating func draw<Target: SpriteDrawTarget>(
         image: IndexedImage, points: [21 of SpriteScreenPoint], count: Int, gradients: SpriteGradients,
-        projection: ViewProjection, blendTable: [UInt8]?, into framebuffer: inout IndexedFramebuffer
+        projection: ViewProjection, blendTable: [UInt8]?, into framebuffer: inout Target
     ) {
         var top: Float = 999_999.9
         var bottom: Float = -999_999.9

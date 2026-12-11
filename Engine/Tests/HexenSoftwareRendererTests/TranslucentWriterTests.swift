@@ -56,23 +56,21 @@ struct TranslucentWriterTests {
                 u: triples[index].x, v: triples[index].y, count: triples[index].z,
                 next: index + 1 < triples.count ? index + 1 : nil)
         }
-        let background = Fixture.background
-        var target = TranslucentSpans.Target(
-            pixels: background.pixels, depth: background.depth, rowWidth: Fixture.width, table: Fixture.surfaceTable)
+        var screen = Fixture.background
         var visibility = TranslucentSpans.Visibility(width: Fixture.width)
-        if turbulent {
-            let time = Double(bitPattern: try input.read(UInt64.self))
-            TurbulentSpans.drawTranslucent(
-                spans: spans, first: 0, gradients: gradients, texture: texture.pixels, tables: TurbulenceTables(),
-                time: time, target: &target, visibility: &visibility)
-        } else {
-            TranslucentSpans.drawTextured(
-                spans: spans, first: 0, gradients: gradients, texture: texture.pixels, textureWidth: texture.width,
-                target: &target, visibility: &visibility)
+        let time = turbulent ? Double(bitPattern: try input.read(UInt64.self)) : 0
+        ScreenBand.whole(pixels: &screen.pixels, depth: &screen.depth, rowWidth: Fixture.width) { band in
+            var target = TranslucentSpans.Target(band: band, table: Fixture.surfaceTable)
+            if turbulent {
+                TurbulentSpans.drawTranslucent(
+                    spans: spans, first: 0, gradients: gradients, texture: texture.pixels, tables: TurbulenceTables(),
+                    time: time, target: &target, visibility: &visibility)
+            } else {
+                TranslucentSpans.drawTextured(
+                    spans: spans, first: 0, gradients: gradients, texture: texture.pixels, textureWidth: texture.width,
+                    target: &target, visibility: &visibility)
+            }
         }
-        var screen = background
-        screen.pixels = target.pixels
-        screen.depth = target.depth
         return screen
     }
 

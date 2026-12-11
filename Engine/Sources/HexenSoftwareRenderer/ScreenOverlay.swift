@@ -116,6 +116,14 @@ package struct ScreenOverlay: Sendable {
             if hud.showsObjectives { drawObjectivesPlaque(hud, into: &framebuffer) }
         }
         if let loading = hud.loading { drawLoading(loading, into: &framebuffer) }
+        if let rate = hud.screen.framesPerSecond { drawFrameRate(rate, into: &framebuffer) }
+    }
+
+    // `scr_showfps`, a Mac addition: the frame rate in the top right corner, over everything else.
+    private func drawFrameRate(_ rate: Int, into framebuffer: inout IndexedFramebuffer) {
+        let text = Array("\(rate) fps".utf8)
+        framebuffer.drawString(
+            text, x: framebuffer.canvasWidth - 8 * (text.count + 1), y: 8, sheet: pictures.characters)
     }
 
     /// `scr_drawloading`: the screen SCR_BeginLoadingPlaque drew (SB_Draw, Draw_FadeScreen, SCR_DrawLoading),

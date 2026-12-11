@@ -12,15 +12,10 @@ struct TranslucentPassState: Sendable {
     var rows: [Bool]
     /// How many rows met one (`TransCount`); with none the second pass is skipped.
     var rowCount = 0
-    /// Whether the row being scanned has met one (`FoundTrans`).
-    var isFoundOnRow = false
-    /// Which pixels of a translucent span are in front (`scanList`).
-    var visibility: TranslucentSpans.Visibility
 
     init(screenHeight: Int) {
         savedEdges = Array(repeating: ScanEdge(), count: ScanLimits.edgeCapacity + EdgeNode.firstEmitted)
         savedSurfaces = Array(repeating: ScanSurface(), count: ScanLimits.surfaceCapacity + SurfaceSlot.firstFace)
         rows = Array(repeating: false, count: screenHeight + 1)
-        visibility = TranslucentSpans.Visibility(width: ScreenGeometry.maximumWidth)
     }
 }

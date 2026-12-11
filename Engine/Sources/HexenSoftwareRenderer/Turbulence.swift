@@ -41,15 +41,12 @@ package enum TurbulentSpans {
 
     static func draw(
         spans: [Span], first: Int?, gradients: SpanGradients, texture: [UInt8], tables: TurbulenceTables,
-        time: Double, pixels: inout [UInt8], rowWidth: Int
+        time: Double, into band: ScreenBand
     ) {
         let phase = TurbulenceTables.phase(time: time)
         let coordinateMask = (Int32(TurbulenceTables.cycle) << 16) - 1
-        var current = first
-        while let index = current {
-            let span = spans[index]
-            current = span.next
-            var destination = rowWidth * Int(span.v) + Int(span.u)
+        SpanDrawing.forEachSpan(spans, from: first, in: band) { span, start in
+            var destination = start
             var walk = PerspectiveWalk(
                 u: span.u, v: span.v, count: span.count, gradients: gradients, step: step, stepShift: stepShift)
             repeat {
@@ -59,7 +56,7 @@ package enum TurbulentSpans {
                 var pixelsLeft = run.count
                 repeat {
                     let texel = rippledTexel(s: s, t: t, phase: phase, tables: tables)
-                    pixels[destination] = texture.indices.contains(texel) ? texture[texel] : 0
+                    band.pixels[destination] = texture.indices.contains(texel) ? texture[texel] : 0
                     destination += 1
                     s &+= run.sStep
                     t &+= run.tStep

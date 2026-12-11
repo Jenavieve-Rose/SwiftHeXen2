@@ -17,10 +17,7 @@ extension TranslucentSpans {
         spans: [Span], first: Int?, gradients: SpanGradients, texture: [UInt8], textureWidth: Int,
         target: inout Target, visibility: inout Visibility
     ) {
-        var current = first
-        while let index = current {
-            let span = spans[index]
-            current = span.next
+        SpanDrawing.forEachSpan(spans, from: first, in: target.band) { span, _ in
             findVisibility(of: span, gradients: gradients, target: target, into: &visibility)
             var walk = TextureWalk(texture: texture, width: textureWidth)
             var perspective = SegmentPerspective(span: span, gradients: gradients)

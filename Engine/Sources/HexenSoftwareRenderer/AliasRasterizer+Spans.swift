@@ -82,67 +82,39 @@ extension AliasRasterizer {
 
     /// D_PolysetDrawSpans8: each package's row from the left edge to the right edge, depth tested. A span of
     /// no pixels is skipped and one of exactly one pixel reads its package directly (`LExactlyOneLong`).
-    mutating func drawPackages(from start: Int, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer) {
+    mutating func drawPackages<Target: AliasDrawTarget>(
+        from start: Int, setup: AliasDrawSetup, into target: inout Target
+    ) {
         var index = start
-        let pixelCount = framebuffer.pixels.count
+        let pixelCount = target.pixelCount
         repeat {
             let package = packages[index]
             let count = spanCount &- package.count
             spanCount &+= stepper.step() ? countExtraStep : stepper.baseStep
             if count > 0, package.destination >= 0, package.destination + Int(count) <= pixelCount {
                 if count == 1 {
-                    drawSinglePixel(package, setup: setup, into: &framebuffer)
+                    // LExactlyOneLong: the depth is the high half of 1/z, compared as a signed 16-bit value.
+                    target.drawAliasPixel(
+                        .span, at: package.destination, depth: Int16(truncatingIfNeeded: package.depth >> 16),
+                        texel: Self.texel(package.texel, setup: setup), row: Int(package.light & 0xFF00), setup: setup)
                 } else {
-                    drawSpan(package, count: Int(count), setup: setup, into: &framebuffer)
+                    target.drawAliasSpan(run(package, count: Int(count)), setup: setup)
                 }
             }
             index += 1
         } while index < packages.count && packages[index].count != Self.endMarker
     }
 
-    // LExactlyOneLong: the depth is the high half of 1/z, compared as a signed 16-bit value.
-    private func drawSinglePixel(
-        _ package: AliasSpanPackage, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
-    ) {
-        let offset = package.destination
-        let depth = Int16(truncatingIfNeeded: package.depth >> 16)
-        guard depth >= framebuffer.depth[offset] else { return }
-        Self.plot(
-            .span, at: offset, depth: depth, texel: Self.texel(package.texel, setup: setup),
-            row: Int(package.light & 0xFF00), setup: setup, into: &framebuffer)
-    }
-
-    // LDrawLoop: three packed registers give results the portable C does not.
-    // - The t fraction rides in the high half of one register and the light in the low half, so the light wraps
-    //   at 16 bits and its carry adds 1 to the t fraction.
-    // - 1/z is rotated by 16 bits and stepped with an end-around carry: a carry out of the integer part adds 1
-    //   to the fraction. The depth test compares the low half, signed.
-    // - The s fraction sits in the high half; its carry and t's step the texel.
-    private func drawSpan(
-        _ package: AliasSpanPackage, count: Int, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
-    ) {
-        let tStep = (gradients.tFractionX & 0xFFFF_0000) | (UInt32(bitPattern: gradients.lightX) & 0xFFFF)
-        let depthStep = Self.rotated(UInt32(bitPattern: gradients.depthX))
-        var tAndLight = (UInt32(bitPattern: package.tFraction) << 16) | (UInt32(bitPattern: package.light) & 0xFFFF)
-        var sFraction = UInt32(bitPattern: package.sFraction) << 16
-        var depth = Self.rotated(UInt32(bitPattern: package.depth))
-        var texel = package.texel
-        let skinWidth = Int(setup.skinWidth)
-        for offset in package.destination..<(package.destination + count) {
-            let z = Int16(truncatingIfNeeded: depth)
-            if z >= framebuffer.depth[offset] {
-                Self.plot(
-                    .span, at: offset, depth: z, texel: Self.texel(texel, setup: setup), row: Int(tAndLight & 0xFF00),
-                    setup: setup, into: &framebuffer)
-            }
-            let (nextT, tCarries) = tAndLight.addingReportingOverflow(tStep)
-            tAndLight = nextT
-            let (nextDepth, depthCarries) = depth.addingReportingOverflow(depthStep)
-            depth = nextDepth &+ (depthCarries ? 1 : 0)
-            let (nextS, sCarries) = sFraction.addingReportingOverflow(gradients.sFractionX)
-            sFraction = nextS
-            texel += gradients.texelStepX + (tCarries ? skinWidth : 0) + (sCarries ? 1 : 0)
-        }
+    // A package's row with LDrawLoop's packed registers (AliasSpanRun.draw).
+    private func run(_ package: AliasSpanPackage, count: Int) -> AliasSpanRun {
+        AliasSpanRun(
+            destination: package.destination, count: count,
+            tAndLight: (UInt32(bitPattern: package.tFraction) << 16) | (UInt32(bitPattern: package.light) & 0xFFFF),
+            sFraction: UInt32(bitPattern: package.sFraction) << 16,
+            depth: Self.rotated(UInt32(bitPattern: package.depth)), texel: package.texel,
+            tStep: (gradients.tFractionX & 0xFFFF_0000) | (UInt32(bitPattern: gradients.lightX) & 0xFFFF),
+            depthStep: Self.rotated(UInt32(bitPattern: gradients.depthX)), sStep: gradients.sFractionX,
+            texelStep: gradients.texelStepX)
     }
 
     // `ror ebp,16`.

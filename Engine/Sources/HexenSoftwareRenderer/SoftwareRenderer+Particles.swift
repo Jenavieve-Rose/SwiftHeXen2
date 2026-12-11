@@ -10,8 +10,10 @@ extension SoftwareRenderer {
     static let particleNearClip: Float = 8
 
     /// R_DrawParticles: every particle, in the order the client keeps them, with rain as a streak of five
-    /// points and snow as up to five points around the flake.
+    /// points and snow as up to five points around the flake. Each square is recorded, then the row bands draw
+    /// them (BandDrawRecorder.swift).
     func drawParticles(_ particles: [Particle]) {
+        bandDraws.prepare(width: framebuffer.width, height: framebuffer.height)
         let axes = ParticleAxes(
             right: view.right * projection.xScaleShrink, up: view.up * projection.yScaleShrink,
             forward: view.forward)
@@ -20,6 +22,7 @@ extension SoftwareRenderer {
                 drawParticle(at: origin, color: particles[index].color, axes: axes)
             }
         }
+        drawRecordedRows()
     }
 
     // _D_DrawParticle: single precision throughout, a square that grows with nearness, tested and written
@@ -41,15 +44,9 @@ extension SoftwareRenderer {
         let colorBits = Int32(truncatingIfNeeded: color)
         let colorIndex = Int(colorBits & 0xFF)
         let isTranslucent = (colorBits >> 8) & 0xFF != 0
-        let table = aliasState.tints.models
-        for row in 0..<size {
-            let start = (v + row) * framebuffer.width + u
-            for offset in start..<(start + size) where framebuffer.depth[offset] <= depth {
-                framebuffer.depth[offset] = depth
-                framebuffer.pixels[offset] =
-                    isTranslucent ? table[colorIndex << 8 | Int(framebuffer.pixels[offset])] : UInt8(colorIndex)
-            }
-        }
+        bandDraws.drawParticle(
+            column: u, row: v, size: size, depth: depth, color: UInt8(colorIndex), isTranslucent: isTranslucent,
+            table: aliasState.tints.models)
     }
 
     // `shr` by the size shift (a logical shift, its count masked to 5 bits), raised to the minimum or else

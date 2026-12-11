@@ -6,8 +6,8 @@
 extension AliasRasterizer {
     /// D_PolysetDrawFinalVerts, HeXen II's three-vertex form: each corner of one triangle as a single pixel,
     /// before the triangle itself. Points on or past the right and bottom edges are left out.
-    func drawCorners(
-        _ corners: [3 of FinalVertex], setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
+    func drawCorners<Target: AliasDrawTarget>(
+        _ corners: [3 of FinalVertex], setup: AliasDrawSetup, into framebuffer: inout Target
     ) {
         for index in 0..<3 {
             let vertex = corners[index]
@@ -18,9 +18,9 @@ extension AliasRasterizer {
 
     /// D_PolysetDraw for one triangle: a facing test in floating point, the seam fix, then subdivision down to
     /// pixels, all shaded at the first corner's light (`d_pcolormap`).
-    func drawSubdivided(
+    func drawSubdivided<Target: AliasDrawTarget>(
         _ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, facesFront: Bool, setup: AliasDrawSetup,
-        into framebuffer: inout IndexedFramebuffer
+        into framebuffer: inout Target
     ) {
         let area =
             Float(first.y &- second.y) * Float(first.x &- third.x) - Float(first.y &- third.y)
@@ -39,9 +39,9 @@ extension AliasRasterizer {
     // D_PolysetRecursiveTriangle: split the first long edge found and draw its midpoint, until every edge
     // spans at most one pixel. Midpoints on trailing edges are left for the neighbouring triangle. The light is
     // never interpolated.
-    private static func subdivide(
+    private static func subdivide<Target: AliasDrawTarget>(
         _ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, row: Int, setup: AliasDrawSetup,
-        into framebuffer: inout IndexedFramebuffer
+        into framebuffer: inout Target
     ) {
         let (start, end, opposite): (FinalVertex, FinalVertex, FinalVertex)
         if isLong(first, second) {
@@ -74,16 +74,15 @@ extension AliasRasterizer {
 
     // One point: the depth's high half compared as a signed 16-bit value; s and t read unsigned (`shr`).
     @inline(__always)
-    private static func plotPoint(
-        _ vertex: FinalVertex, row: Int, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
+    private static func plotPoint<Target: AliasDrawTarget>(
+        _ vertex: FinalVertex, row: Int, setup: AliasDrawSetup, into framebuffer: inout Target
     ) {
-        let offset = Int(vertex.y) * framebuffer.width + Int(vertex.x)
-        guard vertex.x >= 0, vertex.y >= 0, offset < framebuffer.pixels.count else { return }
+        let offset = Int(vertex.y) * framebuffer.rowWidth + Int(vertex.x)
+        guard vertex.x >= 0, vertex.y >= 0, offset < framebuffer.pixelCount else { return }
         let depth = Int16(truncatingIfNeeded: UInt32(bitPattern: vertex.depth) >> 16)
-        guard depth >= framebuffer.depth[offset] else { return }
         let skinRow = Int(UInt32(bitPattern: vertex.t) >> 16)
         let column = Int(UInt32(bitPattern: vertex.s) >> 16)
         let texel = texel(skinRow * Int(setup.skinWidth) + column, setup: setup)
-        plot(.point, at: offset, depth: depth, texel: texel, row: row, setup: setup, into: &framebuffer)
+        framebuffer.drawAliasPixel(.point, at: offset, depth: depth, texel: texel, row: row, setup: setup)
     }
 }

@@ -16,7 +16,7 @@ extension LocalGame {
     static let forwardedCommands = ["kill", "god", "notarget", "noclip", "fly", "pause", "say", "say_team", "give"]
     static let gameCommands = [
         "map", "changelevel", "changelevel2", "restart", "playerclass", "save", "load", "disconnect", "maxplayers",
-        "sizeup", "sizedown", "startdemos", "playdemo",
+        "sizeup", "sizedown", "startdemos", "playdemo", "timedemo",
         "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift", "connect", "listen",
         "port", "slist", "status", "create",
     ]
@@ -51,6 +51,7 @@ extension LocalGame {
             return status()
         case "startdemos": break  // The start-up demo loop is not played; the main menu opens instead.
         case "playdemo": return playDemo(command)
+        case "timedemo": return playDemo(command, isTimedemo: true)
         case "stopdemo": stopDemo()
         case "load": return load(command, variables: &context.variables)
         case "create": return create(command, variables: context.variables)

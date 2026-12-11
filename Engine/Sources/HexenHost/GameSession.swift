@@ -17,6 +17,8 @@ import HexenVM
 public struct GameSession: Sendable {
     public private(set) var host: GameHost
     var game: LocalGame
+    /// The frame rate the app measured, drawn in the screen's top right corner while `scr_showfps` is on.
+    public var framesPerSecond: Int?
     /// How much of the game's console output has been passed to the client's console.
     private var consoleOutputShown = 0
 
@@ -98,6 +100,7 @@ public struct GameSession: Sendable {
     @discardableResult
     public mutating func advance(by delta: Float) -> HostFrame? {
         game.client.viewSize = viewSize
+        host.isTimedemo = game.timedemo != nil
         let frame = host.advance(by: delta, running: &game)
         if host.takeMissionPackIntroRequest() { game.client.showMissionPackIntro() }
         if game.takeMenuToggleRequest() { host.toggleMenu(context: game.menuContext) }
@@ -186,8 +189,13 @@ public struct GameSession: Sendable {
     }
 
     private func screenInput(consoleHeight: Float) -> ScreenInput {
-        host.screenInput(consoleIsDown: consoleHeight > 0, isConsoleForcedUp: !game.client.isSignedOn)
+        var input = host.screenInput(consoleIsDown: consoleHeight > 0, isConsoleForcedUp: !game.client.isSignedOn)
+        input.framesPerSecond = framesPerSecond
+        return input
     }
+
+    /// Whether a `timedemo` is playing, so the app can run frames as fast as they come.
+    public var isTimedemoPlaying: Bool { game.timedemo != nil }
 
     /// The console text printed since the last call: the host's and the server's.
     public mutating func takeConsoleOutput() -> String {

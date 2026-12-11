@@ -94,23 +94,20 @@ package struct SkyLayer: Sendable {
 
     /// D_DrawSkyScans8.
     func drawSpans(
-        spans: [Span], first: Int?, view: ViewOrientation, projection: ViewProjection, pixels: inout [UInt8],
-        rowWidth: Int
+        spans: [Span], first: Int?, view: ViewOrientation, projection: ViewProjection, into band: ScreenBand
     ) {
-        var current = first
-        while let index = current {
-            let span = spans[index]
-            current = span.next
-            drawSpan(span, view: view, projection: projection, pixels: &pixels, rowWidth: rowWidth)
+        SpanDrawing.forEachSpan(spans, from: first, in: band) { span, start in
+            drawSpan(span, start: start, view: view, projection: projection, pixels: band.pixels)
         }
     }
 
     // One span in runs of 32 pixels, each run's end found by a perspective divide.
     private func drawSpan(
-        _ span: Span, view: ViewOrientation, projection: ViewProjection, pixels: inout [UInt8], rowWidth: Int
+        _ span: Span, start: Int, view: ViewOrientation, projection: ViewProjection,
+        pixels: UnsafeMutableBufferPointer<UInt8>
     ) {
         let coordinateMask: Int32 = 0x007F_0000
-        var destination = rowWidth * Int(span.v) + Int(span.u)
+        var destination = start
         var count = span.count
         var u = span.u
         var (s, t) = textureCoordinates(u: u, v: span.v, view: view, projection: projection)

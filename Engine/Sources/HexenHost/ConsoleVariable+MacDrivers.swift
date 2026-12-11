@@ -46,6 +46,8 @@ extension ConsoleVariable {
     /// WinQuake's crosshair offset from the view's centre; HeXen II dropped it.
     public static let crosshairOffsetX = ConsoleVariable("cl_crossx", defaultValue: "0")
     public static let crosshairOffsetY = ConsoleVariable("cl_crossy", defaultValue: "0")
+    /// The frame rate in the screen's top right corner: 1 on, 0 off.
+    public static let showFrameRate = ConsoleVariable("scr_showfps", defaultValue: "0", isArchived: true)
 
     /// What the Mac drivers register after the engine's catalogue, in this order.
     public static let macDriverVariables: [ConsoleVariable] = [
@@ -53,6 +55,6 @@ extension ConsoleVariable {
         configuredHeight, stretchByTwo, windowedMouse, frameDelay, integerScale, fullScreen, fillWindow,
         renderResolution, hudStyle, hudScale, statusBarOpacity, softwareHUDScale, spatialSound, drawableWidth,
         drawableHeight,
-        crosshairOffsetX, crosshairOffsetY,
+        crosshairOffsetX, crosshairOffsetY, showFrameRate,
     ]
 }

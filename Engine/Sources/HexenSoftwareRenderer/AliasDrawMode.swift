@@ -43,7 +43,7 @@ package enum AliasDrawMode: Sendable {
 
 /// Where a pixel comes from. The holey and transparent copies write depth at different moments on the two
 /// paths: before the colour 0 test for a single point, after it in the span loop.
-enum AliasPlotPath {
+enum AliasPlotPath: Sendable {
     case point
     case span
 }
@@ -52,30 +52,30 @@ extension AliasRasterizer {
     /// d_polysa.c's plot: the mode's pixel rule once the depth test has passed. `row` is the colormap offset of
     /// the pixel's light; the special mode reads no light.
     @inline(__always)
-    static func plot(
+    static func plot<Pixels: ScreenPixels>(
         _ path: AliasPlotPath, at offset: Int, depth: Int16, texel: UInt8, row: Int, setup: AliasDrawSetup,
-        into framebuffer: inout IndexedFramebuffer
+        into framebuffer: inout Pixels
     ) {
         switch setup.mode {
         case .opaque:
-            framebuffer.depth[offset] = depth
-            framebuffer.pixels[offset] = lit(texel, row: row, setup: setup)
+            framebuffer[depth: offset] = depth
+            framebuffer[pixel: offset] = lit(texel, row: row, setup: setup)
         case .translucent:
             guard texel != 0 else { return }
             let shaded = Int(lit(texel, row: row, setup: setup))
-            framebuffer.pixels[offset] = setup.tints.surfaces[(shaded << 8) + Int(framebuffer.pixels[offset])]
+            framebuffer[pixel: offset] = setup.tints.surfaces[(shaded << 8) + Int(framebuffer[pixel: offset])]
         case .transparent, .holey:
-            if path == .point { framebuffer.depth[offset] = depth }
+            if path == .point { framebuffer[depth: offset] = depth }
             guard texel != 0 else { return }
-            if path == .span { framebuffer.depth[offset] = depth }
+            if path == .span { framebuffer[depth: offset] = depth }
             var color = lit(texel, row: row, setup: setup)
             if setup.mode == .transparent && texel & 1 != 0 {
-                color = setup.tints.surfaces[(Int(color) << 8) + Int(framebuffer.pixels[offset])]
+                color = setup.tints.surfaces[(Int(color) << 8) + Int(framebuffer[pixel: offset])]
             }
-            framebuffer.pixels[offset] = color
+            framebuffer[pixel: offset] = color
         case .specialTranslucent:
             guard texel != 0 else { return }
-            framebuffer.pixels[offset] = setup.tints.models[(Int(texel) << 8) + Int(framebuffer.pixels[offset])]
+            framebuffer[pixel: offset] = setup.tints.models[(Int(texel) << 8) + Int(framebuffer[pixel: offset])]
         }
     }
 

@@ -25,6 +25,18 @@ extension SoftwareRenderer {
                 }
             }
         }
+        drawRecordedRows()
+    }
+
+    /// Draws the model rows and points recorded since the last call, each band of rows on its own core, in
+    /// the order they were made. Called before anything else draws over the models.
+    func drawRecordedRows() {
+        guard !bandDraws.isEmpty else { return }
+        do {
+            let draws = bandDraws
+            framebuffer.withBands(draws.bands) { index, band in draws.draw(band: index, into: band) }
+        }
+        bandDraws.removeAll()
     }
 
     /// R_PrepareAlias: the bounding-box test, then the light halfway up the model's box.
@@ -46,6 +58,7 @@ extension SoftwareRenderer {
             lightLevel: lightLevel(at: weapon.origin), origin: weapon.origin, lights: lights, time: time,
             isViewModel: true)
         drawAliasModel(alias, pose: weapon, lighting: lighting, acceptance: [], isViewModel: true)
+        drawRecordedRows()
     }
 
     /// The lighting R_PrepareAlias and R_DrawViewModel give a model: the light below it, at least 24 for the

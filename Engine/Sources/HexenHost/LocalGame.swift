@@ -53,6 +53,8 @@ struct LocalGame: HostFrameRunner, Sendable {
     let hasMissionPack: Bool
     /// The demo being played (`cls.demoplayback`), such as the mission pack's introduction.
     var demo: DemoPlayer?
+    /// The frames and wall time of a `timedemo` (`cls.timedemo`, `td_startframe`, `td_starttime`), or nil.
+    var timedemo: TimedemoCount?
     /// The introduction ended, so the main menu comes up (`M_ToggleMenu_f` in CL_StopPlayback).
     var togglesMenu = false
 

@@ -23,6 +23,18 @@ extension SoftwareRenderer {
     func cachedSurface(_ face: FaceReference, mipLevel: Int, entityFrame: Int, lighting: SurfaceLighting)
         -> CachedSurface?
     {
+        switch surfaceLookup(face, mipLevel: mipLevel, entityFrame: entityFrame, lighting: lighting) {
+        case .cached(let cached): cached
+        case .build(let build): store(build, pixels: build.pixels())
+        case nil: nil
+        }
+    }
+
+    /// D_CacheSurface's test: the cached surface when nothing about it has changed, or else what building it
+    /// takes, with the light map already made. The pixels can then be built on any thread (`SurfaceBuild`).
+    func surfaceLookup(_ face: FaceReference, mipLevel: Int, entityFrame: Int, lighting: SurfaceLighting)
+        -> SurfaceLookup?
+    {
         guard let brush = world?.brushes[face.brush] else { return nil }
         let surface = brush.tables.surfaces[face.surface]
         let textureIndex = brush.tables.animatedTexture(surface.textureIndex, time: time, entityFrame: entityFrame)
@@ -34,20 +46,26 @@ extension SoftwareRenderer {
                 key, textureIndex: textureIndex, lightAdjust: adjust, absoluteLight: lighting.absoluteLight,
                 frame: frameCount)
         {
-            return cached
+            return .cached(cached)
         }
         let lightWidth = Int(surface.extents.x >> 4) + 1
         let lights = buildLightMap(
             surface, face: face, map: brush.map, adjust: adjust, includesDynamic: isLitNow, lighting: lighting)
         let size = SIMD2(Int(surface.extents.x) >> mipLevel, Int(surface.extents.y) >> mipLevel)
-        let pixels = SurfaceBuilder.build(
-            texture: brush.tables.textures[textureIndex], mipLevel: mipLevel, textureMinimum: surface.textureMinimum,
-            size: size, lightWidth: lightWidth, lights: lights, colormap: colormap)
+        return .build(
+            SurfaceBuild(
+                key: key, textureIndex: textureIndex, lightAdjust: adjust, absoluteLight: lighting.absoluteLight,
+                hasDynamicLight: isLitNow, texture: brush.tables.textures[textureIndex], mipLevel: mipLevel,
+                textureMinimum: surface.textureMinimum, size: size, lightWidth: lightWidth, lights: lights,
+                colormap: colormap))
+    }
+
+    /// Puts a built surface in the cache (the end of D_CacheSurface) and returns it.
+    func store(_ build: SurfaceBuild, pixels: [UInt8]) -> CachedSurface {
         let built = CachedSurface(
-            textureIndex: textureIndex, lightAdjust: adjust, absoluteLight: lighting.absoluteLight,
-            hasDynamicLight: isLitNow, width: size.x,
-            pixels: pixels, lastUsedFrame: frameCount)
-        surfaceCache.store(built, for: key)
+            textureIndex: build.textureIndex, lightAdjust: build.lightAdjust, absoluteLight: build.absoluteLight,
+            hasDynamicLight: build.hasDynamicLight, width: build.size.x, pixels: pixels, lastUsedFrame: frameCount)
+        surfaceCache.store(built, for: build.key)
         return built
     }
 

@@ -23,16 +23,16 @@ enum TranslucentSpans {
         func isVisible(_ index: Int32, of count: Int32) -> Bool { flags[Int(count - 1 - index)] == 1 }
     }
 
-    /// The destination of a blend and the table it blends through.
+    /// The destination of a blend, the rows of it this task may write, and the table it blends through.
     struct Target {
-        var pixels: [UInt8]
-        var depth: [Int16]
-        let rowWidth: Int
+        let band: ScreenBand
         let table: [UInt8]
 
+        var rowWidth: Int { band.rowWidth }
+
         @inline(__always)
-        mutating func blend(_ texel: UInt8, at offset: Int) {
-            pixels[offset] = table[Int(texel) << 8 | Int(pixels[offset])]
+        func blend(_ texel: UInt8, at offset: Int) {
+            band.pixels[offset] = table[Int(texel) << 8 | Int(band.pixels[offset])]
         }
     }
 
@@ -59,14 +59,14 @@ enum TranslucentSpans {
         var offset = target.rowWidth * Int(span.v) + Int(span.u)
         var count = Int(span.count)
         if isPositiveZero {
-            let isVisible = target.depth[offset] <= Int16(truncatingIfNeeded: fixed >> 16)
+            let isVisible = target.band.depth[offset] <= Int16(truncatingIfNeeded: fixed >> 16)
             visibility.flags[count - 1] = isVisible ? 1 : 0
             fixed &-= step
             offset += 1
             count -= 1
         }
         while count > 0 {
-            let isVisible = target.depth[offset] <= Int16(truncatingIfNeeded: fixed >> 16)
+            let isVisible = target.band.depth[offset] <= Int16(truncatingIfNeeded: fixed >> 16)
             visibility.flags[count - 1] = isVisible ? 1 : 0
             if !isVisible { visibility.hiddenCount += 1 }
             fixed &+= step
@@ -94,14 +94,11 @@ extension TurbulentSpans {
     ) {
         let phase = TurbulenceTables.phase(time: time)
         let coordinateMask = (Int32(TurbulenceTables.cycle) << 16) - 1
-        var current = first
-        while let index = current {
-            let span = spans[index]
-            current = span.next
+        SpanDrawing.forEachSpan(spans, from: first, in: target.band) { span, start in
             TranslucentSpans.findVisibility(of: span, gradients: gradients, target: target, into: &visibility)
-            guard visibility.hiddenCount != span.count else { continue }
+            guard visibility.hiddenCount != span.count else { return }
             let testsEachPixel = visibility.hiddenCount != 0
-            var destination = target.rowWidth * Int(span.v) + Int(span.u)
+            var destination = start
             var walk = PerspectiveWalk(
                 u: span.u, v: span.v, count: span.count, gradients: gradients, step: step, stepShift: stepShift)
             var pixel: Int32 = 0

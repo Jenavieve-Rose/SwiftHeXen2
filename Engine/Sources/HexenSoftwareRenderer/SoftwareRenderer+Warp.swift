@@ -38,11 +38,17 @@ extension SoftwareRenderer {
         let phase = TurbulenceTables.phase(time: time)
         let ripple = turbulence.screen
         warpSource.replaceSubrange(warpSource.indices, with: framebuffer.pixels)
-        for v in 0..<rect.height {
-            let destination = (rect.y + v) * rowWidth + rect.x
-            let columnBase = ripple[phase + v]
-            for u in 0..<rect.width {
-                framebuffer.pixels[destination + u] = warpSource[rows[v + ripple[phase + u]] + columns[columnBase + u]]
+        // Each band writes only its own rows and reads the copy, so the bands cannot disturb one another.
+        let source = warpSource
+        let bands = IndexedFramebuffer.bands(for: rect.y..<(rect.y + rect.height))
+        framebuffer.withBands(bands) { _, band in
+            for row in band.rows {
+                let v = Int(row) - rect.y
+                let destination = Int(row) * rowWidth + rect.x
+                let columnBase = ripple[phase + v]
+                for u in 0..<rect.width {
+                    band.pixels[destination + u] = source[rows[v + ripple[phase + u]] + columns[columnBase + u]]
+                }
             }
         }
     }

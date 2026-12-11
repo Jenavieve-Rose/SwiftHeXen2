@@ -25,8 +25,9 @@ enum ToolCommand {
     /// `campaign --data <data1> [--game <folder>] --map <name> [--class 1] [--frames 200]`: the C reference's
     /// campaign checkpoint of a level, for `Reference/verify_campaign.py`.
     case campaign(data: URL, game: String?, map: String, playerClass: Int, frames: Int)
-    /// `benchmark --data <data1> [--demo demo1] [--repeats 3]`: timedemo frame times in both renderers (10.3).
-    case benchmark(data: URL, demos: [String], repeats: Int)
+    /// `benchmark --data <data1> [--demo demo1] [--repeats 3] [--sizes 320x200,...]`: timedemo frame times in
+    /// both renderers (10.3), or in the software renderer alone at the sizes given.
+    case benchmark(data: URL, demos: [String], repeats: Int, sizes: [(Int, Int)]?)
     /// `play --data <data1> [--game <folder>] --steps <file> --out <folder>`: the C reference's `play` capture:
     /// plays the steps (route tables are read beside them) and writes `play.tsv` and `contacts.tsv` for
     /// `Reference/verify_play.py`; `--game portals` plays the mission pack.
@@ -52,7 +53,7 @@ enum ToolCommand {
                hexentool replay --data <data1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
                hexentool render --data <data1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
                hexentool campaign --data <data1 folder> [--game <folder>] --map <name> [--class 1] [--frames 200]
-               hexentool benchmark --data <data1 folder> [--demo demo1,demo2,demo3] [--repeats 3]
+               hexentool benchmark --data <data1 folder> [--demo demo1,demo2,demo3] [--repeats 3] [--sizes 640x480,...]
                hexentool play --data <data1 folder> [--game <folder>] --steps <play steps> --out <folder>
                hexentool mix --data <data1 folder> --script <scene> --output <file>
                hexentool save --data <data1 folder> --steps <play steps> --saves <folder> --out <folder> [--clock <seconds>]
@@ -98,7 +99,14 @@ enum ToolCommand {
             return .render(data: directory, options: try replayOptions(options, flags: flags))
         case "benchmark":
             let demos = (options["--demo"] ?? "demo1,demo2,demo3").split(separator: ",").map(String.init)
-            return .benchmark(data: directory, demos: demos, repeats: max(1, Int(options["--repeats"] ?? "3") ?? 3))
+            let sizes = options["--sizes"].map { list in
+                list.split(separator: ",").compactMap { size -> (Int, Int)? in
+                    let parts = size.split(separator: "x").compactMap { Int($0) }
+                    return parts.count == 2 ? (parts[0], parts[1]) : nil
+                }
+            }
+            return .benchmark(
+                data: directory, demos: demos, repeats: max(1, Int(options["--repeats"] ?? "3") ?? 3), sizes: sizes)
         case "campaign":
             return try campaignCommand(data: directory, options: options)
         case "play":
@@ -150,8 +158,8 @@ enum ToolCommand {
             return Array(try ReplayCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
         case .render(let data, let options):
             return Array(try RenderCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
-        case .benchmark(let data, let demos, let repeats):
-            return Array(try Self.benchmarkTable(data: data, demos: demos, repeats: repeats).utf8)
+        case .benchmark(let data, let demos, let repeats, let sizes):
+            return Array(try Self.benchmarkTable(data: data, demos: demos, repeats: repeats, sizes: sizes).utf8)
         case .campaign(let data, let game, let map, let playerClass, let frames):
             let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
             let row = try ScriptedPlay.campaign(assets: assets, map: map, playerClass: playerClass, frames: frames)
@@ -181,12 +189,14 @@ enum ToolCommand {
     }
 
     /// Every demo's timedemo frame times in each benchmark configuration, as one table.
-    private static func benchmarkTable(data: URL, demos: [String], repeats: Int) throws -> String {
+    private static func benchmarkTable(
+        data: URL, demos: [String], repeats: Int, sizes: [(Int, Int)]?
+    ) throws -> String {
         let assets = try GameAssets(directory: data)
         return try MainActor.assumeIsolated {
             var table = Benchmark.header
             for demo in demos {
-                for configuration in Self.benchmarkConfigurations(demo: demo, repeats: repeats) {
+                for configuration in Self.benchmarkConfigurations(demo: demo, repeats: repeats, softwareSizes: sizes) {
                     table += try Benchmark(configuration: configuration).run(assets: assets)
                 }
             }
@@ -276,8 +286,11 @@ enum ToolCommand {
 
     /// The software renderer at WinQuake's 320 by 200 and its largest modes, and Metal in a 1080p window and a
     /// 14-inch Retina window, at classic and native resolution.
-    static func benchmarkConfigurations(demo: String, repeats: Int) -> [Benchmark.Configuration] {
-        let software = [(320, 200), (640, 480), (1280, 1024)].map { width, height in
+    /// With `softwareSizes`, the software renderer at those sizes only.
+    static func benchmarkConfigurations(
+        demo: String, repeats: Int, softwareSizes: [(Int, Int)]? = nil
+    ) -> [Benchmark.Configuration] {
+        let software = (softwareSizes ?? [(320, 200), (640, 480), (1280, 1024)]).map { width, height in
             Benchmark.Configuration(
                 demo: demo, backend: .software, screen: ScreenGeometry(width: width, height: height),
                 targetWidth: width * 2, targetHeight: height * 2, resolution: .classic, repeats: repeats)
@@ -288,6 +301,6 @@ enum ToolCommand {
                 demo: demo, backend: .metal, screen: .classic, targetWidth: width, targetHeight: height,
                 resolution: resolution, repeats: repeats)
         }
-        return software + metal
+        return softwareSizes == nil ? software + metal : software
     }
 }

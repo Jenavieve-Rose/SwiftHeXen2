@@ -12,8 +12,12 @@ extension LocalGame {
     static let introDemoName = "t9"
 
     /// `CL_PlayDemo_f`: ends any game and starts reading `<name>.dem` from the game files.
-    mutating func playDemo(_ command: ConsoleCommand) -> String {
-        guard command.arguments.count == 1 else { return "play <demoname> : plays a demo\n" }
+    /// `CL_PlayDemo_f`, and `CL_TimeDemo_f` when `isTimedemo`: one record per frame, as fast as frames come,
+    /// and the frame rate printed at the end.
+    mutating func playDemo(_ command: ConsoleCommand, isTimedemo: Bool = false) -> String {
+        guard command.arguments.count == 1 else {
+            return isTimedemo ? "timedemo <demoname> : gets demo speeds\n" : "play <demoname> : plays a demo\n"
+        }
         disconnect()  // `CL_Disconnect`.
         let name = command.arguments[0]
         let path = Self.withDefaultExtension(name, ".dem")
@@ -27,7 +31,8 @@ extension LocalGame {
         // C sets `intro_playing` before it opens the file, so a missing t9.dem would leave it set and hide the
         // status bar from then on; here it is set only once the demo plays.
         client.isIntroPlaying = name.lowercased() == Self.introDemoName
-        demo = DemoPlayer(assets: assets, recording: recording)
+        demo = DemoPlayer(assets: assets, recording: recording, isTimedemo: isTimedemo)
+        timedemo = isTimedemo ? TimedemoCount() : nil
         latestRenderFrame = nil
         return output
     }
@@ -43,6 +48,8 @@ extension LocalGame {
     mutating func stopPlayback() {
         guard demo != nil else { return }
         demo = nil
+        if let timedemo { consoleOutput += timedemo.summary }  // CL_FinishTimeDemo.
+        timedemo = nil
         if client.isIntroPlaying { togglesMenu = true }
         client.isIntroPlaying = false
         client.connect()
@@ -63,6 +70,7 @@ extension LocalGame {
             demo = player
             if let frame {
                 latestRenderFrame = frame
+                if client.isSignedOn { timedemo?.count(at: controls.realTime) }
             } else {
                 stopPlayback()  // The file ran out, or the recording's own `svc_disconnect`.
             }

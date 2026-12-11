@@ -69,15 +69,15 @@ struct AliasRasterizer {
 
     /// D_DrawNonSubdiv for one triangle: cull back faces by winding, fix the seam, then rasterize. The
     /// assembly (Reference/translated/d_polysa.c) keeps the reciprocal of the area as a float in `d_xdenom`.
-    mutating func drawSpans(
+    mutating func drawSpans<Target: AliasDrawTarget>(
         _ first: FinalVertex, _ second: FinalVertex, _ third: FinalVertex, facesFront: Bool, setup: AliasDrawSetup,
-        into framebuffer: inout IndexedFramebuffer
+        into framebuffer: inout Target
     ) {
         let downward: Int32 = (first.y &- second.y) &* (first.x &- third.x)
         let across: Int32 = (first.y &- third.y) &* (first.x &- second.x)
         let area = downward &- across
         guard area < 0 else { return }
-        rowWidth = framebuffer.width
+        rowWidth = framebuffer.rowWidth
         points = [first, second, third]
         if !facesFront {
             for index in 0..<3 where points[index].flags.contains(.onSeam) {
@@ -91,8 +91,8 @@ struct AliasRasterizer {
     }
 
     // D_RasterizeAliasPolySmooth: walk the left edges into packages, then the right edges to draw them.
-    private mutating func rasterize(
-        _ table: AliasEdgeTable, setup: AliasDrawSetup, into framebuffer: inout IndexedFramebuffer
+    private mutating func rasterize<Target: AliasDrawTarget>(
+        _ table: AliasEdgeTable, setup: AliasDrawSetup, into framebuffer: inout Target
     ) {
         let leftTop = points[table.left[0]]
         let rightTop = points[table.right[0]]
