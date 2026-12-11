@@ -29,9 +29,9 @@ public struct GameClient: Sendable {
         case demo
         /// A recording played as fast as possible, one record per frame.
         case timedemo
-        /// A server in the same process, which needs no smoothing.
+        /// A server in the same process, which needs no smoothing. There is no remote server: no network play
+        /// (design doc D-51).
         case localServer
-        case remoteServer
     }
 
     let assets: GameAssets
@@ -95,7 +95,7 @@ public struct GameClient: Sendable {
     }
 
     /// Whether entities move smoothly between server messages (`CL_LerpPoint`: not in timedemo or local play).
-    var interpolatesMotion: Bool { source == .demo || source == .remoteServer }
+    var interpolatesMotion: Bool { source == .demo }
     /// Whether the view turns as the recording turned (`cls.demoplayback`).
     var usesRecordedAngles: Bool { source == .demo || source == .timedemo }
 

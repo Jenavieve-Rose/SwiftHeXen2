@@ -147,7 +147,6 @@ let package = Package(
         .testTarget(
             name: "HexenNetworkingTests",
             dependencies: ["HexenNetworking", "HexenFoundation", "HexenTestSupport"],
-            resources: [.copy("Fixtures")],
             swiftSettings: strictSwiftSettings
         ),
         .testTarget(

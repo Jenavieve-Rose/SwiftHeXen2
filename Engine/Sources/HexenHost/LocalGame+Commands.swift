@@ -18,7 +18,7 @@ extension LocalGame {
         "map", "changelevel", "changelevel2", "restart", "playerclass", "save", "load", "disconnect", "maxplayers",
         "sizeup", "sizedown", "startdemos",
         "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift", "connect", "listen",
-        "port", "status", "create",
+        "port", "slist", "status", "create",
     ]
 
     /// Registers the game's commands, the server's variables and the Mac drivers' variables. The engine's own
@@ -44,8 +44,7 @@ extension LocalGame {
         case "save": return save(command, variables: context.variables)
         case "disconnect": disconnect()  // `CL_Disconnect_f`.
         case "maxplayers": return setMaximumPlayers(command, variables: &context.variables)
-        case "listen": return setListening(command)
-        case "port": return setPort(command)
+        case "listen", "port", "slist": return Self.noNetworkPlay  // No network play (design doc D-51).
         case "connect": return connect(command, variables: context.variables)
         case "status":
             guard server != nil else { return forward(command) }
@@ -65,10 +64,11 @@ extension LocalGame {
         return ""
     }
 
-    /// `CL_Connect_f`: `local` joins the server running here; anything else is a network address.
+    /// `CL_Connect_f`: `local` joins the server running here. Any other address would be a server over the
+    /// network, and there is no network play (design doc D-51).
     private mutating func connect(_ command: ConsoleCommand, variables: ConsoleVariables) -> String {
         guard let address = command.arguments.first else { return "" }
-        guard address.lowercased() == "local" else { return connect(to: address) }
+        guard address.lowercased() == "local" else { return Self.noNetworkPlay }
         if server != nil { connectLocally(spawnParameters: "", variables: variables) }
         return ""
     }

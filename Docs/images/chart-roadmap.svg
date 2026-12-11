@@ -18,7 +18,7 @@
   .grid { stroke: var(--grid); stroke-width: 1; }
 </style>
 <rect class="bg" width="760" height="456" rx="12"/>
-<text class="title" x="24" y="34">Roadmap: eleven gated phases</text>
+<text class="title" x="24" y="34">Roadmap: eleven phases, one withdrawn</text>
 <text class="subtitle" x="24" y="54">Checklist rows ticked in the design doc (chunks, tests and audit items)</text>
 <text class="label" x="238" y="94" text-anchor="end">Phase 0 · Foundation and seed</text>
 <rect class="track" x="250" y="82" width="430" height="16" rx="4"/>
@@ -56,9 +56,9 @@
 <rect class="track" x="250" y="322" width="430" height="16" rx="4"/>
 <path d="M250,322 H676.0 Q680.0,322 680.0,326 V334 Q680.0,338 676.0,338 H250 Z" style="fill:var(--s1)"/>
 <text class="value" x="690" y="334">20/20</text>
-<text class="label" x="238" y="364" text-anchor="end">Phase 9 · Networking</text>
+<text class="label" x="238" y="364" text-anchor="end">Phase 9 · Networking (withdrawn)</text>
 <rect class="track" x="250" y="352" width="430" height="16" rx="4"/>
-<text class="value" x="690" y="364">0/14</text>
+<text class="value" x="690" y="364">withdrawn</text>
 <text class="label" x="238" y="394" text-anchor="end">Phase 10 · Mission pack and release</text>
 <rect class="track" x="250" y="382" width="430" height="16" rx="4"/>
 <text class="value" x="690" y="394">0/14</text>

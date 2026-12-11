@@ -18,20 +18,14 @@ struct LocalGame: HostFrameRunner, Sendable {
     let program: HexenProgram
     var client: GameClient
     var server: GameServer?
-    /// The server's connections: the loopback channel to this client and any network players.
+    /// The server's connection: the loopback channel to this client. No network play (design doc D-51).
     var network = ServerNetwork()
     /// The client's connection, present while it is connected (`cls.state == ca_connected`).
     var connection: ClientConnection?
-    /// A request to join a server over the network, while it is answered.
-    var connector: DatagramConnector?
     /// Which video menu Options opens, as the app's renderer asks.
     var videoMenu = VideoMenuKind.software
-    /// Opens UDP sockets; `nil` when networking is off (`-nolan`), leaving only the loopback.
-    var transport: (any DatagramNetwork)?
-    /// Network settings: `maxplayers`, `listen` and `port`.
+    /// `maxplayers` and its limit.
     var multiplayer = MultiplayerSettings()
-    /// `realtime` as of this frame, the clock network connections run on.
-    var realTime = 0.0
     /// `in_impulse`, sent with the next move.
     var impulse: UInt8 = 0
     /// Mouse look was held last frame (for `lookspring`).
@@ -57,24 +51,14 @@ struct LocalGame: HostFrameRunner, Sendable {
     /// The mission pack's first level is installed, so NEW MISSION can start it (design doc D-33).
     let hasMissionPack: Bool
 
-    init(assets: GameAssets, program: HexenProgram, transport: (any DatagramNetwork)? = UDPTransport()) {
+    init(assets: GameAssets, program: HexenProgram) {
         self.assets = assets
         self.program = program
-        self.transport = transport
         client = GameClient(assets: assets, source: .localServer)
         let firstLevel = "maps/keep1.bsp"
         hasMissionPack =
             assets.files.packedPaths.contains { $0.lowercased() == firstLevel }
             || assets.files.looseFileURL(firstLevel) != nil
-    }
-
-    /// The stage order. A client of a server over the network sends its move after the console
-    /// runs; otherwise the host runs every stage, which does nothing while it has no server.
-    var hostRole: HostRole {
-        guard server == nil, connector != nil || (connection != nil && connection != .loopback) else {
-            return HostRole()
-        }
-        return HostRole(runsLocalServer: false, isConnected: true)
     }
 
     /// What the menus and console need to know of the game.
@@ -96,10 +80,8 @@ struct LocalGame: HostFrameRunner, Sendable {
             // Single player stops while the keys go to a menu or the console (Host_ServerFrame).
             isMenuOpen = controls.keyDestination != .game
             client.isConsoleOpen = controls.keyDestination == .console
-            realTime = controls.realTime
-            network.time = realTime
+            network.time = controls.realTime
             client.startFrame()  // rand() at the top of `_Host_Frame`.
-        case .networkPoll: pollConnector()
         case .sendClientCommand: sendCommand(controls: &controls)
         case .server: runServer(controls: &controls)
         case .readServer: readServer(controls: &controls)

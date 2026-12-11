@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows Raven's HeXen II Menu.c (m_state, M_Keydown, the M_Menu_*_f functions and each menu's cursor). The
-// multiplayer menu's network pages wait for Phase 9; until then it says "No Communications Available", as
-// HeXen II does without a network driver.
+// Follows Raven's HeXen II Menu.c (m_state, M_Keydown, the M_Menu_*_f functions and each menu's cursor). There is
+// no multiplayer menu: SwiftHeXen2 has no network play (design doc D-51).
 import HexenAssets
 import HexenCommands
 
@@ -25,8 +24,6 @@ public struct MenuContext: Sendable {
     public var isShowingMissionPackIntro = false
     /// `in_mlook.state & 1`, which the options menu shows and toggles.
     public var isMouseLooking = false
-    /// `host_time`, which stamps the multiplayer menu's message.
-    public var hostTime = 0.0
 
     public init(
         isConnected: Bool = false, isServerActive: Bool = false, canSave: Bool = false, saves: SaveDirectory? = nil,
@@ -47,7 +44,7 @@ public struct MenuContext: Sendable {
 /// The menu state (`m_state` and each menu's cursor) and what a key does to it.
 struct MenuSystem: Sendable {
     enum Page: Sendable, Equatable {
-        case main, singlePlayer, playerClass, difficulty, load, save, multiplayer, options, keys, help, quit, video
+        case main, singlePlayer, playerClass, difficulty, load, save, options, keys, help, quit, video
         /// SwiftHeXen2's Mac settings: mouse wheel weapons and spatial sound (design doc D-45).
         case moreOptions
         /// "Are you sure you want to start a new game?", HeXen II's `SCR_ModalMessage`.
@@ -63,7 +60,6 @@ struct MenuSystem: Sendable {
     var singlePlayerCursor = 0
     var classCursor = 0
     var difficultyCursor = 0
-    var multiplayerCursor = 0
     var loadCursor = 0
     var optionsCursor = 0
     var moreOptionsCursor = 0
@@ -88,8 +84,6 @@ struct MenuSystem: Sendable {
     var entersMissionPack = false
     /// `class_flag`: `menu_class` opened the class menu, so choosing returns to the game.
     var returnsToGameAfterClass = false
-    /// When the multiplayer menu's "Only a network server" message went up (`message_time`).
-    var multiplayerMessageTime: Double?
     var titles = TitleScroll()
     var credits = QuitCredits()
     /// `BigCharWidth`, from `gfx/menu/fontsize.lmp`; without it the big font advances a whole cell.
@@ -119,7 +113,6 @@ struct MenuSystem: Sendable {
         switch page {
         case .load, .save: scanSaves(context)
         case .help: helpPage = 0
-        case .multiplayer: multiplayerMessageTime = nil
         case .options:
             // M_Menu_Options_f: the line after Video Options ("Use Mouse" in a Windows window) may be hidden.
             if optionsCursor == Self.moreOptionsLine, !showsMoreOptions { optionsCursor = 0 }
@@ -142,7 +135,6 @@ struct MenuSystem: Sendable {
         case .playerClass: pressClass(key, context: context, effects: &effects)
         case .difficulty: pressDifficulty(key, context: context, interpreter: &interpreter, effects: &effects)
         case .load, .save: pressSlots(key, context: context, effects: &effects)
-        case .multiplayer: pressMultiplayer(key, context: context, effects: &effects)
         case .options: pressOptions(key, context: context, interpreter: &interpreter, effects: &effects)
         case .keys: pressKeys(key, context: context, interpreter: &interpreter, effects: &effects)
         case .help: pressHelp(key, context: context)

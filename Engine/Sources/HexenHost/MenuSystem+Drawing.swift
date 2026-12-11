@@ -45,7 +45,8 @@ extension MenuSystem {
         switch page {
         case .main:
             drawTitle(page, into: &steps)
-            let items = ["SINGLE PLAYER", "MULTIPLAYER", "OPTIONS", "HELP", "QUIT"]
+            // M_Main_Draw without MULTIPLAYER: no network play (design doc D-51).
+            let items = ["SINGLE PLAYER", "OPTIONS", "HELP", "QUIT"]
             drawBigItems(items, cursor: mainCursor, frame, into: &steps)
         case .singlePlayer, .confirmNewGame:
             drawSinglePlayer(frame, into: &steps)
@@ -55,7 +56,6 @@ extension MenuSystem {
             let names = Self.difficultyNames[Self.difficultyClass(frame.variables)]
             drawBigItems(names, cursor: difficultyCursor, frame, into: &steps)
         case .load, .save: drawSlots(page, frame, into: &steps)
-        case .multiplayer: drawMultiplayer(frame, into: &steps)
         case .options: drawOptions(frame, into: &steps)
         case .moreOptions: drawMoreOptions(frame, into: &steps)
         case .keys: drawKeys(frame, into: &steps)
@@ -74,7 +74,6 @@ extension MenuSystem {
         case .singlePlayer, .confirmNewGame: "gfx/menu/title1.lmp"
         case .playerClass: "gfx/menu/title2.lmp"
         case .options, .moreOptions: "gfx/menu/title3.lmp"
-        case .multiplayer: "gfx/menu/title4.lmp"
         case .difficulty: "gfx/menu/title5.lmp"
         case .keys: "gfx/menu/title6.lmp"
         case .video: "gfx/menu/title7.lmp"

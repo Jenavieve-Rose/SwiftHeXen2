@@ -4,8 +4,10 @@
 
 The C reference's `menu` capture drives Menu.c with Key_Event, as a player's keys would, through the script in
 menus/menu-steps.txt: the main menu sliding in and settled, single player, the empty load and save slots, the
-class and difficulty menus, options, the keys menu scrolled, three help pages, multiplayer with its save message,
-and the quit menu's credits. It writes each named screen (320 by 200 palette indices) and its palette;
+class and difficulty menus, options, the keys menu scrolled, three help pages and the quit menu's credits: 22
+screens. SwiftHeXen2 has no network play (design doc D-51), so its main menu has no MULTIPLAYER line, and
+patches/87-no-multiplayer.patch takes the line out of Menu.c's main menu too. It writes each named screen (320 by
+200 palette indices) and its palette;
 `hexentool menus` plays the same script through the Swift host and software renderer. Every index and every
 palette byte must match.
 

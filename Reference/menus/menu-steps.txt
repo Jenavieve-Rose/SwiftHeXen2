@@ -1,5 +1,7 @@
 # The menu capture's script (capture_menu.c, hexentool menus): keys, a tab, host frames, a tab, a capture name.
 # hexen.rc's menu_main opens the main menu on the first frame; titles take about 40 frames to slide in.
+# The main menu has four lines, SINGLE PLAYER, OPTIONS, HELP and QUIT: no MULTIPLAYER (design doc D-51,
+# patches/87-no-multiplayer.patch). Quit is reached from help by wrapping past the top.
 -	6	main-sliding
 -	40	main
 ENTER	3	single-player-switching
@@ -13,7 +15,7 @@ DOWNARROW DOWNARROW	2	class-necromancer
 ENTER	45	difficulty
 DOWNARROW	2	difficulty-cursor
 ESCAPE ESCAPE ESCAPE	45	-
-DOWNARROW DOWNARROW ENTER	45	options
+DOWNARROW ENTER	45	options
 DOWNARROW DOWNARROW DOWNARROW DOWNARROW DOWNARROW DOWNARROW RIGHTARROW	2	options-music-type
 UPARROW UPARROW UPARROW LEFTARROW	2	options-screen-size
 UPARROW UPARROW UPARROW ENTER	45	keys
@@ -23,9 +25,6 @@ DOWNARROW ENTER	2	help-1
 RIGHTARROW	2	help-2
 LEFTARROW LEFTARROW	2	help-5
 ESCAPE	45	-
-UPARROW UPARROW ENTER	45	multiplayer
-UPARROW ENTER	5	multiplayer-save
-ESCAPE	45	-
-UPARROW UPARROW ENTER	45	quit
+UPARROW UPARROW UPARROW ENTER	45	quit
 -	300	quit-credits
 n	45	main-again

@@ -32,9 +32,10 @@
 # row, the information panel, a plaque and two intermission screens injected, and `hexentool hud` draws the
 # same script; every screen is compared index for index (8.4, 8.6).
 # It adds the menus: the C engine's Menu.c, driven by key presses from
-# Reference/menus/menu-steps.txt over the console background, draws 24 screens (main menu sliding in and
-# settled, single player, load and save slots, class, difficulty, options, keys, help, multiplayer and the
-# quit credits) and `hexentool menus` draws them too; every index and palette byte is compared (chunk 8.5).
+# Reference/menus/menu-steps.txt over the console background, draws 22 screens (main menu sliding in and
+# settled, single player, load and save slots, class, difficulty, options, keys, help and the quit credits)
+# and `hexentool menus` draws them too; every index and palette byte is compared (chunk 8.5). The main menu
+# has no MULTIPLAYER line in either engine: the port has no network play (design doc D-51, patch 87).
 # It adds the sound mix: a scripted scene on demo1 with static, entity, stopped, moving and local sounds under
 # a moving listener, mixed by the C engine's SND_DMA.C and SND_MIX.C into a capture buffer and by
 # `hexentool mix`, compared byte for byte (T8.1).

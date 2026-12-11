@@ -177,7 +177,7 @@ def roadmap_chart():
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
            'role="img" aria-label="Roadmap progress by phase">', STYLE,
            f'<rect class="bg" width="{width}" height="{height}" rx="12"/>',
-           '<text class="title" x="24" y="34">Roadmap: eleven gated phases</text>',
+           '<text class="title" x="24" y="34">Roadmap: eleven phases, one withdrawn</text>',
            '<text class="subtitle" x="24" y="54">Checklist rows ticked in the design doc (chunks, tests and audit items)</text>']
     for index, phase in enumerate(phases):
         rows = phase['chunks'] + phase['tests'] + phase['audit']
@@ -186,6 +186,9 @@ def roadmap_chart():
         name = phase['title'].replace(' — ', ' · ')
         out.append(f'<text class="label" x="{label_width - 12}" y="{y + 14}" text-anchor="end">{escape(name)}</text>')
         out.append(f'<rect class="track" x="{label_width}" y="{y + 2}" width="{plot}" height="16" rx="4"/>')
+        if '(withdrawn)' in phase['title']:  # Kept in the doc as a record, with no gate (design doc D-51).
+            out.append(f'<text class="value" x="{label_width + plot + 10}" y="{y + 14}">withdrawn</text>')
+            continue
         if done:
             out.append(f'<path d="{bar_path(label_width, y + 2, plot * done / len(rows), 16)}" style="fill:var(--s1)"/>')
         out.append(f'<text class="value" x="{label_width + plot + 10}" y="{y + 14}">{done}/{len(rows)}</text>')

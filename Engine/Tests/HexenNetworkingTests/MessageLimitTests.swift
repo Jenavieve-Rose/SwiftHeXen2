@@ -4,6 +4,8 @@ import HexenNetworking
 import Testing
 
 /// T1.4: messages at HeXen II's size limits (`Quakedef.h`, `NET.H`) travel whole, and one byte more is refused.
+/// The demo record limit, `MAX_MSGLEN`, is pinned by `DemoRecordingTests`. No network play (design doc D-51), so the
+/// limits a datagram link adds are not tested.
 @Suite("Message size limits")
 struct MessageLimitTests {
     @Test("The limits are HeXen II's, not Quake's")
@@ -13,35 +15,15 @@ struct MessageLimitTests {
         #expect(HexenProtocol.maximumDatagram == 1_024)
     }
 
-    @Test("A reliable message of the transport's full size crosses a datagram link intact")
-    func largestReliableMessage() throws {
-        let message = Self.pattern(count: HexenProtocol.maximumNetworkMessage)
-        var sender = ReliableChannel()
-        var receiver = ReliableChannel()
-        try sender.sendReliable(message, at: 0)
-        var delivered: [ChannelMessage] = []
-        var time = 0.0
-        for _ in 0..<64 where delivered.isEmpty {
-            time += 0.01
-            for packet in sender.takeOutgoing() {
-                if let received = receiver.receive(packet) { delivered.append(received) }
-            }
-            for packet in receiver.takeOutgoing() { _ = sender.receive(packet) }
-            _ = sender.canSendReliable(at: time)
-        }
-        #expect(delivered == [ChannelMessage(isReliable: true, bytes: message)])
-    }
-
-    @Test("One byte over a limit is refused")
-    func oversizedMessages() {
-        var channel = ReliableChannel()
-        #expect(throws: ChannelError.badLength) {
-            try channel.sendReliable(Self.pattern(count: HexenProtocol.maximumNetworkMessage + 1), at: 0)
-        }
-        #expect(throws: ChannelError.badLength) {
-            try channel.sendUnreliable(Self.pattern(count: HexenProtocol.maximumDatagram + 1))
-        }
-        #expect(throws: Never.self) { try channel.sendUnreliable(Self.pattern(count: HexenProtocol.maximumDatagram)) }
+    @Test("An unreliable message that would overfill the loopback queue is dropped")
+    func loopbackUnreliableLimit() {
+        // Loop_SendUnreliableMessage counts the type byte and the two-byte length, not the alignment.
+        var channel = LoopbackChannel.connect()
+        let limit = HexenProtocol.maximumNetworkMessage
+        let tooLong = channel.sendUnreliable(Self.pattern(count: limit - 2), from: .server)
+        let longest = channel.sendUnreliable(Self.pattern(count: limit - 3), from: .server)
+        #expect(!tooLong && longest)
+        #expect(!channel.hasMessages(at: .server) && channel.hasMessages(at: .client))
     }
 
     @Test("A loopback queue holds one message of the transport's full size, less its four bytes of framing")

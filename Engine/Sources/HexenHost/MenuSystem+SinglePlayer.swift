@@ -16,7 +16,8 @@ extension MenuSystem {
         ["ROGUE", "CUTTHROAT", "EXECUTIONER", "WIDOW MAKER"],
         ["LARVA", "SPAWN", "FIEND", "SHE BITCH"],
     ]
-    static let mainItemCount = 5
+    /// SINGLE PLAYER, OPTIONS, HELP and QUIT: no MULTIPLAYER, as there is no network play (design doc D-51).
+    static let mainItemCount = 4
     static let singlePlayerItemCount = 5
     /// OLD MISSION, shown only while `m_oldmission` is set.
     static let oldMissionItem = 3
@@ -33,9 +34,8 @@ extension MenuSystem {
             playsEnterSound = true
             switch mainCursor {
             case 0: openSinglePlayer(context: context, effects: &effects)
-            case 1: open(.multiplayer, context: context)
-            case 2: open(.options, context: context)
-            case 3: open(.help, context: context)
+            case 1: open(.options, context: context)
+            case 2: open(.help, context: context)
             default: openQuit(fromMenu: true, context: context)
             }
         default: break

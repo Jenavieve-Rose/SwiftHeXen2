@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Names and defaults follow Raven Software's HeXen II NET_MAIN.C.
+// Names and defaults follow Raven Software's HeXen II NET_MAIN.C. No network play (design doc D-51): nothing reads
+// these, but they stay registered because the variable catalogue is compared with the C engine's (A1.1).
 
 extension ConsoleVariable {
     public static let messageTimeout = ConsoleVariable("net_messagetimeout", defaultValue: "300")

@@ -25,7 +25,7 @@ extension GameClient {
     /// `CL_SignonReply`: what the client says at each sign-on stage.
     mutating func replyToSignOn() {
         if signOn == Self.signedOn { isLoadingScreenUp = false }  // SCR_EndLoadingPlaque.
-        guard source == .localServer || source == .remoteServer else { return }
+        guard source == .localServer else { return }
         switch signOn {
         case 1: forwardToServer("prespawn")
         case 2:
@@ -265,15 +265,15 @@ extension GameClient {
         signOn = 0
     }
 
-    /// `CL_Disconnect` and `CL_EstablishConnection`: a new connection, to a server in this
-    /// process or over the network, with nothing left over from the last one.
+    /// `CL_Disconnect` and `CL_EstablishConnection`: a new connection, to the server in this process, with
+    /// nothing left over from the last one.
     public mutating func connect(to server: MessageSource = .localServer) {
         reset()
         outgoing.clear()
         isDisconnected = false
+        // `CL_EstablishConnection`'s reliable `clc_nop` keeps a network connection from timing out; the loopback
+        // cannot time out, and there is no network play (design doc D-51), so it is not sent.
         source = server
-        // `CL_EstablishConnection` starts the new connection with a reliable `clc_nop`.
-        if server == .remoteServer { outgoing.write(ClientCommand.nop.rawValue) }
     }
 }
 

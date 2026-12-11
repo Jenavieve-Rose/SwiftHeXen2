@@ -1,0 +1,47 @@
+SPDX-License-Identifier: GPL-2.0-or-later
+--- a/menu.c
++++ b/menu.c
+@@ -697,7 +697,7 @@
+ /* MAIN MENU */
+ 
+ int	m_main_cursor;
+-#define	MAIN_ITEMS	5
++#define	MAIN_ITEMS	4	// reference: no MULTIPLAYER line, as SwiftHeXen2 has no network play (design doc D-51)
+ 
+ 
+ void M_Menu_Main_f (void)
+@@ -721,10 +721,9 @@
+ 	ScrollTitle("gfx/menu/title0.lmp");
+ //	M_DrawTransPic (72, 32, Draw_CachePic ("gfx/mainmenu.lmp") );
+ 	M_DrawBigString (72,60+(0*20),"SINGLE PLAYER");
+-	M_DrawBigString (72,60+(1*20),"MULTIPLAYER");
+-	M_DrawBigString (72,60+(2*20),"OPTIONS");
+-	M_DrawBigString (72,60+(3*20),"HELP");
+-	M_DrawBigString (72,60+(4*20),"QUIT");
++	M_DrawBigString (72,60+(1*20),"OPTIONS");
++	M_DrawBigString (72,60+(2*20),"HELP");
++	M_DrawBigString (72,60+(3*20),"QUIT");
+ 
+ 
+ 	f = (int)(host_time * 10)%8;
+@@ -766,18 +765,14 @@
+ 			break;
+ 
+ 		case 1:
+-			M_Menu_MultiPlayer_f ();
+-			break;
+-
+-		case 2:
+ 			M_Menu_Options_f ();
+ 			break;
+ 
+-		case 3:
++		case 2:
+ 			M_Menu_Help_f ();
+ 			break;
+ 
+-		case 4:
++		case 3:
+ 			M_Menu_Quit_f ();
+ 			break;
+ 		}

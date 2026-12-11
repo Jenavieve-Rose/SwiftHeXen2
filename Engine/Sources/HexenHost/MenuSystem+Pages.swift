@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Follows Raven's HeXen II Menu.c: M_SinglePlayer_Draw, M_Class_Draw, M_Load_Draw, M_Save_Draw,
-// M_MultiPlayer_Draw, M_Options_Draw, M_Keys_Draw and M_Quit_Draw.
+// M_Options_Draw, M_Keys_Draw and M_Quit_Draw.
 import HexenClient
 import HexenCommands
 
@@ -27,19 +27,6 @@ extension MenuSystem {
             Self.print(title ?? Self.unusedSlot, x: 16, y: 60 + 8 * slot, into: &steps)
         }
         steps.append(.character(frame.blinkingCursor, x: 8, y: 60 + loadCursor * 8))
-    }
-
-    func drawMultiplayer(_ frame: MenuFrame, into steps: inout [MenuDrawing]) {
-        drawTitle(.multiplayer, into: &steps)
-        let items = ["JOIN A GAME", "NEW GAME", "SETUP", "LOAD", "SAVE"]
-        drawBigItems(items, cursor: multiplayerCursor, frame, into: &steps)
-        let left = 320 / 2 - 27 * 8 / 2
-        // The message stays until five seconds have passed (`host_time - 5 > message_time`).
-        if let time = multiplayerMessageTime, !(frame.hostTime - Self.multiplayerMessageSeconds > time) {
-            Self.print(Self.multiplayerSaveMessage[0], x: left, y: 168, white: true, into: &steps)
-            Self.print(Self.multiplayerSaveMessage[1], x: left, y: 176, white: true, into: &steps)
-        }
-        Self.print("No Communications Available", x: left, y: 160, white: true, into: &steps)
     }
 
     func drawOptions(_ frame: MenuFrame, into steps: inout [MenuDrawing]) {

@@ -44,9 +44,6 @@ enum ToolCommand {
     /// `hud --data <data1> --demo <name> --script <hud script> --out <folder>`: the C reference's `hud` capture,
     /// for `Reference/verify_hud.py`.
     case hud(data: URL, capture: HUDCapture)
-    /// `netpeer --data <data1>`: a game in real time driven over standard input, for
-    /// `Reference/verify_network.py`.
-    case netpeer(data: URL)
 
     static let usage = """
         usage: hexentool program --data <data1 folder>
@@ -59,7 +56,6 @@ enum ToolCommand {
                hexentool mix --data <data1 folder> --script <scene> --output <file>
                hexentool save --data <data1 folder> --steps <play steps> --saves <folder> --out <folder> [--clock <seconds>]
                hexentool menus --data <data1 folder> [--game <folder>] --steps <menu steps> --out <folder>
-               hexentool netpeer --data <data1 folder>
                hexentool hud --data <data1 folder> --demo <name> --script <hud script> --out <folder>
 
         """
@@ -127,8 +123,6 @@ enum ToolCommand {
             return .menus(
                 data: directory, game: options["--game"], steps: URL(filePath: steps),
                 output: URL(filePath: output, directoryHint: .isDirectory))
-        case "netpeer":
-            return .netpeer(data: directory)
         case "hud":
             guard let demo = options["--demo"], let script = options["--script"], let output = options["--out"] else {
                 throw UsageError(description: "--demo, --script and --out are required")
@@ -180,8 +174,6 @@ enum ToolCommand {
             let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
             let capture = try MenuCapture(steps: String(contentsOf: steps, encoding: .utf8), output: output)
             return Array(try capture.run(assets: assets).utf8)
-        case .netpeer(let data):
-            try NetworkPeer.run(assets: GameAssets(directory: data))
         case .hud(let data, let capture):
             return Array(try capture.run(assets: GameAssets(directory: data)).utf8)
         }

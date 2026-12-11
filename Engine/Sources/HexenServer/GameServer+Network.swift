@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake sv_main.c (SV_CheckForNewClients, SV_SendReconnect), host.c
-// (SV_DropClient, Host_ShutdownServer) and net_dgrm.c (the answers to CCREQ_SERVER_INFO,
-// CCREQ_PLAYER_INFO and CCREQ_RULE_INFO).
+// Follows id Software's WinQuake sv_main.c (SV_CheckForNewClients, SV_SendReconnect) and host.c
+// (SV_DropClient, Host_ShutdownServer, Host_Status_f's player list). No network play (design doc D-51): the
+// one connection is the local player's loopback, so net_dgrm.c's server queries have nothing to answer.
 import HexenFoundation
 import HexenNetworking
 import HexenVM
@@ -24,7 +24,7 @@ extension GameServer {
 
     /// `SV_CheckForNewClients`: every connection waiting is given a free slot.
     mutating func checkForNewClients(network: inout ServerNetwork) throws(VirtualMachineError.Fault) {
-        while let connection = network.acceptConnection(server: advertisement(network: network)) {
+        while let connection = network.acceptConnection() {
             guard let slot = runtime.clients.firstIndex(where: { !$0.isActive }) else {
                 throw .programError("Host_CheckForNewClients: no free clients")
             }
@@ -33,17 +33,6 @@ extension GameServer {
             runtime.clients[slot].connectTime = network.time
             runtime.clients[slot].lastMessageTime = network.time
         }
-    }
-
-    /// What the listener tells clients that ask about this server.
-    private func advertisement(network: ServerNetwork) -> ServerAdvertisement {
-        let rules = ServerVariable.allCases.filter(\.isAnnounced).map { variable in
-            (name: variable.rawValue, value: consoleVariables[variable.rawValue] ?? variable.defaultValue)
-        }
-        return ServerAdvertisement(
-            address: network.localAddress, hostName: consoleVariables["hostname"] ?? "UNNAMED", levelName: levelName,
-            maximumPlayers: runtime.maxClients,
-            players: players(on: network), rules: rules)
     }
 
     /// `SV_DropClient`. A client that left in an orderly way is told so and HexenC removes its
@@ -83,8 +72,7 @@ extension GameServer {
 
     /// `Host_ShutdownServer`: what is waiting goes out, every client is told the server is leaving,
     /// and every connection closes. WinQuake waits up to eight seconds for slow clients here; this
-    /// does not wait. A message that cannot go reliably is also sent unreliably, so a client still
-    /// hears `svc_disconnect` unless the packet is lost. Each player then leaves through
+    /// does not wait. A message that cannot go reliably is also sent unreliably. Each player then leaves through
     /// `SV_DropClient(crash)`: an orderly shutdown runs HexenC's `ClientDisconnect`, as CL_Disconnect's
     /// `Host_ShutdownServer (false)` does (Host.c); after a failure (`Host_Error`) the players are just dropped.
     public mutating func shutDown(network: inout ServerNetwork, afterFailure: Bool = false)

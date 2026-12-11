@@ -42,7 +42,7 @@ SwiftHeXen2 is a port of ***HeXen II*** (the v1.12 engine of the *Portal of Prae
 
 Raven's C source, released under the GPL on 10 November 2000, is the **behavioural oracle**. Every phase proves parity against a scalar C build of that source, byte for byte where it can and within a stated tolerance where floating point allows.
 
-**Where it stands today: Phase 8 of 11 is closed.** The console, its commands and variables, the key actions and the host clock behave exactly like *HeXen II*'s, checked line for line against traces of Raven's own engine. Every file of the retail game data, and of the mission pack, now decodes: maps with eight hulls, both model formats, the tint and colour tables and the text tables. The game logic runs: *HeXen II*'s compiled programs load in Swift, and spawning a level, for any class, gives the same edicts, precaches and sign-on bytes as Raven's engine, byte for byte. The client speaks protocol 19: three demos recorded by Raven's engine play back in Swift with the same camera, entities, status, effects and every particle at every message, frame after frame. The software renderer draws those demos as Raven's engine drew them, index for index, translucent water, model draw modes and particles included, with Raven's x86 assembly translated to scalar C to prove it. The server is now *HeXen II*'s: a Paladin starts Blackmarsh, fights, dies, restarts and leaves for Barbican, and a Crusader travels the hub to Barbican and back, with every 20 Hz tick of the player's state equal to Raven's engine. The Metal renderer draws the same frames on the GPU, translucency, model modes and particles included, and the two renderers can be swapped mid-game. And it is now a game you can play from start to save: *HeXen II*'s own menus, status bar, inventory, plaques and intermission screens, its sound mix and its music (Ogg Vorbis or MIDI), and its hub saves, which load and write byte for byte as Raven's engine does, your own saves included. Multiplayer and the mission pack's full campaign are still to come; the [roadmap](#roadmap) says in which order.
+**Where it stands today: Phase 8 of 11 is closed, and Phase 9 (networking) is withdrawn: SwiftHeXen2 is single player only.** The console, its commands and variables, the key actions and the host clock behave exactly like *HeXen II*'s, checked line for line against traces of Raven's own engine. Every file of the retail game data, and of the mission pack, now decodes: maps with eight hulls, both model formats, the tint and colour tables and the text tables. The game logic runs: *HeXen II*'s compiled programs load in Swift, and spawning a level, for any class, gives the same edicts, precaches and sign-on bytes as Raven's engine, byte for byte. The client speaks protocol 19: three demos recorded by Raven's engine play back in Swift with the same camera, entities, status, effects and every particle at every message, frame after frame. The software renderer draws those demos as Raven's engine drew them, index for index, translucent water, model draw modes and particles included, with Raven's x86 assembly translated to scalar C to prove it. The server is now *HeXen II*'s: a Paladin starts Blackmarsh, fights, dies, restarts and leaves for Barbican, and a Crusader travels the hub to Barbican and back, with every 20 Hz tick of the player's state equal to Raven's engine. The Metal renderer draws the same frames on the GPU, translucency, model modes and particles included, and the two renderers can be swapped mid-game. And it is now a game you can play from start to save: *HeXen II*'s own menus, status bar, inventory, plaques and intermission screens, its sound mix and its music (Ogg Vorbis or MIDI), and its hub saves, which load and write byte for byte as Raven's engine does, your own saves included. The mission pack's full campaign is still to come, and network play is not planned: SwiftHeXen2 is single player only (see the [roadmap](#roadmap)).
 
 It is not a wrapper around the C code and not a line-by-line translation. Each type is rewritten so that its name, its stored properties and its method names say what it does before you open a single method body:
 
@@ -63,20 +63,20 @@ You bring your own copy of *HeXen II*. **No game data is ever bundled or committ
 
 1. Play the single-player campaign, protocol 19 demos and version 5 hub saves with retail `data1` and its unmodified `progs.dat`, as each of the four classes.
 2. Provide the console, the menus, the status bar with its inventory, the plaques, and MIDI or CD-track music.
-3. Play co-op and deathmatch over UDP with classic *HeXen II* peers, in both directions.
+3. ~~Play co-op and deathmatch with classic *HeXen II* peers~~: withdrawn. SwiftHeXen2 is single player only (design doc D-51).
 4. Run the *Portal of Praevus* mission pack through the `portals` game folder, with its fifth class.
 5. Ship **two renderers that can be swapped mid-game**: a faithful 320 × 200 software renderer and a native Metal 4 renderer.
 6. Give every phase a test suite and a code audit, and close a phase only when every test passes.
 
 **The contract:** macOS 26 or later, arm64 only (M1 or newer), Swift 6 language mode with strict concurrency and warnings as errors, and Apple frameworks only. The shipping app contains no C, C++ or Objective-C.
 
-**Not in 1.0:** HexenWorld, protocol 18 (v1.11 network peers), other Apple platforms, and signed or notarized downloads. Players build the app from source.
+**Not in 1.0:** network play of any kind, HexenWorld, protocol 18 (v1.11 demos), other Apple platforms, and signed or notarized downloads. Players build the app from source.
 
 ## Roadmap
 
-The work runs in **eleven gated phases**. Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green. A test that cannot pass until a later phase is disabled, never deleted, and listed in the document's deferred-test ledger until that phase re-runs it.
+The work runs in **eleven gated phases**, one of them withdrawn: Phase 9, networking, was dropped when SwiftHeXen2 became single player only (D-51). Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green. A test that cannot pass until a later phase is disabled, never deleted, and listed in the document's deferred-test ledger until that phase re-runs it.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phases 0 and 1 have all 17 of 17 rows ticked, Phase 2 all 24 of 24, Phase 3 all 18 of 18, Phase 4 all 22 of 22, Phase 5 all 23 of 23, Phase 6 all 18 of 18, Phase 7 all 16 of 16 and Phase 8 all 20 of 20. Phases 9 and 10 have none ticked yet, out of 14 and 14 rows." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phases 0 and 1 have all 17 of 17 rows ticked, Phase 2 all 24 of 24, Phase 3 all 18 of 18, Phase 4 all 22 of 22, Phase 5 all 23 of 23, Phase 6 all 18 of 18, Phase 7 all 16 of 16 and Phase 8 all 20 of 20. Phase 9 is withdrawn. Phase 10 has none of its 14 rows ticked yet." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -90,13 +90,13 @@ flowchart LR
     P5 --> P7
     P5 --> P8["8 · Player experience"]
     P6 --> P8
-    P6 --> P9["9 · Networking"]
-    P8 --> P9
+    P9["9 · Networking (withdrawn)"]
     P7 --> P10["10 · Mission pack & release"]
     P8 --> P10
-    P9 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
+    classDef withdrawn fill:none,stroke:#8e8e93,stroke-dasharray:4 3,color:#8e8e93
     class P0,P1,P2,P3,P4,P5,P6,P7,P8 done
+    class P9 withdrawn
 ```
 
 | Phase | Its exit gate |
@@ -110,7 +110,7 @@ flowchart LR
 | 6 · Server and playable map | Both engines leave Blackmarsh and enter `demo2` in the same state ✅ |
 | 7 · Metal renderer | Switch renderers during live `demo1`, pause, resume, and capture a frame that replays in Xcode ✅ |
 | 8 · Player experience | Launch, pick data and a class, travel `demo1` to `demo2`, save, quit, relaunch, load and play on, in both renderers ✅ |
-| 9 · Networking | Swift and C peers join each other's games over UDP, both ways, and survive a map change |
+| 9 · Networking | Withdrawn: single player only (D-51) |
 | 10 · Mission pack and release | Every map reaches its checkpoints in both renderers; a clean clone builds and passes every test |
 
 ## Building
@@ -183,7 +183,7 @@ How the C reference is built, what is patched and how to add a capture mode are 
 
 ## Playing
 
-**Yes, on your own.** The app builds and launches, and its launcher asks for your *HeXen II* folder (the one holding `data1`, and `portals` for the mission pack), the class you want and the renderer. *HeXen II*'s main menu opens: start a new mission, pick a class and a difficulty, and play. The status bar, inventory (`[` and `]` to choose, Enter to use), information panel (Tab), plaques and intermission screens are *HeXen II*'s; the sound is mixed as Raven's engine mixes it; the music plays from the Ogg Vorbis files in `music/` when you have them, and from the MIDI in the packs when you do not. Save and load from the menus or with `save` and `load`: saves are *HeXen II*'s slot folders, kept in the app's Application Support folder, and the saves already in your game folder load too. A game controller works, and Options › More Options turns on mouse-wheel weapon changes and macOS spatial sound. Multiplayer menus are the next phase's. *HeXen II* became playable in stages:
+**Yes, on your own.** The app builds and launches, and its launcher asks for your *HeXen II* folder (the one holding `data1`, and `portals` for the mission pack), the class you want and the renderer. *HeXen II*'s main menu opens: start a new mission, pick a class and a difficulty, and play. The status bar, inventory (`[` and `]` to choose, Enter to use), information panel (Tab), plaques and intermission screens are *HeXen II*'s; the sound is mixed as Raven's engine mixes it; the music plays from the Ogg Vorbis files in `music/` when you have them, and from the MIDI in the packs when you do not. Save and load from the menus or with `save` and `load`: saves are *HeXen II*'s slot folders, kept in the app's Application Support folder, and the saves already in your game folder load too. A game controller works, and Options › More Options turns on mouse-wheel weapon changes and macOS spatial sound. *HeXen II* became playable in stages:
 
 | After | You can |
 | --- | --- |
@@ -192,7 +192,6 @@ How the C reference is built, what is patched and how to add a capture mode are 
 | Phase 6 | Start Blackmarsh as any class, fight, and leave for Barbican |
 | Phase 7 | Play it through the Metal renderer at the window's resolution, and switch renderers mid-game |
 | Phase 8 | Pick data and a class in the launcher, travel a hub, save, quit and resume, with sound and music ✅ |
-| Phase 9 | Play co-op and deathmatch with classic *HeXen II* peers over UDP |
 | Phase 10 | Play *Portal of Praevus* as the Demoness |
 
 Since Phase 1 the console is already *HeXen II*'s: its commands (`list`, `saveconfig`, `+crouch`, `+infoplaque`), its variables and its start-up through `hexen.rc`. Since Phase 2 every asset of `data1` and `portals` loads, since Phase 3 `hexentool spawn --map demo1 --class 2` spawns a level through the game's own program exactly as the original does, since Phase 4 `hexentool replay --data <folder> --demo <name> --frames 32 --out <folder>` plays a protocol 19 demo through the client and writes its state at the frames asked for, since Phase 5 `hexentool render` with the same options draws it and writes every stage of the 3D view and the finished screen, and since Phase 6 `hexentool play` plays a script of console commands and host frames (the format of `Reference/play/*.txt`) on the Swift server and writes the player's state at every tick. This section is rewritten as each of the phases above closes.
@@ -219,7 +218,7 @@ flowchart TB
         HOST["HexenHost<br/>clock · adaptive 20 Hz tick · hub saves"]
         CL["HexenClient<br/>protocol 19 · demos · effects · mixer"]
         SV["HexenServer<br/>physics · six hulls · spawn · hub travel"]
-        NET["HexenNetworking<br/>datagrams · acks · loopback & UDP"]
+        NET["HexenNetworking<br/>loopback between client and server"]
     end
     subgraph RUNTIME["Runtime"]
         VM["HexenVM<br/>progs.dat v6 · 105 opcodes · edicts<br/>a program per map"]
@@ -253,7 +252,7 @@ Raven licensed the *Quake* engine and rebuilt much of it around classes, invento
 
 ### One host frame
 
-*HeXen II* keeps *Quake*'s design: a client–server game **even in single player**, with your keyboard driving a client that talks to a server in the same process over a loopback channel. It is what makes demos, saves and multiplayer fall out of one code path. What changes is the clock. The server no longer runs every frame; it ticks twenty times a second, and the client interpolates between ticks.
+*HeXen II* keeps *Quake*'s design: a client–server game **even in single player**, with your keyboard driving a client that talks to a server in the same process over a loopback channel. It is what makes demos and saves fall out of one code path; SwiftHeXen2 keeps the loopback and drops the network play the design also gave *HeXen II* (D-51). What changes is the clock. The server no longer runs every frame; it ticks twenty times a second, and the client interpolates between ticks.
 
 ```mermaid
 sequenceDiagram
@@ -268,7 +267,7 @@ sequenceDiagram
     H->>H: HostClock filters the delta (≥ 1/72 s)
     H->>C: run the command buffer (aliases, binds, wait)
     H->>S: zero or more 20 Hz server ticks:<br/>physics, thinks, touches
-    S-->>L: protocol 19 messages (loopback or UDP)
+    S-->>L: protocol 19 messages over the loopback
     L->>L: parse, interpolate between ticks,<br/>update view, effects and player status
     L->>R: RenderFrame (immutable, Sendable snapshot)
     R-->>D: pixels (software 320 × 200 or Metal)
@@ -358,14 +357,14 @@ Phase 7 turns SwiftQuake's Metal 4 renderer into *HeXen II*'s. It draws the same
 Phase 8 replaces what was still *Quake*'s between the player and the game with Raven's own code, ported from `Sbar.c`, `Menu.c`, `Screen.c`, `Host_cmd.c`, `SND_DMA.C` and `midi.c`. `Docs/differences-phase8.md` lists every difference it acted on.
 
 - **Status bar.** The sliding bar with its health chain, mana, armour class and level, the inventory row with its own selection (`invleft`, `invright`, `invuse`, sent to the server as `clc_inv_select`), the information panel, active rings and artifacts, puzzle pieces and the deathmatch overlays. It draws in both renderers, and the frame checks now include it.
-- **Menus.** The main, single player, class, difficulty, load and save (12 slots), options, keys (43 actions), help and multiplayer pages, drawn in the big font with its kerning, the sliding titles and the quit credits. NEW MISSION starts the mission pack's opening text when `portals` is there. Options › More Options holds the two Mac settings the original never had: mouse-wheel weapon changes and spatial sound.
+- **Menus.** The main, single player, class, difficulty, load and save (12 slots), options, keys (43 actions) and help pages, drawn in the big font with its kerning, the sliding titles and the quit credits. NEW MISSION starts the mission pack's opening text when `portals` is there. Options › More Options holds the two Mac settings the original never had: mouse-wheel weapon changes and spatial sound.
 - **Plaques and intermissions.** String-table plaques, the objectives plaque, the pause picture, the loading bars and all twelve intermission screens, typed out as the original types them.
 - **Sound.** The mixer gains *HeXen II*'s rules: a sound can be moved while it plays, stopping a channel stops only the dynamic channels, and a looping sound (attenuation 4) always starts, however far away.
 - **Music.** A level's song plays from `music/<name>.ogg` when you have it (macOS decodes Ogg Vorbis itself), else as MIDI from the packs; CD tracks play from `music/trackNN`; `bgmtype` chooses, and missing music never stops the game.
 - **Hub saves.** A save is *HeXen II*'s slot folder: `info.dat` and one `.gip` per level visited, written to a sibling folder and swapped in at once, so a failed write never harms the last save. Saves in the game folder are read, never written.
 - **The app.** A launcher that picks the data, the game, the class and the renderer; *HeXen II*'s keys and a game controller; square, whole pixels in software mode; audio and music that pause in the background; `screenshot` writes PCX files as the original does.
 
-**Proving it.** Five new C comparisons join `Scripts/parity.sh`. A scripted scene of static, moving, stopped and local sounds mixes to the same 94,998 stereo frames in both engines, byte for byte. Raven's menus, driven by the same key presses, draw the same 24 screens index for index; so do 11 status bar, plaque and intermission screens injected into a demo, and the 96 frame checks now with the bar drawn. Both engines write the same save folder, byte for byte; each loads its own save, the other's and the player's retail `s0` and `quick` saves to the same state; and a fifth play script takes every artifact and uses them from the inventory, tick for tick with C. `screenshot` writes the same PCX file.
+**Proving it.** Five new C comparisons join `Scripts/parity.sh`. A scripted scene of static, moving, stopped and local sounds mixes to the same 94,998 stereo frames in both engines, byte for byte. Raven's menus, driven by the same key presses, draw the same 24 screens index for index (22 since the multiplayer menu went, D-51); so do 11 status bar, plaque and intermission screens injected into a demo, and the 96 frame checks now with the bar drawn. Both engines write the same save folder, byte for byte; each loads its own save, the other's and the player's retail `s0` and `quick` saves to the same state; and a fifth play script takes every artifact and uses them from the inventory, tick for tick with C. `screenshot` writes the same PCX file.
 
 ### The C reference
 
@@ -394,7 +393,7 @@ Both variants then run `map <name>` through the first server frame of five pinne
 | Memory | Metal buffers use `.storageModeShared`: the software renderer writes straight into a shared texture |
 | Audio | The original 11,025 Hz mixer paints into a ring that an `AVAudioSourceNode` reads; the render callback never waits for the game |
 | Music | `AVMIDIPlayer` plays the game's `midi/*.mid` with the system sound bank; CD tracks play from files when present |
-| Networking | Network.framework UDP on port 26900 |
+| Networking | None: single player only (D-51) |
 
 <p align="center">
 <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/KL_Intel_Pentium_P54C_200.jpg/960px-KL_Intel_Pentium_P54C_200.jpg" alt="Intel Pentium P54C 200 MHz processor" height="260">
@@ -403,7 +402,7 @@ Both variants then run `map <name>` through the first server frame of five pinne
 <sub>Then and now. Left: the Intel Pentium that the engine's hand-tuned x86 assembly targeted (Konstantin Lanzet, CC BY-SA 3.0). Right: an Apple M1, SwiftHeXen2's minimum (Sonic8400, CC BY-SA 4.0).</sub>
 </p>
 
-Each later phase adds its section here as it closes: game data, HexenC, the client and demos, the software renderer, the server, the Metal renderer, the player's side, networking and the mission pack.
+Each later phase adds its section here as it closes: game data, HexenC, the client and demos, the software renderer, the server, the Metal renderer, the player's side and the mission pack.
 
 ## History of the engine
 
@@ -430,6 +429,7 @@ timeline
          : Phase 6 closed - the Swift server plays Blackmarsh to Barbican, tick for tick with Raven's engine
          : Phase 7 closed - the Metal renderer draws the same frames on the GPU, tint tables and all
          : Phase 8 closed - menus, status bar, sound, music and hub saves, the game playable from launch to save
+         : Phase 9 withdrawn - SwiftHeXen2 becomes single player only
 ```
 
 **1994–95: the Serpent Riders.** Raven Software of Madison, Wisconsin built *Heretic* and then *Hexen* on id Software's *Doom* engine. *Hexen* brought three character classes and **hubs**: groups of connected levels where a switch thrown in one opens a door in another.
@@ -456,11 +456,11 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: HeXen II C and headers 95,748; x86 assembly 19,854; SwiftHeXen2 so far 43,195" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: HeXen II C and headers 95,748; x86 assembly 19,854; SwiftHeXen2 so far 41,666" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 
-<p align="center"><img src="Docs/images/chart-tests.svg" alt="Bar chart of Swift Testing functions per test target, with the number parked in each: 484 functions in all, 15 parked" width="760"></p>
+<p align="center"><img src="Docs/images/chart-tests.svg" alt="Bar chart of Swift Testing functions per test target, with the number parked in each: 465 functions in all, 11 parked" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-retail.svg" alt="Bar chart of what the retail packs hold: 431 sounds, 367 alias models, 297 pictures, 50 sprites, 42 maps, 16 MIDI files" width="760"></p>
 
@@ -471,7 +471,7 @@ All five charts on this page are generated from the repository by [`Docs/images/
 | Fact | Value | Checked by |
 | --- | ---: | --- |
 | Retail packs | `pak0`, `pak1` and `pak3` match their SHA-256 digests; a wrong pack is rejected | T0.2 |
-| Test suites | 484 test functions: 469 pass, 15 are parked for a later phase, 0 fail | `Scripts/verify.sh` |
+| Test suites | 465 test functions: 454 pass, 11 are parked for Phase 10, 0 fail | `Scripts/verify.sh` |
 | Header CRC rule | 26905 for the source header, 38488 regenerated from `progs.dat` and `progs2.dat` | T0.4 |
 | Host clock | 15 frames of the C clock trace, adaptive ticks included, match exactly | T1.1 |
 | Console | 25 frames of console output, buttons and variables match the C trace line for line | T1.2 |
@@ -501,7 +501,7 @@ All five charts on this page are generated from the repository by [`Docs/images/
 | Tint tables on the GPU | All 131,072 entries of `tinttab.lmp` and `tinttab2.lmp` read back through the shader's own lookup; all 256 palette entries from the drawable | T7.3 |
 | Live switch | Software to Metal and back during live `demo1`, paused and resumed, with a `.gputrace` for Xcode | T7.6 |
 | Sound mix | 94,998 stereo frames over 512 host frames of a scripted `demo1` scene, byte for byte with C's `SND_DMA.C` and `SND_MIX.C` | T8.1, `Scripts/parity.sh` |
-| Menus | 24 screens driven by the same key presses, every index and palette byte identical to C | 8.5, `Scripts/parity.sh` |
+| Menus | 22 screens driven by the same key presses, every index and palette byte identical to C; the reference's main menu is patched to drop MULTIPLAYER as the port does (D-51) | 8.5, `Scripts/parity.sh` |
 | Status bar and screens | 11 screens of the bar, inventory row, information panel, a plaque and intermissions, identical to C; the 96 frame checks now draw the bar | 8.4, 8.6, `Scripts/parity.sh` |
 | Saves | Both engines write the same `c1` folder (372,267 bytes); C's save, Swift's save and the retail `s0` and `quick` load to the same state and save again byte for byte | T8.2, `Scripts/parity.sh` |
 | Hub round trip through a save | `demo1` → `demo2` → `demo1`, saved, loaded and crossed again: 585 ticks identical to C | T8.3, `Scripts/parity.sh` |

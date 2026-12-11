@@ -252,11 +252,10 @@ public struct GameHost: Sendable {
         }
     }
 
-    /// The runner's menu context with what only the host knows: mouse look and `host_time`.
+    /// The runner's menu context with what only the host knows: mouse look.
     private func menuContext(_ runner: some HostFrameRunner) -> MenuContext {
         var context = runner.menuContext
         context.isMouseLooking = buttons[.mouseLook].isHeld
-        context.hostTime = gameTime
         return context
     }
 

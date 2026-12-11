@@ -20,12 +20,9 @@ public struct GameSession: Sendable {
     /// How much of the game's console output has been passed to the client's console.
     private var consoleOutputShown = 0
 
-    /// Loads `progs.dat` and registers the game's commands and variables on the console.
-    /// `transport` opens UDP sockets for network play; pass `nil` to play only locally (`-nolan`).
-    public init(
-        assets: GameAssets, interpreter: CommandInterpreter = CommandInterpreter(),
-        transport: (any DatagramNetwork)? = UDPTransport()
-    ) throws {
+    /// Loads `progs.dat` and registers the game's commands and variables on the console. There is no network
+    /// play (design doc D-51): the client and server always talk through the loopback.
+    public init(assets: GameAssets, interpreter: CommandInterpreter = CommandInterpreter()) throws {
         let file = try assets.files.file("progs.dat")
         let program = try HexenProgram(data: file.contents, file: file.path)
         var interpreter = interpreter
@@ -36,7 +33,7 @@ public struct GameSession: Sendable {
         host = GameHost(interpreter: interpreter)
         // M_BuildBigCharWidth: the menus' big font kerning.
         host.useBigFontKerning(try? BigFontKerning(data: assets.files.file(BigFontKerning.path).contents))
-        game = LocalGame(assets: assets, program: program, transport: transport)
+        game = LocalGame(assets: assets, program: program)
     }
 
     public var client: GameClient { game.client }
@@ -108,7 +105,6 @@ public struct GameSession: Sendable {
     /// to the console the player sees.
     @discardableResult
     public mutating func advance(by delta: Float) -> HostFrame? {
-        host.role = game.hostRole
         game.client.viewSize = viewSize
         let frame = host.advance(by: delta, running: &game)
         if host.takeMissionPackIntroRequest() { game.client.showMissionPackIntro() }
@@ -119,12 +115,11 @@ public struct GameSession: Sendable {
         return frame
     }
 
-    /// `Host_Shutdown`'s network part: the server (if any) tells its players it is going, the
-    /// client tells its server it is leaving, and every socket closes. Call it before quitting.
+    /// `Host_Shutdown`'s network part: the server (if any) tells its player it is going and the loopback
+    /// closes. Call it before quitting.
     public mutating func shutDown() {
         game.disconnect()
         game.network.closeAll()
-        game.multiplayer.isListening = false
     }
 
     /// The latest level frame with the console line, chat line and menu added; `nil` before a level is shown.

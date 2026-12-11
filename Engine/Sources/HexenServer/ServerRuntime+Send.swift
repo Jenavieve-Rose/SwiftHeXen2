@@ -19,10 +19,7 @@ extension ServerRuntime {
         for index in clients.indices where clients[index].isActive {
             guard let connection = clients[index].connection else { continue }
             if clients[index].isSpawned {
-                guard try sendDatagram(to: index, over: connection, network: &network, machine: &machine) else {
-                    dropCrashedClient(index, network: &network)
-                    continue
-                }
+                try sendDatagram(to: index, over: connection, network: &network, machine: &machine)
             } else if !clients[index].sendsSignon {
                 if network.time - clients[index].lastMessageTime > Self.keepaliveInterval {
                     network.sendUnreliable([ServerCommand.nop.rawValue], to: connection)
@@ -54,10 +51,10 @@ extension ServerRuntime {
 
     /// `SV_SendClientDatagram`: the time, the player's view data and every visible entity, then
     /// the frame's sounds and particles and this client's own datagram if they fit. HeXen II's
-    /// buffers hold `NET_MAXMESSAGE` bytes. Returns `false` when the connection is gone.
+    /// buffers hold `NET_MAXMESSAGE` bytes.
     private mutating func sendDatagram(
         to index: Int, over connection: ConnectionID, network: inout ServerNetwork, machine: inout VirtualMachine
-    ) throws(VirtualMachineError.Fault) -> Bool {
+    ) throws(VirtualMachineError.Fault) {
         var message = NetworkMessageWriter()
         message.write(ServerCommand.time.rawValue)
         message.writeFloat(Float(time))
@@ -68,9 +65,9 @@ extension ServerRuntime {
         if message.count + datagram.count < limit { message.writeBytes(datagram.bytes) }
         if message.count + clients[index].datagram.count < limit { message.writeBytes(clients[index].datagram.bytes) }
         clients[index].datagram.clear()
-        // A loopback queue that is full drops the update, as WinQuake's does; only a closed
-        // network connection fails.
-        return network.sendUnreliable(message.bytes, to: connection) || connection == .loopback
+        // A loopback queue that is full drops the update, as WinQuake's does. Only a network connection could
+        // fail here, and there is no network play (design doc D-51).
+        network.sendUnreliable(message.bytes, to: connection)
     }
 
     /// `SV_UpdateToReliableMessages`: announces frag changes, then copies the broadcast

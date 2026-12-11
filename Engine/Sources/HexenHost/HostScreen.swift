@@ -57,7 +57,7 @@ struct HostScreen: Sendable {
             queuedCommands += effects.commands
         case "menu_load": openMenu(.load, context: context)
         case "menu_save": if context.canSave { openMenu(.save, context: context) }
-        case "menu_multiplayer": openMenu(.multiplayer, context: context)
+        case "menu_multiplayer": return LocalGame.noNetworkPlay  // No network play (design doc D-51).
         case "menu_options": openMenu(.options, context: context)
         case "menu_keys": openMenu(.keys, context: context)
         case "menu_video": openMenu(.video, context: context)

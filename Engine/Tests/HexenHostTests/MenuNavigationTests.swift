@@ -94,6 +94,34 @@ struct MenuNavigationTests {
         #expect(driver.commands.last == "playerclass 5\n")
     }
 
+    @Test("The main menu is SINGLE PLAYER, OPTIONS, HELP and QUIT, and its cursor wraps over four (design doc D-51)")
+    func mainMenu() {
+        var driver = Driver()
+        driver.press(.upArrow)
+        #expect(driver.menu.mainCursor == 3)
+        driver.press(.downArrow)
+        #expect(driver.menu.mainCursor == 0)
+        var pages: [MenuSystem.Page] = []
+        for line in 1...3 {
+            driver.menu.open(.main, context: driver.context)
+            driver.menu.mainCursor = line
+            driver.press(.enter)
+            pages.append(driver.menu.page)
+        }
+        #expect(pages == [.options, .help, .quit])
+        // M_Main_Draw's rows, 60 + line * 20, and the cursor dot at 54 + cursor * 20 beside QUIT.
+        let steps = driver.menu.drawing(MenuFrame())
+        let rows = steps.compactMap { step -> Int? in
+            guard case .bigCharacter(_, x: 72, let y) = step else { return nil }
+            return y
+        }
+        let dots = steps.compactMap { step -> Int? in
+            guard case .maskedPicture(_, x: 43, let y) = step else { return nil }
+            return y
+        }
+        #expect(Set(rows) == [60, 80, 100, 120] && dots == [114])
+    }
+
     @Test("menu_class sends the class and goes straight back to the game")
     func classFromGame() {
         var driver = Driver()
