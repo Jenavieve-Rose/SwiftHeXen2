@@ -40,15 +40,6 @@ public struct GameSession: Sendable {
     public var client: GameClient { game.client }
     /// The level being played, or `nil` before the first `map`.
     public var server: GameServer? { game.server }
-    /// Changes the running level directly, for scripted checks; does nothing before the first `map`.
-    public mutating func changeServer(
-        _ body: (inout GameServer) throws(VirtualMachineError) -> Void
-    ) throws(VirtualMachineError) {
-        guard var server = game.server else { return }
-        game.server = nil
-        defer { game.server = server }
-        try body(&server)
-    }
 
     /// The latest snapshot for the renderer.
     public var latestRenderFrame: RenderFrame? { game.latestRenderFrame }
@@ -184,12 +175,6 @@ public struct GameSession: Sendable {
         host.takeScreenSounds() + game.client.takeLocalSounds()
     }
 
-    /// Applies a server message to the client directly, as if the server had sent it: for scripted checks of
-    /// what the screen shows, such as a plaque or an intermission, without playing to it.
-    public mutating func deliverToClient(_ message: [UInt8]) throws(GameClient.MessageFailure) {
-        try game.client.receive(message)
-    }
-
     /// The CD track the quit menu's credits asked for, to play once (HeXen II's `CDAudio_Play (12, false)`).
     public mutating func takeMenuCDTrack() -> Int? {
         host.takeMenuCDTrack()
@@ -264,9 +249,9 @@ extension GameSession {
 }
 
 extension GameSession {
-    /// Whether Options shows SwiftHeXen2's More Options line (off for the comparison with Menu.c).
-    public var showsMoreOptions: Bool {
-        get { host.showsMoreOptions }
-        set { host.showsMoreOptions = newValue }
+    /// Whether the menus show SwiftHeXen2's additions (off for the comparison with Menu.c).
+    public var showsMacAdditions: Bool {
+        get { host.showsMacAdditions }
+        set { host.showsMacAdditions = newValue }
     }
 }

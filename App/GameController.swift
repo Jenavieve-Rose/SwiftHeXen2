@@ -67,8 +67,6 @@ final class GameController {
         session.registerDriverCommands(MusicDirector.commandNames + ["screenshot", "commands"])
         let launchArguments = choice.game == GameFileSystem.baseGame ? [] : ["-game", choice.game]
         session.start(scripts: profile, launchArguments: launchArguments)
-        // The launcher's class, after `config.cfg` has set the one last played (Host_Class_f).
-        if let playerClass = choice.playerClass { session.enqueue("playerclass \(playerClass)\n") }
         // WinQuake plays the start-up demos here; SwiftHeXen2 opens the main menu instead.
         session.openMainMenu()
     }

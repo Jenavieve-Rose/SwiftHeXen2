@@ -49,8 +49,6 @@ struct AreaTree: Sendable {
         return index
     }
 
-    func isLinked(_ entity: EntityID) -> Bool { placements[entity] != nil }
-
     /// Whether an entity is still filed as a trigger in a given node.
     func isTrigger(_ entity: EntityID, in node: Int) -> Bool {
         guard let placement = placements[entity] else { return false }

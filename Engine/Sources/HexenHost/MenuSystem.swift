@@ -48,8 +48,6 @@ public struct MenuContext: Sendable {
 struct MenuSystem: Sendable {
     enum Page: Sendable, Equatable {
         case main, singlePlayer, playerClass, difficulty, load, save, options, keys, help, quit, video
-        /// SwiftHeXen2's Mac settings: mouse wheel weapons and spatial sound (design doc D-45).
-        case moreOptions
         /// "Are you sure you want to start a new game?", HeXen II's `SCR_ModalMessage`.
         case confirmNewGame
     }
@@ -65,9 +63,9 @@ struct MenuSystem: Sendable {
     var difficultyCursor = 0
     var loadCursor = 0
     var optionsCursor = 0
-    var moreOptionsCursor = 0
-    /// Whether Options shows the More Options line. The C comparison turns it off, as HeXen II has no line there.
-    public var showsMoreOptions = true
+    /// Whether the menus show SwiftHeXen2's additions: the Spatial Headphones line in Options and the next and
+    /// previous weapon actions in Customize Controls. The C comparison turns them off, as HeXen II has neither.
+    public var showsMacAdditions = true
     var keysCursor = 0
     /// `keys_top`: the first of the keys menu's lines in view.
     var keysTop = 0
@@ -118,8 +116,10 @@ struct MenuSystem: Sendable {
         case .help: helpPage = 0
         case .options:
             // M_Menu_Options_f: the line after Video Options ("Use Mouse" in a Windows window) may be hidden.
-            if optionsCursor == Self.moreOptionsLine, !showsMoreOptions { optionsCursor = 0 }
-        case .moreOptions: moreOptionsCursor = 0
+            if optionsCursor == Self.spatialHeadphonesLine, !showsMacAdditions { optionsCursor = 0 }
+        case .keys:
+            keysCursor = min(keysCursor, bindableActions.count - 1)
+            keysTop = min(keysTop, keysCursor)
         case .video:
             if context.videoMenu != videoMenuKind { videoCursor = 0 }
             videoMenuKind = context.videoMenu
@@ -142,7 +142,6 @@ struct MenuSystem: Sendable {
         case .keys: pressKeys(key, context: context, interpreter: &interpreter, effects: &effects)
         case .help: pressHelp(key, context: context)
         case .video: pressVideo(key, context: context, interpreter: &interpreter, effects: &effects)
-        case .moreOptions: pressMoreOptions(key, context: context, interpreter: &interpreter, effects: &effects)
         case .quit: pressQuit(key, effects: &effects)
         }
         return effects

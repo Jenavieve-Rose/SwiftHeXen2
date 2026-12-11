@@ -6,8 +6,8 @@ extension MenuSystem {
     /// `KEYS_SIZE`: the keys menu's lines in view; it scrolls through the rest.
     static let keysVisibleLines = 14
 
-    /// `bindnames`: the 43 actions the keys menu binds, and how it names them.
-    static let bindableActions: [(command: String, name: String)] = [
+    /// `bindnames`: the 43 actions HeXen II's keys menu binds, and how it names them.
+    static let originalBindableActions: [(command: String, name: String)] = [
         ("+attack", "attack"), ("impulse 10", "change weapon"), ("+jump", "jump / swim up"),
         ("+forward", "walk forward"), ("+back", "backpedal"), ("+left", "turn left"), ("+right", "turn right"),
         ("+speed", "run"), ("+moveleft", "step left"), ("+moveright", "step right"), ("+strafe", "sidestep"),
@@ -23,10 +23,24 @@ extension MenuSystem {
         ("impulse 112", "inv:flight"), ("impulse 113", "inv:force cube"), ("impulse 114", "inv:icon defn"),
     ]
 
+    /// SwiftHeXen2's list: HeXen II's, with its "change weapon" (impulse 10, the next weapon) named for what it
+    /// does and joined by the previous weapon (impulse 12), so either can go on the mouse wheel.
+    static let macBindableActions: [(command: String, name: String)] =
+        originalBindableActions.flatMap { action in
+            action.command == "impulse 10"
+                ? [("impulse 10", "next weapon"), ("impulse 12", "previous weapon")] : [action]
+        }
+
+    /// The actions the keys menu shows: SwiftHeXen2's, or HeXen II's own for the C comparison.
+    var bindableActions: [(command: String, name: String)] {
+        showsMacAdditions ? Self.macBindableActions : Self.originalBindableActions
+    }
+
     mutating func pressKeys(
         _ key: Key, context: MenuContext, interpreter: inout CommandInterpreter, effects: inout Effects
     ) {
-        let command = Self.bindableActions[keysCursor].command
+        let bindableActions = bindableActions
+        let command = bindableActions[keysCursor].command
         if isGrabbingKey {
             effects.sounds.append(MenuSound.move)
             if key != .escape, key.number != UInt8(ascii: "`") {
@@ -39,7 +53,7 @@ extension MenuSystem {
         case .escape: open(.options, context: context)
         case .leftArrow, .upArrow, .downArrow, .rightArrow:
             let step = key == .leftArrow || key == .upArrow ? -1 : 1
-            Self.move(&keysCursor, by: step, count: Self.bindableActions.count, effects: &effects)
+            Self.move(&keysCursor, by: step, count: bindableActions.count, effects: &effects)
         case .enter:
             effects.sounds.append(MenuSound.enter)
             if Self.keys(boundTo: command, in: interpreter.bindings).count == 2 {

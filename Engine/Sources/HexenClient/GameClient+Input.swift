@@ -282,10 +282,6 @@ extension GameClient {
 }
 
 extension GameClient {
-    /// Whether the screen shows the player's view this frame, so the view pitch drifts
-    /// (`V_RenderView` runs `V_CalcRefdef` only when signed on, not paused and not at intermission).
-    public var showsPlayerView: Bool { isSignedOn && state.intermission == 0 && !state.isPaused }
-
     /// While `reconnect`'s loading plaque is up (`scr_disabled_for_loading`), the screen SCR_BeginLoadingPlaque
     /// drew stays: the faded game with the plaque. `nil` when the screen updates normally.
     public var loadingPlaque: LoadingProgress? { isLoadingScreenUp ? loadingPlaqueProgress : nil }

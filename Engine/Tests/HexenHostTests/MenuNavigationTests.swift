@@ -160,7 +160,7 @@ struct MenuNavigationTests {
         for _ in 0..<20 { driver.press(.downArrow) }
         #expect(driver.menu.keysCursor == 21)
         #expect(driver.menu.keysTop == 21 - MenuSystem.keysVisibleLines + 1)
-        #expect(MenuSystem.bindableActions.count == 43)
+        #expect(MenuSystem.originalBindableActions.count == 43)
     }
 
     @Test("Help turns through five pages both ways")

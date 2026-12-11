@@ -30,7 +30,7 @@ open build/Build/Products/Release/SwiftHeXen2.app
 
 ## 4. Point it at your game
 
-The first launch asks for your *HeXen II* folder: the one that holds `data1`, which in turn holds `pak0.pak`, `pak1.pak`, `progs.dat`, `progs2.dat` and `strings.txt`. If the mission pack is installed, its `portals` folder sits next to `data1`. Pick a class and a renderer, then press Play.
+The first launch asks for your *HeXen II* folder: the one that holds `data1`, which in turn holds `pak0.pak`, `pak1.pak`, `progs.dat`, `progs2.dat` and `strings.txt`. If the mission pack is installed, its `portals` folder sits next to `data1`. Pick a renderer, then press Play; you choose your class in the game, when you start a new mission.
 
 The app never copies or changes your game files.
 

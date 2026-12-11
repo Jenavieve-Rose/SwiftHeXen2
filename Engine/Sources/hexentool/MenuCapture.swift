@@ -43,8 +43,8 @@ struct MenuCapture {
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         var session = try GameSession(assets: assets)
         session.start(scripts: StartupScripts(files: assets.files))
-        // Menu.c has no line after Video Options on the Mac's reference: hide SwiftHeXen2's own (D-45).
-        session.showsMoreOptions = false
+        // Menu.c has no line after Video Options and no previous weapon action: hide SwiftHeXen2's own (D-45).
+        session.showsMacAdditions = false
         let renderer = try SoftwareRenderer(assets: assets)
         var captured = 0
         for step in steps {

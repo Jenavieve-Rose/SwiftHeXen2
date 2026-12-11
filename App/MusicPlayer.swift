@@ -81,8 +81,10 @@ final class MusicPlayer {
 
     private func resolve(_ cue: MusicCue) -> MusicSource? {
         switch cue {
-        case .song(let name): library.song(named: name)
-        case .track(let number, let fallbackSong): library.track(number) ?? library.song(named: fallbackSong)
+        case .song(let name): library.sequence(named: name)
+        case .track(let number, let song, let fallsBackToMIDI):
+            library.track(number) ?? library.recording(ofSong: song)
+                ?? (fallsBackToMIDI ? library.sequence(named: song) : nil)
         }
     }
 

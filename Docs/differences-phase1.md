@@ -40,7 +40,7 @@ that phase's difference chunk picks it up; **not ported** says why.
 
 | Difference | Port |
 | --- | --- |
-| No mouse wheel: `K_MWHEELUP` (239) and `K_MWHEELDOWN` (240), their names and their console scrolling are gone | Not ported, kept as an extension: decision D-11. Mac mice and trackpads scroll, the numbers are unused by HeXen II, and no HeXen II `config.cfg` can name them. `cl_wheelweapons` keeps picking weapons with impulses 10 and 12, which `impulse.hc` still reads as next and previous weapon |
+| No mouse wheel: `K_MWHEELUP` (239) and `K_MWHEELDOWN` (240), their names and their console scrolling are gone | Not ported, kept as an extension: decision D-11. Mac mice and trackpads scroll, the numbers are unused by HeXen II, and no HeXen II `config.cfg` can name them. The keys menu's next weapon (impulse 10) and previous weapon (impulse 12), which `impulse.hc` still reads that way, can be bound to them |
 | `Key_Event` stops the engine with `ctrl-alt-del pressed` when Control, Alt and Delete are all down | Not ported: a DOS-era escape hatch. macOS reserves its own quit keys |
 | `Key_Event` queues `map keep1` on any key press while `cl.intermission` is 12 (the end of the mission pack) | Phase 8 (chunk 8.6, intermissions) |
 | Key names, `keyshift`, `consolekeys`, `menubound`, binding and the console line editor are otherwise unchanged | None needed |

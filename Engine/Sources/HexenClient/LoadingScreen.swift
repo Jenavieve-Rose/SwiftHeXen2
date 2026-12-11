@@ -14,7 +14,8 @@ public struct LoadingScreen: Sendable, Equatable {
     public private(set) var stage = 0
     public private(set) var current = 0
     public private(set) var total = 0
-    /// What each `D_ShowLoadingSize` drew since the last `takeShownSteps`, oldest first.
+    /// What each `D_ShowLoadingSize` drew during the latest load, oldest first. A new load starts the list
+    /// afresh, so it never holds more than one load's screens.
     public private(set) var shownSteps: [LoadingProgress] = []
 
     public init() {}
@@ -29,6 +30,7 @@ public struct LoadingScreen: Sendable, Equatable {
 
     /// SV_SpawnServer before the level's file is read: stage 1 of 100, then 10 for the program and 5 more.
     public mutating func beginServerSpawn() {
+        shownSteps = []
         total = 100
         current = 0
         stage = 1
@@ -62,6 +64,9 @@ public struct LoadingScreen: Sendable, Equatable {
     /// CL_ParseServerInfo with `precache` on (the client always loads every precache): stage 2 counting every
     /// model after the world and every sound, one step each, then cleared.
     mutating func precache(modelCount: Int, soundCount: Int) {
+        // A client loading on its own, as a demo does, starts a new load; after a local server's spawn it
+        // continues that load (stage 2, from `awaitClient`).
+        if stage == 0 { shownSteps = [] }
         total = modelCount + soundCount
         current = 1
         stage = 2

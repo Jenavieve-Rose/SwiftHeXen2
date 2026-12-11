@@ -42,10 +42,10 @@ extension GameHost {
 }
 
 extension GameHost {
-    /// Whether Options shows SwiftHeXen2's More Options line. `hexentool menus` turns it off to compare the
-    /// options screen with Menu.c's.
-    public var showsMoreOptions: Bool {
-        get { screen.menu.showsMoreOptions }
-        set { screen.menu.showsMoreOptions = newValue }
+    /// Whether the menus show SwiftHeXen2's additions (the Spatial Headphones line, the next and previous weapon
+    /// actions). `hexentool menus` turns them off to compare the screens with Menu.c's.
+    public var showsMacAdditions: Bool {
+        get { screen.menu.showsMacAdditions }
+        set { screen.menu.showsMacAdditions = newValue }
     }
 }

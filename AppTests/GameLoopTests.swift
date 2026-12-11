@@ -90,7 +90,7 @@ struct GameLoopTests {
         return folder
     }
 
-    private static func settings(game: String = "data1", playerClass: PlayerClass, renderer: GameDisplay.Backend)
+    private static func settings(game: String = "data1", renderer: GameDisplay.Backend)
         throws -> (LaunchSettings, () -> Void)
     {
         let suite = "SwiftHeXen2Tests-\(UUID().uuidString)"
@@ -98,23 +98,22 @@ struct GameLoopTests {
         let settings = LaunchSettings(defaults: defaults)
         settings.folder = RetailData.directory
         settings.game = game
-        settings.playerClass = playerClass
         settings.renderer = renderer
         return (settings, { defaults.removePersistentDomain(forName: suite) })
     }
 
     @Test(
-        "T8.7: launch with a class, play, travel the hub, save, quit, relaunch, load and play on",
+        "T8.7: launch, choose a class, play, travel the hub, save, quit, relaunch, load and play on",
         arguments: GameDisplay.Backend.allCases)
     func saveAndResume(renderer: GameDisplay.Backend) throws {
         let support = try Self.temporaryFolder()
         defer { try? FileManager.default.removeItem(at: support) }
-        let (settings, forget) = try Self.settings(playerClass: .necromancer, renderer: renderer)
+        let (settings, forget) = try Self.settings(renderer: renderer)
         defer { forget() }
 
         let first = try Harness(settings: settings, support: support)
         #expect(first.controller.keyDestination == .menu, "The game opens on the main menu")
-        first.enter("skill 1; map demo1")
+        first.enter("playerclass 3; skill 1; map demo1")
         #expect(first.run { first.isPlaying && first.level == "demo1" })
         #expect(first.controller.keyDestination == .game)
         #expect(first.run { first.playerClass == PlayerClass.necromancer.rawValue })
@@ -164,7 +163,7 @@ struct GameLoopTests {
         let (width, height, scale, imageWidth, imageHeight) = points
         let support = try Self.temporaryFolder()
         defer { try? FileManager.default.removeItem(at: support) }
-        let (settings, forget) = try Self.settings(playerClass: .paladin, renderer: .metal)
+        let (settings, forget) = try Self.settings(renderer: .metal)
         defer { forget() }
         let harness = try Harness(settings: settings, support: support)
         harness.enter("map demo1")
@@ -184,7 +183,7 @@ struct GameLoopTests {
     func refocusReleasesKeys() throws {
         let support = try Self.temporaryFolder()
         defer { try? FileManager.default.removeItem(at: support) }
-        let (settings, forget) = try Self.settings(playerClass: .assassin, renderer: .software)
+        let (settings, forget) = try Self.settings(renderer: .software)
         defer { forget() }
         let harness = try Harness(settings: settings, support: support)
         harness.enter("map demo1")
@@ -208,14 +207,14 @@ struct GameLoopTests {
     }
 
     @Test(
-        "The mission pack starts with the Demoness", .tags(.missionPackData), .enabled(if: RetailData.hasMissionPack))
+        "The mission pack plays as the Demoness", .tags(.missionPackData), .enabled(if: RetailData.hasMissionPack))
     func missionPack() throws {
         let support = try Self.temporaryFolder()
         defer { try? FileManager.default.removeItem(at: support) }
-        let (settings, forget) = try Self.settings(game: "portals", playerClass: .demoness, renderer: .software)
+        let (settings, forget) = try Self.settings(game: "portals", renderer: .software)
         defer { forget() }
         let harness = try Harness(settings: settings, support: support)
-        harness.enter("map keep1")
+        harness.enter("playerclass 5; map keep1")
         #expect(harness.run { harness.isPlaying && harness.level == "keep1" })
         #expect(harness.run { harness.playerClass == PlayerClass.demoness.rawValue })
         harness.run(frames: 300)

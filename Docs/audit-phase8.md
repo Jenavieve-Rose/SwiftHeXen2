@@ -25,10 +25,10 @@ gate: every row says where the Swift code does it, which decision keeps it diffe
 | Id | Result | Evidence |
 | --- | --- | --- |
 | 8.1 | Done | `Docs/differences-phase8.md`: `Sbar.c`, `Menu.c`, `Screen.c`, `Host_cmd.c`, `SND_*.C` and `midi.c` against WinQuake 1.09 |
-| 8.2 | Done | `App/KeyMapping.swift`, `ControllerInput.swift`, `ControllerLayout.swift` (D-37), `GameHost+Input.swift`; the inventory and bar actions and `clc_inv_select`; mouse buttons 1 to 5 (D-46); mouse-wheel weapons in More Options (D-45) |
-| 8.3 | Done | `SoundMixer` with HeXen II's rules: moving sounds, stop-sound on dynamic channels only, attenuation 4 always starts; `AudioOutput` on `AVAudioEngine`, with `snd_spatial` in More Options; T8.1 |
+| 8.2 | Done | `App/KeyMapping.swift`, `ControllerInput.swift`, `ControllerLayout.swift` (D-37), `GameHost+Input.swift`; the inventory and bar actions and `clc_inv_select`; mouse buttons 1 to 5 (D-46); next and previous weapon in the keys menu (D-62) |
+| 8.3 | Done | `SoundMixer` with HeXen II's rules: moving sounds, stop-sound on dynamic channels only, attenuation 4 always starts; `AudioOutput` on `AVAudioEngine`, with `snd_spatial` as Options › Spatial Headphones (D-62); T8.1 |
 | 8.4 | Done | `StatusBar*.swift` from `Sbar.c`; `Reference/verify_hud.py` (11 screens) and `verify_frames.py` (96 frames, now with the bar) identical to C; HUD styles classic and translucent (D-40, ledger L-33 closed) |
-| 8.5 | Done | `MenuSystem*.swift` from `Menu.c`; `Reference/verify_menus.py`: 24 screens driven by the same keys identical to C; `MenuNavigationTests`, `RetailMenuTests`, `MoreOptionsTests` |
+| 8.5 | Done | `MenuSystem*.swift` from `Menu.c`; `Reference/verify_menus.py`: 24 screens driven by the same keys identical to C; `MenuNavigationTests`, `RetailMenuTests`, `MacMenuAdditionsTests` |
 | 8.6 | Done | `ScreenOverlay+*.swift` and `ScreenTexts` from `Screen.c`: plaques, the info plaque, the pause picture, all twelve intermission screens (D-41, D-42); `verify_hud.py` |
 | 8.7 | Done | `HexenServer/Saved*.swift`, `SaveDirectory.swift`: slot folders with `info.dat` version 5 and a `.gip` per level visited (as C, no save keeps `clients.gip`); locale-independent numbers; a staged folder swapped in with one rename; saves in the game folder read in place (D-47); T8.2, T8.3 |
 | 8.8 | Done | `MusicDirector`, `MusicLibrary`, `MusicPlayer`, `GameMusic`: Ogg Vorbis first (D-32), MIDI through `AVMIDIPlayer`, CD tracks from `music/trackNN`, `bgmtype` chooses (D-36); T8.6 |
@@ -72,4 +72,4 @@ gate: every row says where the Swift code does it, which decision keeps it diffe
 - **Left for Phase 9.** The multiplayer menus (Setup, Join, New Game, Load) and network play from them.
 - **Left for Phase 10.** The mission pack's intro and loading screens: nothing sets `intro_playing` or `loading_stage` yet, so the loading bars and the intro's bottom plaque, which the renderer can draw, are not shown. `commands` is catalogued but does nothing.
 - **Unit tests only.** The deathmatch overlays with real scores, the pause picture and the loading bars have no C comparison yet.
-- **Kept on purpose.** Saves in Application Support, swapped in atomically (D-47); Ogg Vorbis music first (D-32); two HUD styles (D-40); More Options (D-45); MOUSE4 and MOUSE5 (D-46). Under an intermission the Metal renderer clears around the picture, where the software renderer, like C, leaves the last view.
+- **Kept on purpose.** Saves in Application Support, swapped in atomically (D-47); Ogg Vorbis music first (D-32); two HUD styles (D-40); Spatial Headphones and the weapon actions (D-45, D-62); MOUSE4 and MOUSE5 (D-46). Under an intermission the Metal renderer clears around the picture, where the software renderer, like C, leaves the last view.

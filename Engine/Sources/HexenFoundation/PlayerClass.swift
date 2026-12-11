@@ -9,7 +9,4 @@ public enum PlayerClass: Int, Sendable, CaseIterable {
     case assassin = 4
     /// The mission pack's fifth class, the Demoness.
     case demoness = 5
-
-    /// The four classes of the original game, without the mission pack.
-    public static let originalClasses: [PlayerClass] = [.paladin, .crusader, .necromancer, .assassin]
 }

@@ -9,8 +9,6 @@ import HexenFoundation
 /// objective *n* + 32.
 public struct ObjectiveList: Sendable, Equatable {
     public static let path = "infolist.txt"
-    /// Two 32-bit masks (`info_mask`, `info_mask2`).
-    public static let maximumObjectiveCount = 64
 
     public let lines: [String]
 

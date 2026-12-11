@@ -39,13 +39,4 @@ extension GameServer {
         default: return .zero
         }
     }
-
-    /// Sets an entity's number field by name, as the C reference's `hud` capture writes `entvars_t`. Does
-    /// nothing when the program has no such number field.
-    public mutating func setEntityNumber(_ name: String, of entity: EntityID, to value: Float) {
-        guard let definition = machine.program.fieldDefinition(named: name),
-            case .float = machine.entities.value(of: definition, for: entity)
-        else { return }
-        machine.entities.setValue(.float(value), of: definition, for: entity)
-    }
 }

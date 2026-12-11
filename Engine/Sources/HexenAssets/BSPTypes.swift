@@ -189,13 +189,6 @@ extension BSPMap {
 
         public var isSky: Bool { name.hasPrefix("sky") }
         public var isLiquid: Bool { name.hasPrefix("*") }
-        /// `*black…`: drawn tiled and black, not as turbulent liquid (`Mod_LoadFaces` in `MODEL.C`).
-        public var isBlack: Bool { name.hasPrefix("*BLACK") }
-        /// `*rtex078…`: translucent when `r_transwater` is set (`Mod_LoadFaces`, compared ignoring case).
-        public var isTranslucentWater: Bool { isLiquid && name.lowercased().hasPrefix("*rtex078") }
-        /// `*lowlight…`: translucent whatever `r_transwater` says, because of the precedence of the C condition
-        /// `r_transwater.value && (A) || (B)` in `Mod_LoadFaces`.
-        public var isAlwaysTranslucent: Bool { isLiquid && name.lowercased().hasPrefix("*lowlight") }
 
         public static func == (lhs: Texture, rhs: Texture) -> Bool {
             lhs.name == rhs.name && lhs.width == rhs.width && lhs.height == rhs.height

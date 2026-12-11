@@ -33,7 +33,7 @@ public enum CampaignCheckpoints {
     public static let url = URL(filePath: #filePath).deletingLastPathComponent()
         .appending(path: "../HexenHostTests/Fixtures/campaign-checkpoints-v\(version).tsv").standardizedFileURL
 
-    /// The columns of `CampaignCheckpoint.row`, as `ScriptedPlay.campaignHeader` names them.
+    /// The columns of `CampaignCheckpoint.row`, as `Reference/verify_campaign.py` names them.
     public static let columns = [
         "map", "class", "skill", "program", "edicts", "models", "sounds", "signon", "signedon", "frames", "time", "x",
         "y", "z", "pitch", "yaw", "roll", "health", "experience", "level", "weapon", "flags",

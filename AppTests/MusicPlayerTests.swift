@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Chunk 8.8 and T8.6: every retail song loads as MIDI and as its recording; a song plays from its recording when
-// the data has one and from MIDI when not; a missing song is silence. Ledger row L-23.
+// Chunk 8.8 and T8.6: every retail song loads as MIDI and as its recording. `bgmtype midi` plays MIDI only; `cd`
+// plays the CD's recordings only; `all` plays the recording and falls back to MIDI; a missing song is silence.
+// Ledger row L-23; design doc D-63.
 import AVFoundation
 import Foundation
 import HexenAssets
@@ -61,32 +62,41 @@ struct MusicPlayerTests {
         }
     }
 
-    @Test("A level's song plays from its recording, and the player says so as MIDI_Play does")
-    func songPrefersRecording() throws {
+    @Test("A MIDI song plays from the packs even when a recording exists, and the player says so as MIDI_Play does")
+    func songPlaysMIDI() throws {
         let music = MusicPlayer(files: try Self.files())
         let printed = music.update(cue: .song("casa1"), playback: .init(volume: 0))
-        guard case .recording(let url) = music.source else {
-            Issue.record("Expected the recording, got \(String(describing: music.source))")
+        guard case .sequence(let path, _) = music.source else {
+            Issue.record("Expected the MIDI file, got \(String(describing: music.source))")
             return
         }
-        #expect(url.lastPathComponent == "casa1.ogg")
-        #expect(printed == "Playing midi file casa1.ogg\n")
+        #expect(path == "midi/casa1.mid")
+        #expect(printed == "Playing midi file midi/casa1.mid\n")
         #expect(!music.isSounding, "A volume of 0 pauses, as CDAudio_Update does")
         music.stop()
         #expect(music.source == nil && music.cue == nil)
     }
 
-    @Test("A song without a recording plays from MIDI; with neither it is silence and play goes on")
-    func songFallsBackToMIDI() throws {
+    @Test("CD music needs a recording; All Codecs falls back to MIDI; with neither it is silence and play goes on")
+    func cdAndAllCodecs() throws {
         let folder = try Self.dataWithOneRecording()
         defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
         let library = MusicLibrary(files: try GameFileSystem(directory: folder))
-        #expect(library.song(named: "casa1").map(Self.isRecording) == true)
+        #expect(library.recording(ofSong: "casa1").map(Self.isRecording) == true)
+        #expect(library.recording(ofSong: "casa2") == nil)
         #expect(
-            library.song(named: "casa2")
+            library.sequence(named: "casa2")
                 == .sequence(path: "midi/casa2.mid", data: try Self.files().file("midi/casa2.mid").contents))
-        #expect(library.song(named: "nosuchsong") == nil)
-        #expect(library.song(named: "") == nil)
+        #expect(library.sequence(named: "nosuchsong") == nil)
+        #expect(library.sequence(named: "") == nil)
+
+        let player = MusicPlayer(files: try GameFileSystem(directory: folder))
+        player.update(cue: .track(3, song: "casa2", fallsBackToMIDI: false), playback: .init(volume: 0))
+        #expect(player.source == nil, "CD music without a recording is silent")
+        player.update(cue: .track(3, song: "casa2", fallsBackToMIDI: true), playback: .init(volume: 0))
+        #expect(player.source?.displayPath == "midi/casa2.mid", "All Codecs falls back to MIDI")
+        player.update(cue: .track(3, song: "casa1", fallsBackToMIDI: true), playback: .init(volume: 0))
+        #expect(player.source.map(Self.isRecording) == true, "All Codecs prefers the recording")
 
         let music = MusicPlayer(files: try GameFileSystem(directory: folder))
         #expect(
@@ -104,7 +114,7 @@ struct MusicPlayerTests {
         try FileManager.default.copyItem(
             at: folder.appending(path: "music/casa1.ogg"), to: pack.appending(path: "casa1.ogg"))
         let library = MusicLibrary(files: try GameFileSystem(directory: folder, game: "portals"))
-        guard case .recording(let url) = library.song(named: "casa1") else {
+        guard case .recording(let url) = library.recording(ofSong: "casa1") else {
             Issue.record("Expected a recording")
             return
         }
@@ -116,9 +126,9 @@ struct MusicPlayerTests {
         let library = MusicLibrary(files: try Self.files())
         for track in [0, 1, 99] { #expect(library.track(track) == nil) }
         let music = MusicPlayer(files: try Self.files())
-        #expect(music.update(cue: .track(5, fallbackSong: ""), playback: .init(volume: 0)) == "")
+        #expect(music.update(cue: .track(5, song: "", fallsBackToMIDI: true), playback: .init(volume: 0)) == "")
         #expect(music.source == nil)
-        music.update(cue: .track(5, fallbackSong: "egyp1"), playback: .init(volume: 0))
+        music.update(cue: .track(5, song: "egyp1", fallsBackToMIDI: false), playback: .init(volume: 0))
         #expect(music.source.map(Self.isRecording) == true)
     }
 
@@ -132,6 +142,28 @@ struct MusicPlayerTests {
             return
         }
         #expect(url.lastPathComponent == "track12.ogg")
+    }
+
+    @Test(
+        "With portals, the Tibet levels' songs come from the mission pack and its keep levels' from data1",
+        .tags(.missionPackData), .enabled(if: RetailData.hasMissionPack))
+    func missionPackSongs() throws {
+        let library = MusicLibrary(files: try Self.files(game: "portals"))
+        for song in Self.missionPackSongs {
+            guard case .recording(let url) = library.recording(ofSong: song) else {
+                Issue.record("Expected music/\(song).ogg")
+                continue
+            }
+            let folder = url.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent
+            #expect(folder.lowercased() == "portals")
+            #expect(library.sequence(named: song)?.displayPath == "midi/\(song).mid")
+        }
+        // keep1 to keep5 name the original game's castle songs (casa1 to casa4, casb1).
+        guard case .recording(let url) = library.recording(ofSong: "casa1") else {
+            Issue.record("Expected data1's music/casa1.ogg")
+            return
+        }
+        #expect(url.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent == "data1")
     }
 
     private static func isRecording(_ source: MusicSource) -> Bool {

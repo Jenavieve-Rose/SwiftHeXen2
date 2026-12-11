@@ -87,8 +87,6 @@ public enum StatusField: Int, Sendable, CaseIterable {
         }
     }
 
-    /// The fields that change the status bar (`SC1_STAT_BAR`): every first-set field up to the invincibility count.
-    public var changesStatusBar: Bool { rawValue <= StatusField.invincibility.rawValue }
     /// The fields that change the inventory (`SC1_INV`): the artifact counts.
     public var changesInventory: Bool {
         (StatusField.torches.rawValue...StatusField.invincibility.rawValue) ~= rawValue

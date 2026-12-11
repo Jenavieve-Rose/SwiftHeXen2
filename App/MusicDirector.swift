@@ -8,23 +8,32 @@ import HexenFoundation
 
 /// `bgmtype`: which kind of music the levels play. Compared without regard to case, as `strcmpi` does.
 enum MusicType: Equatable {
-    case midi, cd, none
+    /// `midi`: the level's song as MIDI from the packs, through Apple's MIDI synthesizer.
+    case midi
+    /// `cd`: the CD's music, as recordings in the game folder's `music/`; silence where there is none.
+    case cd
+    /// `all` (SwiftHeXen2's "All Codecs"): the CD's music where there is a recording, the MIDI song where not.
+    case allCodecs
+    case none
 
     init(variable: String) {
         switch variable.lowercased() {
         case "midi": self = .midi
         case "cd": self = .cd
+        case "all": self = .allCodecs
         default: self = .none
         }
     }
 }
 
-/// A song by name (MIDI or its recording) or a CD track by number.
+/// A song played as MIDI, or a CD track by number.
 enum MusicCue: Hashable {
+    /// A song by name, played as MIDI from the packs (`bgmtype midi`, `midi_play`).
     case song(String)
-    /// A CD track. A Mac has no CD, so when the data holds no recording of the track the level's song plays
-    /// instead, and the retail `bgmtype "cd"` is not silent. An empty name means no fallback.
-    case track(Int, fallbackSong: String)
+    /// A CD track. A Mac has no CD, so the track plays from `music/trackNN`, else from the recording of the
+    /// level's song (`music/<song>`), the same music as the CD's. With `fallsBackToMIDI` a level with neither
+    /// plays its song as MIDI; without, it is silent. An empty song means no fallback at all.
+    case track(Int, song: String, fallsBackToMIDI: Bool)
 }
 
 /// The music state the console commands and the level's messages set.
@@ -75,12 +84,14 @@ struct MusicDirector {
 
     /// What should be playing under `type`; `nil` is silence.
     func cue(for type: MusicType) -> MusicCue? {
-        if let menuTrack { return .track(menuTrack, fallbackSong: "") }
+        if let menuTrack { return .track(menuTrack, song: "", fallsBackToMIDI: false) }
         if let requestedSong { return .song(requestedSong) }
         guard let level else { return nil }
         switch type {
         case .midi: return isSongStopped || level.songName.isEmpty ? nil : .song(level.songName)
-        case .cd: return .track(level.track, fallbackSong: isSongStopped ? "" : level.songName)
+        case .cd, .allCodecs:
+            return .track(
+                level.track, song: isSongStopped ? "" : level.songName, fallsBackToMIDI: type == .allCodecs)
         case .none: return nil
         }
     }

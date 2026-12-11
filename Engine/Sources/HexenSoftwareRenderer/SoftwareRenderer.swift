@@ -65,7 +65,6 @@ public final class SoftwareRenderer {
     var models: [ClientModel?] = []
     /// The level's static entities, indexed as `PreparedWorld.staticFragments` refers to them.
     var staticPoses: [EntityPose] = []
-    var viewEntityNumber = 0
 
     // Edge scanning (r_edge.c, r_draw.c).
     var edges: [ScanEdge]

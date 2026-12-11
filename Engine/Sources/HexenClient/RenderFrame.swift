@@ -101,11 +101,6 @@ public struct RenderFrame: Sendable {
     public let staticSounds: [StaticSound]
     public let cdTrack: Int
     public let loopTrack: Int
-
-    /// Static entities in a leaf the camera can potentially see.
-    public var visibleStaticEntities: [StaticEntity] {
-        staticEntities.filter { $0.leaves.contains(where: potentiallyVisibleSet.contains(leaf:)) }
-    }
 }
 
 extension RenderFrame {

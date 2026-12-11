@@ -50,9 +50,14 @@ extension MenuSystem {
         slider(.mouseSpeed, (frame.number("sensitivity") - 1) / 10)
         label(.musicType, "            Music Type")
         let musicType = (frame.variables.value(named: "bgmtype") ?? "").lowercased()
-        Self.print(
-            musicType == "midi" ? "MIDI" : musicType == "cd" ? "CD" : "None", x: 220, y: row(.musicType),
-            into: &steps)
+        let musicTypeName =
+            switch musicType {
+            case "midi": "MIDI"
+            case "cd": "CD"
+            case "all" where showsMacAdditions: "All Codecs"
+            default: "None"
+            }
+        Self.print(musicTypeName, x: 220, y: row(.musicType), into: &steps)
         label(.musicVolume, "          Music Volume")
         slider(.musicVolume, frame.number("bgmvolume"))
         label(.soundVolume, "          Sound Volume")
@@ -70,7 +75,10 @@ extension MenuSystem {
         label(.mouseLook, "            Mouse Look")
         checkbox(.mouseLook, frame.isMouseLooking)
         label(.video, "         Video Options")
-        if showsMoreOptions { label(.moreOptions, "          More Options") }
+        if showsMacAdditions {
+            label(.spatialHeadphones, "    Spatial Headphones")
+            checkbox(.spatialHeadphones, frame.number("snd_spatial") != 0)
+        }
         steps.append(.character(frame.blinkingCursor, x: 200, y: 60 + optionsCursor * 8))
     }
 
@@ -82,12 +90,13 @@ extension MenuSystem {
             Self.print("Enter to change, backspace to clear", x: 18, y: 64, into: &steps)
         }
         if keysTop > 0 { steps.append(.character(128, x: 6, y: 80)) }
-        if keysTop + Self.keysVisibleLines < Self.bindableActions.count {
+        let bindableActions = bindableActions
+        if keysTop + Self.keysVisibleLines < bindableActions.count {
             steps.append(.character(129, x: 6, y: 80 + (Self.keysVisibleLines - 1) * 8))
         }
         for line in 0..<Self.keysVisibleLines {
             let y = 80 + 8 * line
-            let action = Self.bindableActions[keysTop + line]
+            let action = bindableActions[keysTop + line]
             Self.print(action.name, x: 16, y: y, into: &steps)
             let keys = Self.keys(boundTo: action.command, in: frame.bindings)
             guard let first = keys.first else {

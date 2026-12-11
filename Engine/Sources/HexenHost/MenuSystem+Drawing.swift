@@ -57,7 +57,6 @@ extension MenuSystem {
             drawBigItems(names, cursor: difficultyCursor, frame, into: &steps)
         case .load, .save: drawSlots(page, frame, into: &steps)
         case .options: drawOptions(frame, into: &steps)
-        case .moreOptions: drawMoreOptions(frame, into: &steps)
         case .keys: drawKeys(frame, into: &steps)
         case .video: drawVideo(into: &steps, realTime: frame.realTime, variables: frame.variables, kind: videoMenuKind)
         case .help: steps.append(.picture(String(format: "gfx/menu/help%02d.lmp", helpPage + 1), x: 0, y: 0))
@@ -73,7 +72,7 @@ extension MenuSystem {
         case .main: "gfx/menu/title0.lmp"
         case .singlePlayer, .confirmNewGame: "gfx/menu/title1.lmp"
         case .playerClass: "gfx/menu/title2.lmp"
-        case .options, .moreOptions: "gfx/menu/title3.lmp"
+        case .options: "gfx/menu/title3.lmp"
         case .difficulty: "gfx/menu/title5.lmp"
         case .keys: "gfx/menu/title6.lmp"
         case .video: "gfx/menu/title7.lmp"

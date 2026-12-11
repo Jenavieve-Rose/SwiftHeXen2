@@ -241,8 +241,8 @@ Every menu is redrawn. Chunk 8.5 replaced Quake's menus in `HexenHost/MenuSystem
 | --- | --- |
 | Options: `title3`; rows at 60 + i*8; values at x 220; cursor at x 200; checkboxes print "on"/"off"; slider glyphs 256–259 | Done (`MenuSystem+Pages.swift`, `MenuSystem+Drawing.swift`) |
 | Option rows, first part: Customize controls, Go to console, Reset to defaults, Screen size (30–120), Brightness, Mouse Speed | Done (`MenuSystem+Options.swift`) |
-| Option rows, second part: Music Type (MIDI/CD/None, cycles `bgmtype`), Music Volume, Sound Volume, Always Run (speeds 200↔400) | Done (`MenuSystem+Options.swift`); the music `bgmtype` picks is D-36's |
-| Option rows, third part: Invert Mouse, Lookspring, Lookstrafe, Show Crosshair, Mouse Look (`+mlook`/`-mlook`), Video Options, Use Mouse (windowed only) | Done (`MenuSystem+Options.swift`); Keep: the Use Mouse row opens More Options (design doc D-45) |
+| Option rows, second part: Music Type (MIDI/CD/None, cycles `bgmtype`; SwiftHeXen2 adds All Codecs after CD, hidden in the C comparison, D-63), Music Volume, Sound Volume, Always Run (speeds 200↔400) | Done (`MenuSystem+Options.swift`); the music `bgmtype` picks is D-36's |
+| Option rows, third part: Invert Mouse, Lookspring, Lookstrafe, Show Crosshair, Mouse Look (`+mlook`/`-mlook`), Video Options, Use Mouse (windowed only) | Done (`MenuSystem+Options.swift`); Keep: the Use Mouse row is Spatial Headphones (design doc D-45) |
 | Screen size: the menu steps it up to 120, but `SCR_CalcRefdef` caps `viewsize` at 110 | Done (`MenuSystem+Options.swift`, reproduced) |
 | Keys menu: `title6` and `bindnames`. Movement and combat: `+attack`, `impulse 10`, `+jump`, `+forward`, `+back`, `+left`, `+right`, `+speed`, `+moveleft`, `+moveright`, `+strafe`, `+crouch`, `+lookup`, `+lookdown`, `centerview`, `+mlook`, `+klook`, `+moveup`, `+movedown` | Done (`MenuSystem+Keys.swift`) |
 | `bindnames`, continued: `impulse 13` (lift), `invuse`, `impulse 44` (drop), `+showinfo`, `+showdm`, `toggle_dm`, `+infoplaque`, `invleft`, `invright`, `impulse 100`–`114` (each inventory item); 43 entries in all | Done (`MenuSystem+Keys.swift`) |
@@ -339,7 +339,7 @@ The mixer carried over from SwiftQuake (`HexenClient/SoundMixer.swift`) already 
 | Songs loop by default (`bLooped` TRUE; the converter rewinds at the end) | Done (`MusicDirector.swift`, `MusicPlayer.swift`) |
 | `MIDI_Play (name)`: loads `midi/%s.mid` with `COM_LoadHunkFile2`, so from the paks. Prints "Playing midi file %s" or "Couldn't load midi file %s". The files are in pak0, pak1 and pak3 (`tulku*`) | Done (`MusicLibrary.swift`, `MusicPlayer.swift`); Keep: an Ogg Vorbis recording first (design doc D-32) |
 | `Cl_parse.c`: `svc_midi_name` plays the song when `bgmtype` is "midi", else `MIDI_Stop` | Done (`GameMusic.swift`, `MusicDirector.swift`) |
-| `Cl_parse.c`: `svc_cdtrack` plays `CDAudio_Play (track, true)` when `bgmtype` is "cd", else `CDAudio_Stop`; a demo's `forcetrack` wins | Done (`GameMusic.swift`, `MusicDirector.swift`, `MusicLibrary.swift`); Keep: with no `music/trackNN` the level's song plays, and demo `forcetrack` is not ported (design doc D-36) |
+| `Cl_parse.c`: `svc_cdtrack` plays `CDAudio_Play (track, true)` when `bgmtype` is "cd", else `CDAudio_Stop`; a demo's `forcetrack` wins | Done (`GameMusic.swift`, `MusicDirector.swift`, `MusicLibrary.swift`); Keep: with no `music/trackNN` the recording of the level's song plays, `all` falls back to MIDI, and demo `forcetrack` is not ported (design doc D-36, D-63) |
 | `cd_win.c`: `bgmvolume` sets the CD volume (with `-usecdvolume`) and is no longer forced to 0 or 1 | Done (`GameMusic.swift`, `MusicPlayer.swift`); Keep: a MIDI song plays at full volume until it reaches 0 (design doc D-36) |
 | `svc_cdtrack` pause/resume via `CDAudio_Pause`/`Resume` | Done (`GameController` pauses `MusicPlayer`) |
 
@@ -383,7 +383,7 @@ The mixer carried over from SwiftQuake (`HexenClient/SoundMixer.swift`) already 
 | CD tracks come from `music/trackNN` files | Done (`MusicPlayer.swift`) |
 | Errors that are `Sys_Error` in C (a bad intermission number, a bad effect type) end the game with a message, as elsewhere in the port | Done (`SavedEffects.swift`); a bad intermission number never reaches the overlay, as in C |
 | The HUD has two styles: HeXen II's bar, and the same bar with see-through backgrounds over a full-height view; vkQuake's modern HUD is gone and `scr_hudstyle` 2 draws the classic bar (design doc D-40) | Done (`ScreenOverlay.swift`, `GameController+Video.swift`) |
-| The options menu's Use Mouse row, which HeXen II shows only in a Windows window, opens a More Options page of Mac settings (mouse wheel weapons, spatial sound); the C comparison hides it (design doc D-45) | Done (`MenuSystem+Options.swift`, `MenuSystem+MoreOptions.swift`) |
+| The options menu's Use Mouse row, which HeXen II shows only in a Windows window, is the Spatial Headphones toggle (`snd_spatial`), and the keys menu has next and previous weapon in place of change weapon; the C comparison hides both (design doc D-45) | Done (`MenuSystem+Options.swift`, `MenuSystem+Keys.swift`) |
 | The mouse's side buttons are `MOUSE4` and `MOUSE5`, keys HeXen II does not have, so they can be bound (design doc D-46) | Done (`KeyMapping.swift`, `Key.swift`) |
 
 ## Retail sample saves

@@ -14,13 +14,14 @@ struct MusicDirectorTests {
         return ConsoleCommand(name: words[0], arguments: Array(words.dropFirst()))
     }
 
-    @Test("bgmtype chooses: midi plays the song, cd the track (the song standing in), anything else nothing")
+    @Test("bgmtype chooses: midi the MIDI song, cd the CD's music, all the CD's music or MIDI, anything else nothing")
     func types() {
         var director = MusicDirector()
         #expect(director.cue(for: .midi) == nil, "No level, no music")
         director.enter(Self.demo1)
         #expect(director.cue(for: MusicType(variable: "MIDI")) == .song("casa1"))
-        #expect(director.cue(for: MusicType(variable: "cd")) == .track(3, fallbackSong: "casa1"))
+        #expect(director.cue(for: MusicType(variable: "cd")) == .track(3, song: "casa1", fallsBackToMIDI: false))
+        #expect(director.cue(for: MusicType(variable: "All")) == .track(3, song: "casa1", fallsBackToMIDI: true))
         #expect(director.cue(for: MusicType(variable: "none")) == nil)
         #expect(MusicType(variable: "anything") == .none)
         director.enter(nil)
@@ -36,7 +37,7 @@ struct MusicDirectorTests {
         #expect(director.run(Self.command("midi_play")) == "", "Without a name it does nothing")
         _ = director.run(Self.command("midi_stop"))
         #expect(director.cue(for: .midi) == nil)
-        #expect(director.cue(for: .cd) == .track(3, fallbackSong: ""))
+        #expect(director.cue(for: .cd) == .track(3, song: "", fallsBackToMIDI: false))
         director.enter(.init(songName: "casa2", track: 4))
         #expect(director.cue(for: .midi) == .song("casa2"), "A new level's song plays again")
     }
@@ -46,8 +47,8 @@ struct MusicDirectorTests {
         var director = MusicDirector()
         director.enter(Self.demo1)
         director.playMenuTrack(12)
-        #expect(director.cue(for: .midi) == .track(12, fallbackSong: ""))
-        #expect(director.cue(for: .none) == .track(12, fallbackSong: ""))
+        #expect(director.cue(for: .midi) == .track(12, song: "", fallsBackToMIDI: false))
+        #expect(director.cue(for: .none) == .track(12, song: "", fallsBackToMIDI: false))
         director.enter(nil)
         #expect(director.cue(for: .midi) == nil)
     }

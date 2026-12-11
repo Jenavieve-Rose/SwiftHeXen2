@@ -10,15 +10,20 @@ extension MenuSystem {
         case customizeControls, console, defaults, screenSize, brightness, mouseSpeed, musicType, musicVolume
         case soundVolume, alwaysRun, invertMouse, lookspring, lookstrafe, crosshair, mouseLook, video
         /// SwiftHeXen2's own line, in the row of `OPT_USEMOUSE` (which HeXen II shows only in a Windows window):
-        /// it opens the More Options page. The C comparison hides it (`showsMoreOptions`), as the original
-        /// shows no line there (design doc D-45).
-        case moreOptions
+        /// `snd_spatial`, the game's sound placed around the listener for headphones. The C comparison hides it
+        /// (`showsMacAdditions`), as the original shows no line there (design doc D-45).
+        case spatialHeadphones
     }
 
     static let optionsCount = OptionLine.allCases.count
-    static let moreOptionsLine = OptionLine.moreOptions.rawValue
-    /// `bgmtype`'s values in the order right steps through them.
-    static let musicTypes = ["midi", "cd", "none"]
+    static let spatialHeadphonesLine = OptionLine.spatialHeadphones.rawValue
+    /// `bgmtype`'s values in the order right steps through them, as Menu.c has them.
+    static let originalMusicTypes = ["midi", "cd", "none"]
+    /// SwiftHeXen2's order, with `all` ("All Codecs": the CD's recordings, else MIDI) after `cd`.
+    static let macMusicTypes = ["midi", "cd", "all", "none"]
+
+    /// The music types the options menu steps through: SwiftHeXen2's, or Menu.c's for the C comparison.
+    var musicTypes: [String] { showsMacAdditions ? Self.macMusicTypes : Self.originalMusicTypes }
 
     mutating func pressOptions(
         _ key: Key, context: MenuContext, interpreter: inout CommandInterpreter, effects: inout Effects
@@ -32,7 +37,6 @@ extension MenuSystem {
             case .console: effects.togglesConsole = true
             case .defaults: effects.commands = ["exec default.cfg\n"]
             case .video: open(.video, context: context)
-            case .moreOptions: open(.moreOptions, context: context)
             default: adjustSetting(by: 1, context: context, interpreter: &interpreter, effects: &effects)
             }
             return
@@ -42,7 +46,7 @@ extension MenuSystem {
         case .rightArrow: adjustSetting(by: 1, context: context, interpreter: &interpreter, effects: &effects)
         default: break
         }
-        if optionsCursor == Self.moreOptionsLine, !showsMoreOptions {
+        if optionsCursor == Self.spatialHeadphonesLine, !showsMacAdditions {
             optionsCursor = key == .upArrow ? OptionLine.video.rawValue : 0
         }
     }
@@ -70,8 +74,11 @@ extension MenuSystem {
         case .brightness: stepped("gamma", by: -0.05, within: 0.5...1)
         case .mouseSpeed: stepped("sensitivity", by: 0.5, within: 1...11)
         case .musicType:
-            let current = Self.musicTypes.firstIndex(of: (variables.value(named: "bgmtype") ?? "").lowercased()) ?? 2
-            interpreter.setVariable(named: "bgmtype", to: Self.musicTypes[(current + 3 + direction) % 3])
+            let types = musicTypes
+            let current =
+                types.firstIndex(of: (variables.value(named: "bgmtype") ?? "").lowercased())
+                ?? types.firstIndex(of: "none") ?? 0
+            interpreter.setVariable(named: "bgmtype", to: types[(current + types.count + direction) % types.count])
         case .musicVolume: stepped("bgmvolume", by: 0.1, within: 0...1)
         case .soundVolume: stepped("volume", by: 0.1, within: 0...1)
         case .alwaysRun:
@@ -84,6 +91,7 @@ extension MenuSystem {
         case .crosshair: set("crosshair", number("crosshair") == 0 ? 1 : 0)
         // The C queues the button command without a newline; the newline keeps it from running into the next.
         case .mouseLook: effects.commands.append(context.isMouseLooking ? "-mlook\n" : "+mlook\n")
+        case .spatialHeadphones: set("snd_spatial", number("snd_spatial") == 0 ? 1 : 0)
         default: break
         }
     }

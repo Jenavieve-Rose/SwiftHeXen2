@@ -64,8 +64,6 @@ public struct BinaryReader: Sendable {
 
     // MARK: Reading
 
-    public func peekByte() -> UInt8? { isAtEnd ? nil : storage[cursor] }
-
     public mutating func readByte() throws -> UInt8 { try read(UInt8.self) }
 
     public mutating func readBytes(_ byteCount: Int) throws -> Data {

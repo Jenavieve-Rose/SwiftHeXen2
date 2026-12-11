@@ -81,7 +81,6 @@ struct ClientState: Sendable {
     /// `cl.items`. HeXen II's `CL_ParseClientdata` assigns it from an uninitialised counter, which holds 3
     /// after its axis loop; the status bar never reads it.
     var items: ItemFlags = []
-    var itemPickupTimes = [Double](repeating: 0, count: ItemFlags.bitCount)
     var status = PlayerStatus()
     /// The inventory row's order and selection (`cl.inv_*`); SB_InvReset empties it with the rest of `cl`.
     var inventory = InventorySelection()
@@ -132,8 +131,6 @@ struct ClientState: Sendable {
     var midiName = ""
     /// The plaque's string number from 1, or 0 (`plaquemessage`).
     var plaque = 0
-    /// When the status bar face stops flinching (`cl.faceanimtime`, a float).
-    var faceFlinchTime: Float = 0
     var colorShifts = [ColorShift](repeating: .none, count: ColorShiftChannel.allCases.count)
     var previousColorShifts = [ColorShift](repeating: .none, count: ColorShiftChannel.allCases.count)
 

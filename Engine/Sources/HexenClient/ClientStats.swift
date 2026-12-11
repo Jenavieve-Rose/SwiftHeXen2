@@ -7,14 +7,8 @@ public enum ClientStat: Int, Sendable, CaseIterable {
     case frags = 1
     /// The view weapon's model precache index.
     case weapon = 2
-    case ammo = 3
     case armor = 4
     case weaponFrame = 5
-    case shells = 6
-    case nails = 7
-    case rockets = 8
-    case cells = 9
-    case activeWeapon = 10
     case totalSecrets = 11
     case totalMonsters = 12
     case secrets = 13
@@ -47,9 +41,4 @@ public struct ItemFlags: OptionSet, Sendable, Hashable {
 
     public static let invisibility = ItemFlags(rawValue: 1 << 19)
     public static let invulnerability = ItemFlags(rawValue: 1 << 20)
-    public static let suit = ItemFlags(rawValue: 1 << 21)
-    public static let quad = ItemFlags(rawValue: 1 << 22)
-
-    /// Every bit position, for tracking when each item was picked up.
-    public static let bitCount = 32
 }

@@ -14,11 +14,6 @@ extension ScriptedPlay {
     /// first monsters.
     public static let campaignFrames = 200
 
-    /// The columns of a campaign checkpoint row (`Reference/verify_campaign.py` pins one per level and class).
-    public static let campaignHeader =
-        "map\tclass\tskill\tprogram\tedicts\tmodels\tsounds\tsignon\tsignedon\tframes\ttime\tx\ty\tz"
-        + "\tpitch\tyaw\troll\thealth\texperience\tlevel\tweapon\tflags\n"
-
     /// Ref_CampaignCapture: `playerclass <class>; map <level>`, then `frames` host frames of a server tick each
     /// with the menu closed, and one row: the level's program and sizes, the frame the player signed on in, and
     /// the player at the end. `observe` sees the last frame the session made, so the renderers can draw it.

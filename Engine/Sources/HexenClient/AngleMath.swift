@@ -53,11 +53,4 @@ public enum AngleMath {
         }
         return start + fraction * delta
     }
-
-    /// An angle reduced to 0..<360 in steps of 360/65536 degrees (`anglemod`).
-    static func reduced(_ degrees: Float) -> Float {
-        // The C multiplies in double precision: `65536/360.0` is a double constant.
-        let steps = Int(Double(degrees) * (65536 / 360.0)) & 0xffff
-        return Float((360.0 / 65536) * Double(steps))
-    }
 }

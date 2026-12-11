@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-import HexenFoundation
 import HexenMetalRenderer
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The launcher: the data folder, the game (HeXen II or its mission pack), the class, the renderer, and Play.
+/// The launcher: the data folder, the game (HeXen II or its mission pack), the renderer, and Play. The class is
+/// chosen in the game, on the New Mission menu.
 struct LaunchView: View {
     let library: GameDataLibrary
     @Bindable var settings: LaunchSettings
@@ -48,11 +48,6 @@ struct LaunchView: View {
                 .pickerStyle(.radioGroup)
                 .disabled(library.games.isEmpty)
                 .onChange(of: settings.game) { settings.settle(games: library.games) }
-                Picker("Class", selection: $settings.playerClass) {
-                    ForEach(LaunchSettings.classes(for: settings.game), id: \.self) { playerClass in
-                        Text(Self.title(of: playerClass)).tag(playerClass)
-                    }
-                }
                 Picker("Renderer", selection: $settings.renderer) {
                     Text("Software").tag(GameDisplay.Backend.software)
                     Text("Metal").tag(GameDisplay.Backend.metal)
@@ -109,17 +104,6 @@ struct LaunchView: View {
     private var choice: LaunchChoice? {
         guard let folder = library.folder, library.games.contains(settings.game) else { return nil }
         return settings.choice(folder: folder)
-    }
-
-    /// Menu.c's `ClassNames`.
-    static func title(of playerClass: PlayerClass) -> String {
-        switch playerClass {
-        case .paladin: "Paladin"
-        case .crusader: "Crusader"
-        case .necromancer: "Necromancer"
-        case .assassin: "Assassin"
-        case .demoness: "Demoness"
-        }
     }
 
     private func start() {

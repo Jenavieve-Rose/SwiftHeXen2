@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Finds what a song or CD track plays from. Raven's HeXen II midi.c (MIDI_Play) loads `midi/%s.mid` from the paks;
-// cd_win.c played the CD itself. The Mac port prefers recordings the player's data holds as loose files.
+// cd_win.c played the CD itself, which the Mac port replaces with recordings the player's data holds as loose files.
 import Foundation
 import HexenAssets
 
@@ -27,16 +27,22 @@ struct MusicLibrary {
 
     let files: GameFileSystem
 
-    /// `svc_midi_name` or `midi_play`: `music/<name>.ogg` (or `.wav`) when the data holds a recording of the song,
-    /// otherwise `midi/<name>.mid` from the paks when it is a valid MIDI file. `nil` is silence.
-    func song(named name: String) -> MusicSource? {
+    /// `svc_midi_name` or `midi_play` with `bgmtype midi`: `midi/<name>.mid` from the paks when it is a valid
+    /// MIDI file (MIDI_Play). `nil` is silence.
+    func sequence(named name: String) -> MusicSource? {
         guard !name.isEmpty else { return nil }
-        if let recording = recording(named: name) { return .recording(recording) }
         let path = "midi/\(name).mid"
         guard let file = try? files.file(path), (try? MusicSequence(data: file.contents, file: path)) != nil else {
             return nil
         }
         return .sequence(path: path, data: file.contents)
+    }
+
+    /// The CD's recording of a song: `music/<name>.ogg` (or `.wav`), the mission pack's first. `nil` when the
+    /// data holds none.
+    func recording(ofSong name: String) -> MusicSource? {
+        guard !name.isEmpty else { return nil }
+        return recording(named: name).map(MusicSource.recording)
     }
 
     /// `svc_cdtrack` with `bgmtype cd`: `music/trackNN` as a recording. Track 1 was the CD's data track, so it

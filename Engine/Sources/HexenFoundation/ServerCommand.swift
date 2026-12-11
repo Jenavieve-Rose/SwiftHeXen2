@@ -144,8 +144,6 @@ public enum HexenProtocol {
     /// `MAX_MSGLEN` (`Quakedef.h`): the reliable text a server may queue for one client, and the
     /// largest demo record. Raised from Quake's 8,000 for the mission pack's `tibet2`.
     public static let maximumReliableMessage = 20_000
-    /// `DEFAULT_VIEWHEIGHT`.
-    public static let defaultViewHeight: Float = 22
     /// `DEFAULT_SOUND_PACKET_VOLUME` and `DEFAULT_SOUND_PACKET_ATTENUATION`.
     public static let defaultSoundVolume = 255
     public static let defaultSoundAttenuation: Float = 1

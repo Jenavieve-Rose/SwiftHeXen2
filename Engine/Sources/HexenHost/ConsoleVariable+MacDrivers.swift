@@ -46,8 +46,6 @@ extension ConsoleVariable {
     /// WinQuake's crosshair offset from the view's centre; HeXen II dropped it.
     public static let crosshairOffsetX = ConsoleVariable("cl_crossx", defaultValue: "0")
     public static let crosshairOffsetY = ConsoleVariable("cl_crossy", defaultValue: "0")
-    /// An unbound mouse wheel picks weapons: down the next (impulse 10), up the previous (impulse 12). D-11.
-    public static let wheelPicksWeapons = ConsoleVariable("cl_wheelweapons", defaultValue: "1", isArchived: true)
 
     /// What the Mac drivers register after the engine's catalogue, in this order.
     public static let macDriverVariables: [ConsoleVariable] = [
@@ -55,6 +53,6 @@ extension ConsoleVariable {
         configuredHeight, stretchByTwo, windowedMouse, frameDelay, integerScale, fullScreen, fillWindow,
         renderResolution, hudStyle, hudScale, statusBarOpacity, softwareHUDScale, spatialSound, drawableWidth,
         drawableHeight,
-        crosshairOffsetX, crosshairOffsetY, wheelPicksWeapons,
+        crosshairOffsetX, crosshairOffsetY,
     ]
 }

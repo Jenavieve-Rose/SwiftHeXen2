@@ -41,7 +41,6 @@ package struct BrushTexture: Sendable {
     package var alternateAnimation: Int?
 
     package var isSky: Bool { name.hasPrefix("sky") }
-    package var isTurbulent: Bool { name.hasPrefix("*") }
 
     /// The 16 by 16 checkerboard of indices 0 and 255 drawn where a texture is missing (`r_notexture_mip`).
     package static let missing: BrushTexture = {

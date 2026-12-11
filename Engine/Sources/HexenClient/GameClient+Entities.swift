@@ -162,13 +162,7 @@ extension GameClient {
         }
         // The item word is assigned from the axis loop's counter, which ends at 3.
         let items = ItemFlags(rawValue: 3)
-        if state.items != items {
-            let gained = items.subtracting(state.items)
-            for bit in 0..<ItemFlags.bitCount where gained.contains(ItemFlags(rawValue: 1 << bit)) {
-                state.itemPickupTimes[bit] = state.time
-            }
-            state.items = items
-        }
+        state.items = items
         state.isOnGround = data.isOnGround
         state.isInWater = data.isInWater
         if let weaponFrame = data.weaponFrame { state.stats[.weaponFrame] = weaponFrame }
@@ -179,7 +173,6 @@ extension GameClient {
     /// `V_ParseDamage`: the face flinches, the screen flashes red and the view is kicked away from the source.
     mutating func applyDamage(armor: Int, blood: Int, from source: SIMD3<Float>) {
         let strength = max(10, Float(Double(blood) * 0.5 + Double(armor) * 0.5))
-        state.faceFlinchTime = Float(state.time + 0.2)
         var flash = state[shift: .damage]
         flash.percent = min(150, max(0, Int(Float(flash.percent) + 3 * strength)))
         flash.color =

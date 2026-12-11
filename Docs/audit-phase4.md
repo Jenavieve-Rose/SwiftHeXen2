@@ -62,5 +62,5 @@ all SHA-256 checked. Source release: `hexen2/H2MP/code`. The differences this ph
   a full stream list drops the stream without printing. None of these occur in the reference demos.
 - **The software renderer draws every particle as a dot.** Rain streaks and snow flakes (`Particle.Shape`) are
   drawn by `SoftwareRenderer+Particles.swift` in Phase 5, which owns the renderer.
-- **The server is still protocol 15 underneath.** `SeededProtocolFlags.swift` keeps the seeded server's bit
+- **The server is still protocol 15 underneath.** `SeededProtocolFlags.swift` (removed 2026-12-11) kept the seeded server's bit
   layouts until Phase 6 (chunk 6.6) writes protocol 19; the client parses only protocol 19.
