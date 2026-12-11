@@ -61,6 +61,7 @@ extension LocalGame {
 
     /// `CL_Disconnect`: the connection closes and the server running here shuts down.
     mutating func disconnect() {
+        stopPlayback()  // `CL_Disconnect` stops a demo first.
         // CL_Disconnect forgets the hub when it was connected (CL_RemoveGIPFiles).
         if connection != nil { hub.removeAll() }
         connection = nil

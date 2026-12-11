@@ -16,7 +16,7 @@ extension LocalGame {
     static let forwardedCommands = ["kill", "god", "notarget", "noclip", "fly", "pause", "say", "say_team", "give"]
     static let gameCommands = [
         "map", "changelevel", "changelevel2", "restart", "playerclass", "save", "load", "disconnect", "maxplayers",
-        "sizeup", "sizedown", "startdemos",
+        "sizeup", "sizedown", "startdemos", "playdemo",
         "stopdemo", "reconnect", "name", "color", "impulse", "centerview", "bf", "v_cshift", "connect", "listen",
         "port", "slist", "status", "create",
     ]
@@ -49,8 +49,9 @@ extension LocalGame {
         case "status":
             guard server != nil else { return forward(command) }
             return status()
-        case "startdemos", "stopdemo":
-            break  // The start-up demo loop is not played; the main menu opens instead.
+        case "startdemos": break  // The start-up demo loop is not played; the main menu opens instead.
+        case "playdemo": return playDemo(command)
+        case "stopdemo": stopDemo()
         case "load": return load(command, variables: &context.variables)
         case "create": return create(command, variables: context.variables)
         case "reconnect": client.reconnect()
@@ -92,6 +93,7 @@ extension LocalGame {
         isMenuOpen = false
         let output = spawn(command.arguments.first ?? "", variables: &variables)
         guard server != nil else { return output }
+        client.loading.awaitClient()  // Cleared again by CL_EstablishConnection's CL_Disconnect.
         connectLocally(spawnParameters: command.arguments.dropFirst().map { $0 + " " }.joined(), variables: variables)
         return output
     }
@@ -128,13 +130,17 @@ extension LocalGame {
         let previous = server
         server = nil
         client.reset()  // `Host_ClearMemory`.
+        client.loading.beginServerSpawn()
+        defer { client.loading.finish() }
         do {
             let map = try assets.map(named: level)
+            client.loading.loadEntities(of: map)
+            // PR_LoadProgs as v1.11 ran it: the program `maplist.txt` names for the level (design doc D-17).
+            let program = try programs.program(forMap: level)
             var next = try GameServer(
                 level: level, map: map, program: program, resources: assets,
                 consoleVariables: variables.assignments, random: client.random,
-                maximumClients: multiplayer.maximumClients, previous: previous, startSpot: startSpot,
-                missionPack: assets.files.missionPack)
+                maximumClients: multiplayer.maximumClients, previous: previous, startSpot: startSpot)
             next.recordsPlayerTouches = recordsPlayerTouches
             client.random = next.random
             Self.copy(next.consoleVariables, into: &variables)

@@ -52,7 +52,7 @@ extension CommandInterpreter {
     }
 
     /// `ListCommands`: names that start with the prefix, ignoring case, newest first.
-    func commandNames(startingWith prefix: String) -> [String] {
+    public func commandNames(startingWith prefix: String) -> [String] {
         let prefix = prefix.lowercased()
         return commandsInRegistrationOrder.reversed().filter { $0.lowercased().hasPrefix(prefix) }
     }

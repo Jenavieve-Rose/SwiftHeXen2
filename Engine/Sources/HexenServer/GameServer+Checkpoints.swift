@@ -1,25 +1,33 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// What the campaign checkpoints read and do to a level, mirroring the C reference's `campaign` capture mode
-// (Reference/capture.c), which reads `sv.edicts` and `pr_global_struct` and calls SV_LinkEdict directly.
+// What the scripted checks read of a level and write into it, as the C reference's captures read `sv`, `progs`
+// and `entvars_t` (Reference/capture_campaign.c, capture_play.c, capture_hud.c).
+import HexenFoundation
 import HexenVM
 
 extension GameServer {
-    /// The live entities with this `classname`, in edict order.
-    public func entities(classNamed name: String) -> [EntityID] {
-        (1..<max(machine.entities.count, 1)).map(EntityID.init).filter {
-            !machine.entities.isFree($0) && className(of: $0) == name
-        }
+    /// The level-wide facts of a campaign checkpoint (Reference/capture_campaign.c).
+    public struct CheckpointFacts: Sendable, Equatable {
+        /// `current_skill`.
+        public var skill: Int
+        /// `progs->numstatements`: which program the level runs.
+        public var statements: Int
+        /// `sv.num_edicts`.
+        public var edicts: Int
+        /// The names in `sv.model_precache` and `sv.sound_precache`, the empty first one included.
+        public var models: Int
+        public var sounds: Int
+        /// `sv.signon.cursize`.
+        public var signOnBytes: Int
+    }
+
+    public var checkpointFacts: CheckpointFacts {
+        CheckpointFacts(
+            skill: runtime.skill, statements: machine.program.statements.count, edicts: machine.entities.count,
+            models: runtime.levelBuiltins.modelPrecache.count, sounds: runtime.levelBuiltins.soundPrecache.count,
+            signOnBytes: runtime.levelBuiltins.signon.bytes.count)
     }
 
     public func isFree(_ entity: EntityID) -> Bool { machine.entities.isFree(entity) }
-
-    /// A number among the program's globals, such as `found_secrets` or `serverflags`; 0 when it has none.
-    public func globalNumber(named name: String) -> Float {
-        guard let definition = machine.program.globalDefinition(named: name),
-            case .float(let value) = machine.globals.value(of: definition)
-        else { return 0 }
-        return value
-    }
 
     /// An entity's number or vector field by name, as the C capture reads `entvars_t`; zero when the
     /// program has no such field.
@@ -39,16 +47,5 @@ extension GameServer {
             case .float = machine.entities.value(of: definition, for: entity)
         else { return }
         machine.entities.setValue(.float(value), of: definition, for: entity)
-    }
-
-    /// Puts an entity at the centre of another's bounds and links it with `SV_LinkEdict(entity, true)`, so it
-    /// touches every trigger there: a secret, a rune or a level's exit.
-    public mutating func move(_ entity: EntityID, toCentreOf target: EntityID) throws(VirtualMachineError) {
-        let fields = runtime.fields
-        let middle = machine.entities[target, fields.absoluteMinimum] + machine.entities[target, fields.absoluteMaximum]
-        machine.entities[entity, fields.origin] = middle * 0.5
-        try lift { (server: inout Self) throws(VirtualMachineError.Fault) in
-            try server.runtime.link(entity, touchingTriggers: true, machine: &server.machine)
-        }
     }
 }

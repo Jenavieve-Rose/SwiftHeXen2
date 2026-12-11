@@ -102,6 +102,9 @@ extension GameClient {
         hud.statusBar = statusBar
         hud.plaque = state.plaque
         hud.kingOfHill = kingOfHill
+        hud.isIntroPlaying = isIntroPlaying
+        hud.loading = loading.progress
+        hud.loadingPlaque = loadingPlaque
         return hud
     }
 }

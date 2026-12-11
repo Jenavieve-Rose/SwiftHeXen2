@@ -1,102 +1,70 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The driver of Reference/capture.c's `campaign` mode (campaign, campaign_row, campaign_frames), run on the Swift
-// session so the two engines can be compared row by row.
+// The driver of Reference/capture_campaign.c (Ref_CampaignCapture), run on the Swift session so the two engines
+// can be compared level by level (design doc 10.1, T10.1).
+import Foundation
 import HexenAssets
 import HexenClient
+import HexenCommands
 import HexenFoundation
 import HexenServer
 import HexenVM
 
 extension ScriptedPlay {
-    /// The campaign checkpoint of one level, as Reference/capture.c's `campaign` mode plays it: sign on, god mode,
-    /// ten frames to settle, then the player is put in each `trigger_secret`, each `item_sigil` and the first
-    /// `trigger_changelevel` in edict order for 20 frames apiece, and fire is pressed twice through the
-    /// intermission that follows. One row after each step; `observe` sees the latest frame after every row, so
-    /// the renderers can draw each checkpoint.
+    /// The host frames a checkpoint runs: ten seconds of the level, time enough to sign on, land and meet the
+    /// first monsters.
+    public static let campaignFrames = 200
+
+    /// The columns of a campaign checkpoint row (`Reference/verify_campaign.py` pins one per level and class).
+    public static let campaignHeader =
+        "map\tclass\tskill\tprogram\tedicts\tmodels\tsounds\tsignon\tsignedon\tframes\ttime\tx\ty\tz"
+        + "\tpitch\tyaw\troll\thealth\texperience\tlevel\tweapon\tflags\n"
+
+    /// Ref_CampaignCapture: `playerclass <class>; map <level>`, then `frames` host frames of a server tick each
+    /// with the menu closed, and one row: the level's program and sizes, the frame the player signed on in, and
+    /// the player at the end. `observe` sees the last frame the session made, so the renderers can draw it.
     public static func campaign(
-        assets: GameAssets, map: String, observe: (_ step: String, _ frame: RenderFrame?) throws -> Void = { _, _ in }
+        assets: GameAssets, map: String, playerClass: Int, frames: Int = campaignFrames,
+        observe: (RenderFrame?) throws -> Void = { _ in }
     ) throws -> String {
-        var run = CampaignRun(session: try GameSession(assets: assets))
-        run.session.start(scripts: PackScriptsOnly(files: assets.files), launchArguments: ["+map", map])
-        try run.signOn()
-        run.session.enqueue("god\n")
-        try run.frames(10)
-        run.addRow("start", 0, observe: observe)
-        for target in run.targets() {
-            if run.intermission != 0 { break }
-            guard run.session.server?.isFree(target) == false else {
-                run.addRow("gone", target.index, observe: observe)
-                continue
-            }
-            try run.session.changeServer { (server: inout GameServer) throws(VirtualMachineError) in
-                try server.move(EntityID(1), toCentreOf: target)
-            }
-            try run.frames(20)
-            run.addRow("touch", target.index, observe: observe)
+        var run = PlayRun(session: try retailSession(assets: assets))
+        run.session.openMainMenu()
+        run.session.enqueue("togglemenu\n")
+        run.session.enqueue("playerclass \(playerClass); map \(map)\n")
+        for _ in 0..<frames { try run.frame() }
+        guard let server = run.session.server, server.levelName == map else {
+            throw ScriptError("campaign: \(map) is not running")
         }
-        for _ in 0..<2 where run.intermission != 0 {
-            try run.frames(330)
-            run.session.enqueue("+attack\n")
-            try run.frames(10)
-            run.session.enqueue("-attack\n")
-            try run.frames(60)
-            run.addRow("exit", 0, observe: observe)
-        }
-        return run.table
-    }
-}
-
-/// One level's campaign checkpoint in progress: the session and the rows so far.
-private struct CampaignRun {
-    static let header = "step\tentity\tclassname\tsecrets\ttotal\tserverflags\tintermission\tmap\thealth\tlevel\n"
-    /// capture.c gives sign-on ten seconds.
-    static let signOnFrames = 600
-    /// The C harness keeps at most 64 targets.
-    static let targetLimit = 64
-
-    var session: GameSession
-    var table = header
-
-    var isSignedOn: Bool { session.client.isSignedOn && session.server != nil }
-    /// `cl.intermission`: 0, or the intermission screen.
-    var intermission: Int { session.client.hudState().intermission }
-
-    /// `campaign_frames`: host frames at 60 a second. A level that stops reports the rows it reached.
-    mutating func frames(_ count: Int) throws {
-        for _ in 0..<count {
-            session.advance(by: ScriptedPlay.frameDuration)
-            if let error = session.lastError { throw ScriptedPlay.ScriptError(table + error) }
-        }
+        try observe(run.session.latestRenderFrame)
+        let program = try programName(of: server, files: assets.files)
+        return campaignRow(run, server: server, program: program, frames: frames)
     }
 
-    mutating func signOn() throws {
-        for _ in 0..<Self.signOnFrames where !isSignedOn { try frames(1) }
-        guard isSignedOn else { throw ScriptedPlay.ScriptError("Campaign signon failed") }
+    /// The file of the program the level runs, as verify_campaign.py names C's from its statement count: the one
+    /// `maplist.txt` names when its statements match, otherwise the count itself, which no checkpoint holds.
+    private static func programName(of server: GameServer, files: GameFileSystem) throws -> String {
+        var library = ProgramLibrary(files: files)
+        let name = library.mapList.program(forMap: server.levelName)
+        let statements = server.checkpointFacts.statements
+        return try library.program(named: name).statements.count == statements ? name : "\(statements) statements"
     }
 
-    /// Every secret, every rune and the first exit, in edict order.
-    func targets() -> [EntityID] {
-        guard let server = session.server else { return [] }
-        let found = ["trigger_secret", "item_sigil"].flatMap { server.entities(classNamed: $0) }
-        let exit = server.entities(classNamed: "trigger_changelevel").prefix(1)
-        return Array((found + exit).prefix(Self.targetLimit))
-    }
-
-    /// `campaign_row`: the step, the entity, the secrets, `serverflags`, the intermission, the level and the
-    /// player's health and items.
-    mutating func addRow(_ step: String, _ entity: Int, observe: (String, RenderFrame?) throws -> Void) {
-        guard let server = session.server else { return }
-        let target = EntityID(entity)
-        let name = entity > 0 && !server.isFree(target) ? server.className(of: target) : ""
-        let player = server.status(of: EntityID(1))
-        let globals = ["found_secrets", "total_secrets", "serverflags"].map {
-            String(Int32(saturating: server.globalNumber(named: $0)))
-        }
-        let state = [
-            String(intermission), server.levelName, String(Int32(saturating: player.health)),
-            String(Int32(saturating: player.values[.level] ?? 0)),
-        ]
-        table += ([step, String(entity), name] + globals + state).joined(separator: "\t") + "\n"
-        try? observe(step, session.latestRenderFrame)
+    /// The row capture_campaign.c writes, `%.9g` for the floats.
+    private static func campaignRow(_ run: PlayRun, server: GameServer, program: String, frames: Int) -> String {
+        let facts = server.checkpointFacts
+        let variables = run.session.host.interpreter.variables
+        let playerClass = HexenNumber.value(of: variables.value(named: "_cl_playerclass") ?? "0").truncatedToInt32
+        let firstRow = run.record.table.split(separator: "\n").dropFirst().first
+        let signedOn = firstRow.map { Int(HexenNumber.leadingInteger(of: String($0))) } ?? 0
+        let player = EntityID(1)
+        func value(_ name: String) -> SIMD3<Float> { server.entityValue(name, of: player) }
+        let (origin, angles) = (value("origin"), value("v_angle"))
+        let vectors = [origin.x, origin.y, origin.z, angles.x, angles.y, angles.z]
+        let numbers = ["health", "experience", "level", "weapon"].map { value($0).x }
+        let counts = [facts.edicts, facts.models, facts.sounds, facts.signOnBytes, signedOn, frames]
+        let columns =
+            [server.levelName, String(playerClass), String(facts.skill), program] + counts.map(String.init)
+            + [String(format: "%.9g", server.time)] + (vectors + numbers).map { String(format: "%.9g", Double($0)) }
+            + [String(value("flags").x.truncatedToInt32)]
+        return columns.joined(separator: "\t") + "\n"
     }
 }

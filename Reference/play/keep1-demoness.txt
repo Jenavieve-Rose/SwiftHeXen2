@@ -1,0 +1,20 @@
+# The mission pack (design doc 10.3), on the v112 reference over data1 and portals: the Demoness starts
+# Keep's opening level (keep1). She drops from the start onto a trigger_once that fires the trigger_objective
+# for the level's first objective (frags 8), walks the hall toward the south wall, takes every weapon and mana
+# (impulse 9, CheatCommand in IMPULSE.HC) and fires her fourth, third and second weapons into the wall, whose
+# blasts hurt her, then turns about and runs back across the hall.
+# Each line: host frames (0.05 s each) to run after the console text, a tab, then the text.
+40	playerclass 5; map keep1
+13	+left
+44	-left; +forward
+5	-forward; impulse 9
+5	impulse 4
+40	+attack
+5	-attack; impulse 3
+30	+attack
+5	-attack; impulse 2
+30	+attack
+5	-attack
+30	+right
+60	-right; +forward
+20	-forward

@@ -59,16 +59,16 @@ extension AliasRasterizer {
         switch setup.mode {
         case .opaque:
             framebuffer.depth[offset] = depth
-            framebuffer.pixels[offset] = setup.colormap[row + Int(texel)]
+            framebuffer.pixels[offset] = lit(texel, row: row, setup: setup)
         case .translucent:
             guard texel != 0 else { return }
-            let lit = Int(setup.colormap[row + Int(texel)])
-            framebuffer.pixels[offset] = setup.tints.surfaces[(lit << 8) + Int(framebuffer.pixels[offset])]
+            let shaded = Int(lit(texel, row: row, setup: setup))
+            framebuffer.pixels[offset] = setup.tints.surfaces[(shaded << 8) + Int(framebuffer.pixels[offset])]
         case .transparent, .holey:
             if path == .point { framebuffer.depth[offset] = depth }
             guard texel != 0 else { return }
             if path == .span { framebuffer.depth[offset] = depth }
-            var color = setup.colormap[row + Int(texel)]
+            var color = lit(texel, row: row, setup: setup)
             if setup.mode == .transparent && texel & 1 != 0 {
                 color = setup.tints.surfaces[(Int(color) << 8) + Int(framebuffer.pixels[offset])]
             }
@@ -77,5 +77,14 @@ extension AliasRasterizer {
             guard texel != 0 else { return }
             framebuffer.pixels[offset] = setup.tints.models[(Int(texel) << 8) + Int(framebuffer.pixels[offset])]
         }
+    }
+
+    /// The texel through the light's colormap row. The light steps across a triangle from vertex values of at
+    /// most row 63 (R_ALIAS.C: `(255 - light) << VID_CBITS`), but the stepping can end a row past the table, which
+    /// d_polysa.asm reads from whatever memory follows the colormap; the Swift port reads the darkest row
+    /// instead (design doc chunk 10.4: a 1280 by 1024 timedemo of `paladin-demo1` reached row 64).
+    @inline(__always)
+    static func lit(_ texel: UInt8, row: Int, setup: AliasDrawSetup) -> UInt8 {
+        setup.colormap[min(row, setup.colormap.count - 256) + Int(texel)]
     }
 }

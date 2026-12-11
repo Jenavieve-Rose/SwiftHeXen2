@@ -97,7 +97,9 @@ package struct ScreenOverlay: Sendable {
         // V_RenderView draws the crosshair, and SCR_UpdateScreen skips the view under an intermission.
         if !isIntermission { drawCrosshair(into: &framebuffer) }
         if state.hasDrawnPlaque, plaqueText(hud) != nil { countDownCenterText(hud) }
-        if isIntermission {
+        if let plaque = hud.loadingPlaque {
+            drawLoadingPlaqueScreen(plaque, hud: hud, into: &framebuffer)
+        } else if isIntermission {
             drawIntermission(hud, into: &framebuffer)
             if state.intermission.screen < 12 {
                 drawConsoleOrNotify(hud, notifyTime: notifyTime, into: &framebuffer)
@@ -114,6 +116,16 @@ package struct ScreenOverlay: Sendable {
             if hud.showsObjectives { drawObjectivesPlaque(hud, into: &framebuffer) }
         }
         if let loading = hud.loading { drawLoading(loading, into: &framebuffer) }
+    }
+
+    /// `scr_drawloading`: the screen SCR_BeginLoadingPlaque drew (SB_Draw, Draw_FadeScreen, SCR_DrawLoading),
+    /// which stays while the level loads.
+    private mutating func drawLoadingPlaqueScreen(
+        _ plaque: LoadingProgress, hud: HUDState, into framebuffer: inout IndexedFramebuffer
+    ) {
+        drawStatusBar(hud, into: &framebuffer)
+        framebuffer.fadeScreen(table: blendTable, random: &state.fadeRandom)
+        drawLoading(plaque, into: &framebuffer)
     }
 
     /// SB_Draw: nothing while the intro plays or the console fills the screen; otherwise the bar slides one

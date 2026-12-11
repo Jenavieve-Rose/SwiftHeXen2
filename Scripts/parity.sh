@@ -46,6 +46,13 @@
 # loads its own save, the other engine's and the player's retail `s0` and `quick` samples, plays on and saves
 # again, and must give the same rows and the same folder (T8.2). `demo1-hub` above also saves the hub, loads it
 # and crosses it again from the save (T8.3).
+# Phase 10 adds the mission pack: every level of portals/pak3.pak spawned on the v112 reference and by
+# `hexentool spawn --game portals`, compared byte for byte, keep1 in all five classes (T10.2). verify_play.py
+# above also plays keep1-demoness on v112: the Demoness drops onto keep1's first objective trigger and fights.
+# Phase 10 adds the campaign checkpoints: every level of data1 started by the C engine as the Paladin, and demo1
+# in all four classes (with the mission pack, demo1 and keep1 as the Demoness), 200 host frames each, pinned in the
+# versioned Engine/Tests/HexenHostTests/Fixtures/campaign-checkpoints-v1.tsv and played by `hexentool campaign`
+# too; the program, edicts, precaches, sign-on size and the player after the last frame are compared (10.1, T10.1).
 # Each later phase that proves parity adds its comparison here, in phase order.
 #
 # Needs the retail data (SWIFTHEXEN2_DATA, or GameData/data1 beside the project): the original
@@ -69,3 +76,5 @@ python3 "$root/Reference/verify_menus.py"
 python3 "$root/Reference/verify_mix.py"
 python3 "$root/Reference/verify_screenshot.py"
 python3 "$root/Reference/verify_save.py"
+python3 "$root/Reference/verify_mission_pack.py"
+python3 "$root/Reference/verify_campaign.py"

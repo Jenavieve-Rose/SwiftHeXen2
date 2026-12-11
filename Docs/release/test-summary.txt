@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The xcresult of Scripts/verify.sh's scheme test step (build/verify/app-tests.xcresult), as text, from
+#   xcrun xcresulttool get test-results tests --path build/verify/app-tests.xcresult
+# Source revision 4178190 with all Phase 10 changes merged (the v0.9.0 release commit), 10 December 2026.
+
+result = Passed
+tests = 486: 486 passed, 0 skipped, 0 failed
+
+bundle                      passed  skipped  failed
+SwiftHeXen2Tests                35        0       0
+HexenTestSupportTests           13        0       0
+HexenFoundationTests            20        0       0
+HexenCommandsTests              31        0       0
+HexenHostTests                  98        0       0
+HexenAssetsTests                51        0       0
+HexenVMTests                    54        0       0
+HexenClientTests                80        0       0
+HexenSoftwareRendererTests      59        0       0
+HexenMetalRendererTests         16        0       0
+HexenServerTests                20        0       0
+HexenNetworkingTests             9        0       0
+
+No test is parked: the deferred-test ledger is empty (L-28 to L-32 closed at the Phase 10 gate).

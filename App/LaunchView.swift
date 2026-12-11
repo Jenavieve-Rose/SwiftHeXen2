@@ -13,18 +13,14 @@ struct LaunchView: View {
 
     var body: some View {
         Form {
-            if library.folder == nil {
+            if let prompt = library.prompt {
                 Section {
                     Label {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Choose your HeXen II folder to play").font(.headline)
-                            Text(
-                                "SwiftHeXen2 comes without the game's data. Choose the folder of your own copy of "
-                                    + "HeXen II: the one that holds the data1 folder with pak0.pak and pak1.pak, and "
-                                    + "the portals folder for the mission pack. Copies from Steam, GOG or the CD work."
-                            )
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                            Text(prompt.title).font(.headline)
+                            Text(prompt.message)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     } icon: {
                         Image(systemName: "folder.badge.questionmark").font(.title2).foregroundStyle(.tint)

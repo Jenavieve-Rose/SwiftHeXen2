@@ -50,6 +50,8 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
     var baselines: [EntityID: NetworkEntityState] = [:]
     /// `ent->baseline.ClearCount`.
     var clearCounts = ClearCounts()
+    /// Each edict's `EntityStore.clearings(of:)` when its baseline and `ClearCount` were last brought up to date.
+    var baselineClearings: [Int: UInt32] = [:]
     /// `info_mask` and `info_mask2` (Host_cmd.c): the objectives HexenC has shown.
     var objectiveMasks: [UInt32] = [0, 0]
     /// The two `static` counters of SV_WriteClientdataToMessage, shared by every client: every third
@@ -76,8 +78,6 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
     var currentPlayer = EntityID(1)
     /// Entities the first player touched this level, in order, when `recordsPlayerTouches` is set.
     var recordsPlayerTouches = false
-    /// `hipnotic` or `rogue`: changes how the active weapon is sent and what `give` does.
-    var missionPack: MissionPack?
     var playerTouches: [EntityID] = []
 
     init(levelBuiltins: LevelBuiltins, map: BSPMap, levelName: String, program: HexenProgram, maxClients: Int)
@@ -104,6 +104,7 @@ struct ServerRuntime: LevelBuiltinHost, Sendable {
 
     /// `PR_ExecuteProgram`, with faults reported against the function that raised them.
     mutating func run(_ function: FunctionReference, machine: inout VirtualMachine) throws(VirtualMachineError.Fault) {
+        machine.serverTime = time  // ED_Alloc and ED_Free read `sv.time`, not the `time` global.
         do {
             try machine.execute(function, builtins: &self)
         } catch {

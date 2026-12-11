@@ -16,6 +16,8 @@ public struct EntityStore: Sendable {
         var freeTime: Float = 0
         /// `alloctime`: when `allocateTemporary` last handed it out; -1 once freed.
         var allocationTime: Float = 0
+        /// How many times `ED_ClearEdict` has zeroed it, network baseline included (see `clearings(of:)`).
+        var clearings: UInt32 = 0
     }
 
     public let wordsPerEntity: Int
@@ -50,6 +52,11 @@ public struct EntityStore: Sendable {
     public func contains(_ entity: EntityID) -> Bool { (0..<count).contains(entity.index) }
     /// Whether an edict is free; numbers past the allocated edicts count as free.
     public func isFree(_ entity: EntityID) -> Bool { contains(entity) ? bookkeeping[entity.index].isFree : true }
+    /// How many times allocation has handed the edict out afresh (`ED_ClearEdict`), which also zeroes its network
+    /// baseline and `ClearCount` in C (PR_EDICT.C, RJNET); zero for numbers past the stored edicts.
+    public func clearings(of entity: EntityID) -> UInt32 {
+        bookkeeping.indices.contains(entity.index) ? bookkeeping[entity.index].clearings : 0
+    }
     /// When an edict was freed; zero for numbers past the allocated edicts.
     public func freeTime(of entity: EntityID) -> Float { contains(entity) ? bookkeeping[entity.index].freeTime : 0 }
 

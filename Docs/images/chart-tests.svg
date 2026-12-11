@@ -22,39 +22,39 @@
 <text class="subtitle" x="24" y="54">@Test functions per test target (parameterised cases count once)</text>
 <text class="label" x="218" y="93.5" text-anchor="end">HexenHostTests</text>
 <path d="M230,78 H616.0 Q620.0,78 620.0,82 V96 Q620.0,100 616.0,100 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="628.0" y="93.5">90  · 5 parked</text>
+<text class="value" x="628.0" y="93.5">98  </text>
 <text class="label" x="218" y="127.5" text-anchor="end">HexenClientTests</text>
-<path d="M230,112 H551.0 Q555.0,112 555.0,116 V130 Q555.0,134 551.0,134 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="563.0" y="127.5">75  </text>
+<path d="M230,112 H544.3673469387754 Q548.3673469387754,112 548.3673469387754,116 V130 Q548.3673469387754,134 544.3673469387754,134 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="556.3673469387754" y="127.5">80  </text>
 <text class="label" x="218" y="161.5" text-anchor="end">HexenSoftwareRendererTests</text>
-<path d="M230,146 H468.66666666666663 Q472.66666666666663,146 472.66666666666663,150 V164 Q472.66666666666663,168 468.66666666666663,168 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="480.66666666666663" y="161.5">56  </text>
+<path d="M230,146 H460.7959183673469 Q464.7959183673469,146 464.7959183673469,150 V164 Q464.7959183673469,168 460.7959183673469,168 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="472.7959183673469" y="161.5">59  </text>
 <text class="label" x="218" y="195.5" text-anchor="end">HexenVMTests</text>
-<path d="M230,180 H460.0 Q464.0,180 464.0,184 V198 Q464.0,202 460.0,202 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="472.0" y="195.5">54  </text>
+<path d="M230,180 H440.8979591836735 Q444.8979591836735,180 444.8979591836735,184 V198 Q444.8979591836735,202 440.8979591836735,202 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="452.8979591836735" y="195.5">54  </text>
 <text class="label" x="218" y="229.5" text-anchor="end">HexenAssetsTests</text>
-<path d="M230,214 H434.0 Q438.0,214 438.0,218 V232 Q438.0,236 434.0,236 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="446.0" y="229.5">48  · 5 parked</text>
+<path d="M230,214 H428.9591836734694 Q432.9591836734694,214 432.9591836734694,218 V232 Q432.9591836734694,236 428.9591836734694,236 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="440.9591836734694" y="229.5">51  </text>
 <text class="label" x="218" y="263.5" text-anchor="end">SwiftHeXen2Tests (app)</text>
-<path d="M230,248 H369.0 Q373.0,248 373.0,252 V266 Q373.0,270 369.0,270 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="381.0" y="263.5">33  </text>
+<path d="M230,248 H365.2857142857143 Q369.2857142857143,248 369.2857142857143,252 V266 Q369.2857142857143,270 365.2857142857143,270 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="377.2857142857143" y="263.5">35  </text>
 <text class="label" x="218" y="297.5" text-anchor="end">HexenCommandsTests</text>
-<path d="M230,282 H360.33333333333337 Q364.33333333333337,282 364.33333333333337,286 V300 Q364.33333333333337,304 360.33333333333337,304 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="372.33333333333337" y="297.5">31  </text>
+<path d="M230,282 H349.36734693877554 Q353.36734693877554,282 353.36734693877554,286 V300 Q353.36734693877554,304 349.36734693877554,304 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="361.36734693877554" y="297.5">31  </text>
 <text class="label" x="218" y="331.5" text-anchor="end">HexenFoundationTests</text>
-<path d="M230,316 H312.6666666666667 Q316.6666666666667,316 316.6666666666667,320 V334 Q316.6666666666667,338 312.6666666666667,338 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="324.6666666666667" y="331.5">20  </text>
+<path d="M230,316 H305.59183673469386 Q309.59183673469386,316 309.59183673469386,320 V334 Q309.59183673469386,338 305.59183673469386,338 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="317.59183673469386" y="331.5">20  </text>
 <text class="label" x="218" y="365.5" text-anchor="end">HexenServerTests</text>
-<path d="M230,350 H312.6666666666667 Q316.6666666666667,350 316.6666666666667,354 V368 Q316.6666666666667,372 312.6666666666667,372 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="324.6666666666667" y="365.5">20  </text>
+<path d="M230,350 H305.59183673469386 Q309.59183673469386,350 309.59183673469386,354 V368 Q309.59183673469386,372 305.59183673469386,372 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="317.59183673469386" y="365.5">20  </text>
 <text class="label" x="218" y="399.5" text-anchor="end">HexenMetalRendererTests</text>
-<path d="M230,384 H295.3333333333333 Q299.3333333333333,384 299.3333333333333,388 V402 Q299.3333333333333,406 295.3333333333333,406 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="307.3333333333333" y="399.5">16  · 1 parked</text>
+<path d="M230,384 H289.6734693877551 Q293.6734693877551,384 293.6734693877551,388 V402 Q293.6734693877551,406 289.6734693877551,406 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="301.6734693877551" y="399.5">16  </text>
 <text class="label" x="218" y="433.5" text-anchor="end">HexenTestSupportTests</text>
-<path d="M230,418 H282.3333333333333 Q286.3333333333333,418 286.3333333333333,422 V436 Q286.3333333333333,440 282.3333333333333,440 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="294.3333333333333" y="433.5">13  </text>
+<path d="M230,418 H277.734693877551 Q281.734693877551,418 281.734693877551,422 V436 Q281.734693877551,440 277.734693877551,440 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="289.734693877551" y="433.5">13  </text>
 <text class="label" x="218" y="467.5" text-anchor="end">HexenNetworkingTests</text>
-<path d="M230,452 H265.0 Q269.0,452 269.0,456 V470 Q269.0,474 265.0,474 H230 Z" style="fill:var(--s3)"/>
-<text class="value" x="277.0" y="467.5">9  </text>
-<text class="note" x="24" y="510">11 seeded tests expect Quake data. They are parked, not deleted, until their phase adapts them.</text>
+<path d="M230,452 H261.81632653061223 Q265.81632653061223,452 265.81632653061223,456 V470 Q265.81632653061223,474 261.81632653061223,474 H230 Z" style="fill:var(--s3)"/>
+<text class="value" x="273.81632653061223" y="467.5">9  </text>
+<text class="note" x="24" y="510">No test is parked: every seeded SwiftQuake test has been adapted to HeXen II and re-enabled.</text>
 </svg>

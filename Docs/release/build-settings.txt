@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Release build settings of the SwiftHeXen2 app target, from:
+#   xcodebuild -project SwiftHeXen2.xcodeproj -scheme SwiftHeXen2 -configuration Release \
+#     -destination 'platform=macOS,arch=arm64' -showBuildSettings
+# filtered to the keys that decide what ships. Source revision: 4178190 with Phase 10 changes.
+# The Engine package's release products are built by SwiftPM with -O and whole-module optimisation.
+ARCHS = arm64
+CODE_SIGN_IDENTITY = -
+CODE_SIGN_STYLE = Manual
+CONFIGURATION = Release
+CURRENT_PROJECT_VERSION = 1
+DEAD_CODE_STRIPPING = NO
+DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
+ENABLE_APP_SANDBOX = NO
+ENABLE_HARDENED_RUNTIME = YES
+ENABLE_TESTABILITY = NO
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+GCC_TREAT_WARNINGS_AS_ERRORS = YES
+MACOSX_DEPLOYMENT_TARGET = 26.0
+MARKETING_VERSION = 0.1
+ONLY_ACTIVE_ARCH = NO
+PLATFORM_NAME = macosx
+PRODUCT_BUNDLE_IDENTIFIER = org.swifthexen2.SwiftHeXen2
+SDKROOT = /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk
+SDK_VERSION = 27.2
+STRIP_INSTALLED_PRODUCT = YES
+SWIFT_COMPILATION_MODE = wholemodule
+SWIFT_OPTIMIZATION_LEVEL = -O
+SWIFT_STRICT_CONCURRENCY = complete
+SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
+SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES
+SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES = YES
+SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES
+SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES
+SWIFT_VERSION = 6.0
+VALIDATE_PRODUCT = NO
+XCODE_PRODUCT_BUILD_VERSION = 27B52
+XCODE_VERSION_ACTUAL = 2720

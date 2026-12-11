@@ -104,6 +104,11 @@ struct ClearCounts: Sendable {
         }
     }
 
+    /// `ED_ClearEdict`'s `memset` of the baseline: every client's count back to 0.
+    mutating func reset(_ entity: Int) {
+        counts[entity] = nil
+    }
+
     /// `memset(ClearCount, 99)` in SV_CreateBaseline.
     mutating func markBaseline(_ entity: Int) {
         counts[entity] = Array(repeating: 99, count: 32)

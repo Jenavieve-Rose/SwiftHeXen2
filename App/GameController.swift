@@ -64,7 +64,7 @@ final class GameController {
             let color = assets.palette.colors[index]
             return [color.x, color.y, color.z]
         }
-        session.registerDriverCommands(MusicDirector.commandNames + ["screenshot"])
+        session.registerDriverCommands(MusicDirector.commandNames + ["screenshot", "commands"])
         let launchArguments = choice.game == GameFileSystem.baseGame ? [] : ["-game", choice.game]
         session.start(scripts: profile, launchArguments: launchArguments)
         // The launcher's class, after `config.cfg` has set the one last played (Host_Class_f).
@@ -142,8 +142,23 @@ final class GameController {
     /// The commands midi.c and Screen.c register, which the app carries out.
     private func runDriverCommands() {
         for command in session.takeDriverCommands() {
-            let printed = command.name.lowercased() == "screenshot" ? takeScreenshot() : music.run(command)
+            let printed =
+                switch command.name.lowercased() {
+                case "screenshot": takeScreenshot()
+                case "commands": writeCommandList()
+                default: music.run(command)
+                }
             if !printed.isEmpty { session.appendConsoleOutput(printed) }
+        }
+    }
+
+    /// Host_Commands_f: every command and variable, written to `commands.txt` in the settings folder.
+    private func writeCommandList() -> String {
+        do {
+            try profile.writeCommandList(of: session.host)
+            return ""
+        } catch {
+            return "Couldn't write \(GameProfile.commandListFileName).\n"
         }
     }
 

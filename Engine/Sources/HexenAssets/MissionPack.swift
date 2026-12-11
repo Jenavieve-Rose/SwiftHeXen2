@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Follows id Software's WinQuake common.c (`standard_quake`, `rogue`, `hipnotic`, COM_InitArgv).
+// Follows Raven's HeXen II COMMON.C (COM_InitFilesystem), which adds the mission pack's folder after `data1`.
 import Foundation
 
-/// The two mission packs WinQuake 1.09 knows by name. Each changes a few things in the engine: the status bar
-/// draws the pack's weapons and items, `give` knows its weapons and ammunition, and the server sends the active
-/// weapon as a bit number rather than the bit itself, because the packs' weapons do not fit in a byte.
+/// HeXen II's mission pack. The v1.12 engine always searches its folder after `data1` when it is there; it
+/// brings its own `progs.dat` (CRC 26905, `HexenProgram.Layout.missionPack`), `strings.txt`, `infolist.txt`,
+/// `puzzles.txt`, the Demoness and the version 50 models of `pak3.pak`.
 ///
-/// WinQuake turns them on with `-hipnotic` and `-rogue`, which also load the pack's folder. SwiftHeXen2 turns
-/// them on whenever that folder is the game (`-game hipnotic`, `-game rogue`), as later ports do, so the
-/// launcher's choice of game is enough.
+/// SwiftHeXen2 mounts it over `data1` when the launcher's game is `portals` (`-game portals`), so the original
+/// game can still be played with its own program.
 public enum MissionPack: String, Sendable, CaseIterable {
-    /// *Scourge of Armagon* (Hipnotic Interactive).
-    case hipnotic
-    /// *Dissolution of Eternity* (Rogue Entertainment).
-    case rogue
+    /// *Portal of Praevus* (Raven Software, 1998).
+    case portals
+
+    /// The level NEW MISSION starts after the opening text (Menu.c, KEYS.C).
+    public var startLevel: String { "keep1" }
 }
 
 extension GameFileSystem {
-    /// The mission pack this game folder is, or `nil` for `id1` and any other mod (`standard_quake`).
+    /// The mission pack mounted over `data1`, or `nil` for the original game and any other folder.
     public var missionPack: MissionPack? {
         MissionPack(rawValue: directory.lastPathComponent.lowercased())
     }

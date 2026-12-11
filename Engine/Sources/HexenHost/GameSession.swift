@@ -20,11 +20,12 @@ public struct GameSession: Sendable {
     /// How much of the game's console output has been passed to the client's console.
     private var consoleOutputShown = 0
 
-    /// Loads `progs.dat` and registers the game's commands and variables on the console. There is no network
-    /// play (design doc D-51): the client and server always talk through the loopback.
+    /// Loads `progs.dat` and registers the game's commands and variables on the console. Each level then runs
+    /// the program `maplist.txt` names for it (design doc D-17). There is no network play (design doc D-51): the
+    /// client and server always talk through the loopback.
     public init(assets: GameAssets, interpreter: CommandInterpreter = CommandInterpreter()) throws {
-        let file = try assets.files.file("progs.dat")
-        let program = try HexenProgram(data: file.contents, file: file.path)
+        var programs = ProgramLibrary(files: assets.files)
+        _ = try programs.program(named: ProgramMapList.defaultProgram)
         var interpreter = interpreter
         LocalGame.register(on: &interpreter)
         // `COM_CheckRegistered`: the registered game has the pop picture.
@@ -33,7 +34,7 @@ public struct GameSession: Sendable {
         host = GameHost(interpreter: interpreter)
         // M_BuildBigCharWidth: the menus' big font kerning.
         host.useBigFontKerning(try? BigFontKerning(data: assets.files.file(BigFontKerning.path).contents))
-        game = LocalGame(assets: assets, program: program)
+        game = LocalGame(assets: assets, programs: programs)
     }
 
     public var client: GameClient { game.client }
@@ -108,6 +109,7 @@ public struct GameSession: Sendable {
         game.client.viewSize = viewSize
         let frame = host.advance(by: delta, running: &game)
         if host.takeMissionPackIntroRequest() { game.client.showMissionPackIntro() }
+        if game.takeMenuToggleRequest() { host.toggleMenu(context: game.menuContext) }
         if host.takeViewSizeChange() { game.client.viewSizeChanged(to: viewSize) }
         let printed = (frame?.consoleOutput ?? "") + game.consoleOutput.dropFirst(consoleOutputShown)
         consoleOutputShown = game.consoleOutput.count

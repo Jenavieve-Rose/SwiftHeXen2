@@ -103,7 +103,7 @@ public struct LevelSpawner: Sendable {
         }
         for (index, entity) in mapEntities.enumerated() {
             let spawn = try Self.lift { () throws(VirtualMachineError.Fault) in
-                let id = index == 0 ? EntityID.world : try machine.entities.allocate(at: Self.spawnTime)
+                let id = index == 0 ? EntityID.world : try machine.entities.allocate(at: Double(Self.spawnTime))
                 return try parse(entity, into: id, of: &machine, fields: fields, music: &music).map { (id, $0) }
             }
             guard let (id, function) = spawn else { continue }

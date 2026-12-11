@@ -1,49 +1,50 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import Foundation
 import HexenAssets
+import HexenHost
 import HexenTestSupport
 import Testing
 
-@testable import HexenHost
-
-/// T10.1 and T10.2: the campaign checkpoint of every level matches the C reference's, pinned in
-/// `Fixtures/campaign-v1.tsv` by `Reference/verify_campaign.py`. Each level is started with `+map`, the player
-/// is put in every secret, every rune and the exit, and fire is pressed through the intermission: the secrets
-/// found, the runes (`serverflags`), the intermission kind and the next level must all agree.
-@Suite(
-    "Campaign checkpoints", .tags(.retailData, .parity),
-    .disabled("Needs Phase 10: seeded from SwiftQuake, expects Quake retail data"))
+/// Design doc 10.1 and T10.1: every level of data1 starts from its campaign checkpoint as the C engine starts it.
+/// `Reference/verify_campaign.py` (run by `Scripts/parity.sh`) pins one row per level and class from the C
+/// reference's `campaign` capture in `Fixtures/campaign-checkpoints-v1.tsv`; each is played here through the real
+/// server and client and must give the same row.
+@Suite("Campaign checkpoints", .tags(.retailData, .parity), .enabled(if: RetailData.isAvailable))
 struct CampaignTests {
-    static let levels = (try? SeededQuakeData.campaignCheckpoints()) ?? []
-
-    @Test("The fixture covers every id1 level and both mission packs")
-    func fixtureCoversEveryLevel() {
-        let games = Dictionary(grouping: Self.levels, by: \.game).mapValues(\.count)
-        #expect(games == ["id1": 38, "hipnotic": 18, "rogue": 17])
-        /// A column of a level's rows: 5 is `serverflags`, 6 the intermission kind.
-        func column(_ index: Int, of map: String) -> Set<String> {
-            let table = Self.levels.first { $0.map == map }?.table ?? ""
-            return Set(
-                table.split(separator: "\n").dropFirst().map {
-                    String($0.split(separator: "\t", omittingEmptySubsequences: false)[index])
-                })
-        }
-        for map in ["e1m7", "e2m6", "e3m6", "e4m7", "hip1m4", "hip2m5"] {
-            #expect(column(6, of: map).contains("2"), "\(map) reaches its finale")
-        }
-        for (rune, map) in [("1", "e1m7"), ("2", "e2m6"), ("4", "e3m6"), ("8", "e4m7")] {
-            #expect(column(5, of: map).contains(rune), "\(map) gives rune \(rune)")
-        }
+    /// Every level in data1's packs, as the retail scan finds them (`maps/*.bsp`).
+    static func packedLevels(_ assets: GameAssets) -> Set<String> {
+        Set(
+            assets.files.packedPaths.map { $0.lowercased() }
+                .filter { $0.hasPrefix("maps/") && $0.hasSuffix(".bsp") }
+                .map { String($0.dropFirst("maps/".count).dropLast(".bsp".count)) })
     }
 
-    @Test("T10.1, T10.2: every level's checkpoints match C", arguments: Self.levels.map { "\($0.game)/\($0.map)" })
-    func checkpointsMatchC(_ level: String) throws {
-        let parts = level.split(separator: "/").map(String.init)
-        let (game, map) = (parts[0], parts[1])
-        try #require(game == "id1" || SeededQuakeData.hasMissionPack(game), "\(game) is not beside id1")
-        let expected = try #require(Self.levels.first { $0.game == game && $0.map == map }).table
-        let directory = try #require(SeededQuakeData.directory)
-        let assets = try GameAssets(files: GameFileSystem(directory: directory, game: game == "id1" ? nil : game))
-        #expect(try ScriptedPlay.campaign(assets: assets, map: map) == expected)
+    @Test("10.1: the checkpoint file covers all 42 levels of data1, the start level in every class")
+    func checkpointsCoverEveryLevel() throws {
+        let directory = try #require(RetailData.directory)
+        let levels = Self.packedLevels(try GameAssets(directory: directory))
+        let original = CampaignCheckpoints.all.filter { !$0.isMissionPack }
+        #expect(levels.count == 42)
+        #expect(Set(original.filter { $0.playerClass == 1 }.map(\.map)) == levels, "every level as the Paladin")
+        #expect(Set(original.filter { $0.map == "demo1" }.map(\.playerClass)) == [1, 2, 3, 4], "demo1 in every class")
+        let missionPack = CampaignCheckpoints.all.filter(\.isMissionPack).map { "\($0.map) \($0.playerClass)" }
+        #expect(missionPack == ["demo1 5", "keep1 5"], "the Demoness at both start levels")
+        let programs = Dictionary(grouping: original.filter { $0.playerClass == 1 }) { $0.value("program") ?? "" }
+        #expect(programs["progs2.dat"]?.map(\.map).sorted() == ["eidolon", "meso9", "rider1a", "rider2c", "romeric6"])
+    }
+
+    @Test("T10.1: each level's checkpoint matches C", arguments: CampaignCheckpoints.runnable)
+    func checkpointMatchesC(_ checkpoint: CampaignCheckpoint) throws {
+        let row = try ScriptedPlay.campaign(
+            assets: try Self.assets(for: checkpoint), map: checkpoint.map, playerClass: checkpoint.playerClass)
+        #expect(CampaignCheckpoints.difference(of: row, from: checkpoint) == nil, "\(checkpoint): \(row)")
+    }
+
+    /// data1 alone for a `v111` row; data1 under the mission pack's folder for a `v112` row.
+    static func assets(for checkpoint: CampaignCheckpoint) throws -> GameAssets {
+        let directory = try #require(RetailData.directory)
+        guard checkpoint.isMissionPack else { return try GameAssets(directory: directory) }
+        let missionPack = try #require(RetailData.missionPackDirectory)
+        return try GameAssets(files: GameFileSystem(directory: directory, game: missionPack.lastPathComponent))
     }
 }

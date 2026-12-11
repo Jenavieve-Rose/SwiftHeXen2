@@ -21,14 +21,13 @@ public struct GameServer: Sendable {
     ///   - consoleVariables: the host's console variables; `skill`, `deathmatch`, `coop` and the
     ///     `sv_` variables are read from here, and `consoleVariables` gives back their new values.
     ///   - maximumClients: `svs.maxclients`, 1 to 16; a level change keeps the previous level's.
-    ///   - missionPack: `hipnotic` or `rogue` when that pack is the game.
     ///   - previous: the level being left, whose clients stay connected and whose `serverflags`
     ///     carry over. `nil` for a new game, which clears the flags as `map` does.
     ///   - startSpot: the `info_player_start` target a level change named (`sv.startspot`).
     public init(
         level name: String, map: BSPMap, program: HexenProgram, resources: (any LevelResourceProvider)?,
         consoleVariables: [String: String], random: HexenRandomGenerator, maximumClients: Int = 1,
-        previous: GameServer? = nil, startSpot: String = "", missionPack: MissionPack? = nil
+        previous: GameServer? = nil, startSpot: String = ""
     ) throws(VirtualMachineError) {
         let maxClients = previous?.runtime.maxClients ?? min(max(maximumClients, 1), ServerRuntime.maximumClientLimit)
         var variables = consoleVariables
@@ -46,7 +45,6 @@ public struct GameServer: Sendable {
         machine = level.machine
         runtime = host
         runtime.serverFlags = spawner.settings.serverFlags
-        runtime.missionPack = missionPack
         runtime.skill = Int(skill)
         runtime.music = level.music
         runtime.startSpot = startSpot

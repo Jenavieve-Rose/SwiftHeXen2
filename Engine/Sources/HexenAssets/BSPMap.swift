@@ -48,6 +48,11 @@ public struct BSPMap: Sendable {
     /// The pack or directory the map was loaded from.
     public let source: String
     public let entities: [Entity]
+    /// The entity lump's length in the file (`entity_file_size`, MODEL.C), terminator included.
+    public let entityLumpSize: Int
+    /// For each entity, the offset in the entity lump just past its opening brace: where ED_LoadFromFile's
+    /// parse stands when it advances the loading bar (Pr_edict.c).
+    public let entityStarts: [Int]
     public let planes: [Plane]
     /// `nil` where the map references a texture the compiler could not find.
     public let textures: [Texture?]
@@ -87,7 +92,10 @@ public struct BSPMap: Sendable {
         self.file = file
         self.source = source
         lumpOffsets = [15 of Int] { lumps[$0].fileOffset }
-        entities = try EntityParser.parse(reader(for: .entities))
+        var entityStarts: [Int] = []
+        entities = try EntityParser.parse(reader(for: .entities), starts: &entityStarts)
+        self.entityStarts = entityStarts
+        entityLumpSize = reader(for: .entities).count
         planes = try records(.planes, Self.readPlane)
         textures = try Self.decodeTextures(reader(for: .textures))
         vertices = try records(.vertices) { try $0.readVector3() }

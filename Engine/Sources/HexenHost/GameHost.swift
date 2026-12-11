@@ -55,6 +55,13 @@ public struct GameHost: Sendable {
         interpreter.archivedConfiguration + (buttons[.mouseLook].isHeld ? "+mlook\n" : "")
     }
 
+    /// `Host_Commands_f`'s `commands.txt`: every command, newest first as WriteCommands walks `cmd_functions`
+    /// (CMD.C), then every variable, newest first as `cvar_vars` lists them (Host_cmd.c).
+    public var commandList: String {
+        "\n\nConsole Commands:\n" + interpreter.commandNames(startingWith: "").map { "   \($0)\n" }.joined()
+            + "\n\nConsole Variables:\n" + interpreter.variables.namesNewestFirst.map { "   \($0)\n" }.joined()
+    }
+
     /// The file names `saveconfig` asked for since the last call, oldest first. The caller writes
     /// `configuration` to each.
     public mutating func takeConfigurationSaveRequests() -> [String] {

@@ -20,6 +20,7 @@ extension ServerRuntime {
         forClient index: Int, to message: inout NetworkMessageWriter, machine: VirtualMachine
     ) throws(VirtualMachineError.Fault) {
         let entities = machine.entities
+        forgetReallocatedBaselines(entities)
         var build = FrameBuild(frames: clients[index].frames)
         build.frames.advance(clearCounts: &clearCounts, client: index)
         message.write(ServerCommand.reference.rawValue)
@@ -36,6 +37,18 @@ extension ServerRuntime {
         for number in build.removals { message.write(Int16(truncatingIfNeeded: number)) }
         build.frames.frames[Int(build.frames.currentFrame)] = build.built
         clients[index].frames = build.frames
+    }
+
+    /// `ED_ClearEdict` zeroes `ent->baseline` with the fields (PR_EDICT.C, RJNET): an edict handed out afresh since
+    /// the last frame has no baseline and a `ClearCount` of 0, so it is sent with `U_CLEAR_ENT` again.
+    private mutating func forgetReallocatedBaselines(_ entities: EntityStore) {
+        for number in 1..<entities.count {
+            let clearings = entities.clearings(of: EntityID(number))
+            guard clearings != baselineClearings[number, default: 0] else { continue }
+            baselines[EntityID(number)] = nil
+            clearCounts.reset(number)
+            baselineClearings[number] = clearings
+        }
     }
 
     /// The frame `SV_PrepareClientEntities` builds for one client, and its walk through the

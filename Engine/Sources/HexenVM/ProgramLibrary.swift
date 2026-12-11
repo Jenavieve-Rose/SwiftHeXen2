@@ -30,7 +30,11 @@ public struct ProgramLibrary: Sendable {
 
     /// The program a map runs, loading it the first time it is needed.
     public mutating func program(forMap name: String) throws -> HexenProgram {
-        let file = mapList.program(forMap: name)
+        try program(named: mapList.program(forMap: name))
+    }
+
+    /// A program by file name, loading it the first time it is needed.
+    public mutating func program(named file: String) throws -> HexenProgram {
         if let program = loaded[file] { return program }
         let program = try load(file)
         loaded[file] = program

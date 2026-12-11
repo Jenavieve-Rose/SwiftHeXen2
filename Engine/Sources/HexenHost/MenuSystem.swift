@@ -24,13 +24,16 @@ public struct MenuContext: Sendable {
     public var isShowingMissionPackIntro = false
     /// `in_mlook.state & 1`, which the options menu shows and toggles.
     public var isMouseLooking = false
+    /// `cls.demoplayback`: a demo plays, and most keys in the game bring up the main menu (KEYS.C).
+    public var isPlayingDemo = false
 
     public init(
         isConnected: Bool = false, isServerActive: Bool = false, canSave: Bool = false, saves: SaveDirectory? = nil,
         isConsoleForcedUp: Bool = false, videoMenu: VideoMenuKind = .software, hasMissionPack: Bool = false,
-        isShowingMissionPackIntro: Bool = false
+        isShowingMissionPackIntro: Bool = false, isPlayingDemo: Bool = false
     ) {
         self.isShowingMissionPackIntro = isShowingMissionPackIntro
+        self.isPlayingDemo = isPlayingDemo
         self.videoMenu = videoMenu
         self.isConnected = isConnected
         self.isConsoleForcedUp = isConsoleForcedUp

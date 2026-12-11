@@ -34,6 +34,26 @@ final class GameDataLibrary {
         if case .found(let folder, _) = status { folder } else { nil }
     }
 
+    /// The launcher's request for the player's own data, shown above everything else until a usable folder is
+    /// chosen: on a first launch with no folder, and when the remembered or chosen folder holds no packs (T10.4).
+    struct Prompt: Equatable {
+        let title: String
+        let message: String
+    }
+
+    static let promptMessage =
+        "SwiftHeXen2 comes without the game's data. Choose the folder of your own copy of HeXen II: the one "
+        + "that holds the data1 folder with pak0.pak and pak1.pak, and the portals folder for the mission pack. "
+        + "Copies from Steam, GOG or the CD work."
+
+    var prompt: Prompt? {
+        switch status {
+        case .notChosen: Prompt(title: "Choose your HeXen II folder to play", message: Self.promptMessage)
+        case .unusable: Prompt(title: "That folder has no HeXen II data: choose another", message: Self.promptMessage)
+        case .found: nil
+        }
+    }
+
     /// Mounts the folder's packs and records the outcome.
     func choose(_ folder: URL) {
         do {

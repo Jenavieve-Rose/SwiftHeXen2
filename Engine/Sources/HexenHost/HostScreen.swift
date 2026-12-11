@@ -163,7 +163,7 @@ struct HostScreen: Sendable {
     }
 
     // M_ToggleMenu_f.
-    private mutating func toggleMenu(context: MenuContext) {
+    mutating func toggleMenu(context: MenuContext) {
         menu.playsEnterSound = true
         switch destination {
         case .menu:

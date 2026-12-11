@@ -15,7 +15,7 @@ extension GameClient {
             state.sounds.append(.move(entity: entity, channel: channel, origin: origin))
         case .stopSound(let entity, let channel): state.sounds.append(.stop(entity: entity, channel: channel))
         case .time(let time): try receiveServerTime(time)
-        case .print(let text): appendPrinted(text)
+        case .print(let text): if !isIntroPlaying { appendPrinted(text) }  // Cl_parse.c reads and drops it.
         case .centerPrint(let text): centerPrint(text)
         case .stuffText(let text): commands.append(text)
         case .damage(let armor, let blood, let source): applyDamage(armor: armor, blood: blood, from: source)

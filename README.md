@@ -3,14 +3,15 @@
 
 # SwiftHeXen2
 
-**Raven Software's *HeXen II* (engine v1.12), being rebuilt in Swift 6 for Apple Silicon Macs on the foundation of [SwiftQuake](https://github.com/Jenavieve-Rose/SwiftQuake).**
+**Raven Software's *HeXen II* (engine v1.12), rebuilt in Swift 6 for Apple Silicon Macs on the foundation of [SwiftQuake](https://github.com/Jenavieve-Rose/SwiftQuake).**
 
 [![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](https://swift.org)
 [![macOS 26+](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white)](https://www.apple.com/macos/)
 [![Apple Silicon](https://img.shields.io/badge/arm64-Apple%20Silicon%20only-5e5ce6)](#apple-silicon-specifics)
 [![Metal 4](https://img.shields.io/badge/Metal-4-8e8e93)](https://developer.apple.com/metal/)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](COPYING)
-[![Phase 8 closed](https://img.shields.io/badge/roadmap-phase%208%20of%2011%20closed-d4a017)](#roadmap)
+[![All phases closed](https://img.shields.io/badge/roadmap-all%20phases%20closed-1f7a4d)](#roadmap)
+[![Release 0.9.0](https://img.shields.io/badge/release-0.9.0-5e5ce6)](https://github.com/Jenavieve-Rose/SwiftHeXen2/releases/tag/v0.9.0)
 
 <img src="https://upload.wikimedia.org/wikipedia/en/b/b1/HexenIIbox.jpg" alt="Hexen II (1997) box art" height="330">
 
@@ -42,7 +43,7 @@ SwiftHeXen2 is a port of ***HeXen II*** (the v1.12 engine of the *Portal of Prae
 
 Raven's C source, released under the GPL on 10 November 2000, is the **behavioural oracle**. Every phase proves parity against a scalar C build of that source, byte for byte where it can and within a stated tolerance where floating point allows.
 
-**Where it stands today: Phase 8 of 11 is closed, and Phase 9 (networking) is withdrawn: SwiftHeXen2 is single player only.** The console, its commands and variables, the key actions and the host clock behave exactly like *HeXen II*'s, checked line for line against traces of Raven's own engine. Every file of the retail game data, and of the mission pack, now decodes: maps with eight hulls, both model formats, the tint and colour tables and the text tables. The game logic runs: *HeXen II*'s compiled programs load in Swift, and spawning a level, for any class, gives the same edicts, precaches and sign-on bytes as Raven's engine, byte for byte. The client speaks protocol 19: three demos recorded by Raven's engine play back in Swift with the same camera, entities, status, effects and every particle at every message, frame after frame. The software renderer draws those demos as Raven's engine drew them, index for index, translucent water, model draw modes and particles included, with Raven's x86 assembly translated to scalar C to prove it. The server is now *HeXen II*'s: a Paladin starts Blackmarsh, fights, dies, restarts and leaves for Barbican, and a Crusader travels the hub to Barbican and back, with every 20 Hz tick of the player's state equal to Raven's engine. The Metal renderer draws the same frames on the GPU, translucency, model modes and particles included, and the two renderers can be swapped mid-game. And it is now a game you can play from start to save: *HeXen II*'s own menus, status bar, inventory, plaques and intermission screens, its sound mix and its music (Ogg Vorbis or MIDI), and its hub saves, which load and write byte for byte as Raven's engine does, your own saves included. The mission pack's full campaign is still to come, and network play is not planned: SwiftHeXen2 is single player only (see the [roadmap](#roadmap)).
+**Where it stands today: every phase is closed and SwiftHeXen2 0.9.0 is released. Phase 9 (networking) was withdrawn: SwiftHeXen2 is single player only.** The console, its commands and variables, the key actions and the host clock behave exactly like *HeXen II*'s, checked line for line against traces of Raven's own engine. Every file of the retail game data, and of the mission pack, now decodes: maps with eight hulls, both model formats, the tint and colour tables and the text tables. The game logic runs: *HeXen II*'s compiled programs load in Swift, and spawning a level, for any class, gives the same edicts, precaches and sign-on bytes as Raven's engine, byte for byte. The client speaks protocol 19: three demos recorded by Raven's engine play back in Swift with the same camera, entities, status, effects and every particle at every message, frame after frame. The software renderer draws those demos as Raven's engine drew them, index for index, translucent water, model draw modes and particles included, with Raven's x86 assembly translated to scalar C to prove it. The server is now *HeXen II*'s: a Paladin starts Blackmarsh, fights, dies, restarts and leaves for Barbican, and a Crusader travels the hub to Barbican and back, with every 20 Hz tick of the player's state equal to Raven's engine. The Metal renderer draws the same frames on the GPU, translucency, model modes and particles included, and the two renderers can be swapped mid-game. And it is now a game you can play from start to save: *HeXen II*'s own menus, status bar, inventory, plaques and intermission screens, its sound mix and its music (Ogg Vorbis or MIDI), and its hub saves, which load and write byte for byte as Raven's engine does, your own saves included. Every one of the 42 levels, and *Portal of Praevus* with its Demoness, starts and plays as Raven's engine does, and a fresh clone builds and passes every test. Network play is not planned: SwiftHeXen2 is single player only (see the [roadmap](#roadmap)).
 
 It is not a wrapper around the C code and not a line-by-line translation. Each type is rewritten so that its name, its stored properties and its method names say what it does before you open a single method body:
 
@@ -76,7 +77,7 @@ You bring your own copy of *HeXen II*. **No game data is ever bundled or committ
 
 The work runs in **eleven gated phases**, one of them withdrawn: Phase 9, networking, was dropped when SwiftHeXen2 became single player only (D-51). Each phase lists its chunks, tests and audit items in the [design document](Docs/DesignDoc.html). A phase closes, and gets one commit, only when every row is ticked and `Scripts/verify.sh` is green. A test that cannot pass until a later phase is disabled, never deleted, and listed in the document's deferred-test ledger until that phase re-runs it.
 
-<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phases 0 and 1 have all 17 of 17 rows ticked, Phase 2 all 24 of 24, Phase 3 all 18 of 18, Phase 4 all 22 of 22, Phase 5 all 23 of 23, Phase 6 all 18 of 18, Phase 7 all 16 of 16 and Phase 8 all 20 of 20. Phase 9 is withdrawn. Phase 10 has none of its 14 rows ticked yet." width="760"></p>
+<p align="center"><img src="Docs/images/chart-roadmap.svg" alt="Bar chart: roadmap progress. Phases 0 and 1 have all 17 of 17 rows ticked, Phase 2 all 24 of 24, Phase 3 all 18 of 18, Phase 4 all 22 of 22, Phase 5 all 23 of 23, Phase 6 all 18 of 18, Phase 7 all 16 of 16 and Phase 8 all 20 of 20. Phase 9 is withdrawn. Phase 10 has all 14 of 14." width="760"></p>
 
 ```mermaid
 flowchart LR
@@ -95,7 +96,7 @@ flowchart LR
     P8 --> P10
     classDef done fill:#1f7a4d,stroke:#1f7a4d,color:#ffffff
     classDef withdrawn fill:none,stroke:#8e8e93,stroke-dasharray:4 3,color:#8e8e93
-    class P0,P1,P2,P3,P4,P5,P6,P7,P8 done
+    class P0,P1,P2,P3,P4,P5,P6,P7,P8,P10 done
     class P9 withdrawn
 ```
 
@@ -111,9 +112,11 @@ flowchart LR
 | 7 · Metal renderer | Switch renderers during live `demo1`, pause, resume, and capture a frame that replays in Xcode ✅ |
 | 8 · Player experience | Launch, pick data and a class, travel `demo1` to `demo2`, save, quit, relaunch, load and play on, in both renderers ✅ |
 | 9 · Networking | Withdrawn: single player only (D-51) |
-| 10 · Mission pack and release | Every map reaches its checkpoints in both renderers; a clean clone builds and passes every test |
+| 10 · Mission pack and release | Every map reaches its checkpoints in both renderers; a clean clone builds and passes every test ✅ |
 
 ## Building
+
+The short version is in **[BUILDING.md](BUILDING.md)**. The details follow.
 
 ### You need
 
@@ -121,7 +124,7 @@ flowchart LR
 - **Xcode 26** or later (Swift 6.4+)
 - Your own copy of *HeXen II*, patched to v1.11: `pak0.pak` and `pak1.pak`, with the loose `progs.dat`, `progs2.dat`, `strings.txt` and `hexen.rc`
 - Optional: *Portal of Praevus*, as a `portals` folder with `pak3.pak`
-- Only to change `project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
+- To run `Scripts/verify.sh` or change `project.yml`: [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`); `verify.sh` regenerates the project to check the committed one is current
 - Only for the C parity harness: Python 3 and Raven's source release in `../hexen2`
 
 ### Build and run
@@ -144,7 +147,7 @@ xcodebuild -project SwiftHeXen2.xcodeproj -scheme SwiftHeXen2 -configuration Rel
 
 ### Test
 
-Put the game data where the tests find it: set `SWIFTHEXEN2_DATA` to your `data1` folder, or place it in `GameData/data1` beside the checkout. The mission pack is the `portals` folder next to `data1`. Without data, retail-data tests are skipped, never silently passed.
+Put the game data where the tests find it: set `SWIFTHEXEN2_DATA` to your `data1` folder, or place it in `GameData/data1` beside the checkout. The mission pack is the `portals` folder next to `data1`. Without data, retail-data tests are skipped, never silently passed. The tests that replay the three demos recorded by the C reference (Phase 4 and 5) also need `Scripts/parity.sh` to have run once, which records them into `Reference/build/demos`; until then they are skipped too.
 
 ```text
 HeXen2_Mac/
@@ -155,7 +158,7 @@ HeXen2_Mac/
 └── SwiftHeXen2/         this repository
 ```
 
-Run the full gate (lint, project check, Debug and Release builds, all tests):
+Run the full gate (lint, project check, Debug and Release builds, all tests). From a fresh clone, with `GameData` beside it as above, it takes about seven minutes on an M4 Pro:
 
 ```bash
 Scripts/verify.sh
@@ -167,10 +170,16 @@ Or only the engine package tests:
 MTL_CAPTURE_ENABLED=1 swift test --package-path Engine
 ```
 
-Check the C reference (it builds Raven's source headless for arm64 and replays the pinned captures):
+Check the C reference (it builds Raven's source headless for arm64 and replays the pinned captures; it needs `hexen2` beside the clone as above):
 
 ```bash
 Scripts/parity.sh
+```
+
+Audit a release build (arm64 only, system libraries only, `COPYING` and `NOTICE` in the app, no game data in the repository or the app; the record is [Docs/release-audit.md](Docs/release-audit.md)):
+
+```bash
+Scripts/release-audit.sh
 ```
 
 After editing `project.yml`, regenerate and commit the project (`verify.sh` fails if it is stale):
@@ -192,7 +201,7 @@ How the C reference is built, what is patched and how to add a capture mode are 
 | Phase 6 | Start Blackmarsh as any class, fight, and leave for Barbican |
 | Phase 7 | Play it through the Metal renderer at the window's resolution, and switch renderers mid-game |
 | Phase 8 | Pick data and a class in the launcher, travel a hub, save, quit and resume, with sound and music ✅ |
-| Phase 10 | Play *Portal of Praevus* as the Demoness |
+| Phase 10 | Play *Portal of Praevus* as the Demoness, its intro and objectives included, and every level of the campaign ✅ |
 
 Since Phase 1 the console is already *HeXen II*'s: its commands (`list`, `saveconfig`, `+crouch`, `+infoplaque`), its variables and its start-up through `hexen.rc`. Since Phase 2 every asset of `data1` and `portals` loads, since Phase 3 `hexentool spawn --map demo1 --class 2` spawns a level through the game's own program exactly as the original does, since Phase 4 `hexentool replay --data <folder> --demo <name> --frames 32 --out <folder>` plays a protocol 19 demo through the client and writes its state at the frames asked for, since Phase 5 `hexentool render` with the same options draws it and writes every stage of the 3D view and the finished screen, and since Phase 6 `hexentool play` plays a script of console commands and host frames (the format of `Reference/play/*.txt`) on the Swift server and writes the player's state at every tick. This section is rewritten as each of the phases above closes.
 
@@ -366,6 +375,14 @@ Phase 8 replaces what was still *Quake*'s between the player and the game with R
 
 **Proving it.** Five new C comparisons join `Scripts/parity.sh`. A scripted scene of static, moving, stopped and local sounds mixes to the same 94,998 stereo frames in both engines, byte for byte. Raven's menus, driven by the same key presses, draw the same 24 screens index for index (22 since the multiplayer menu went, D-51); so do 11 status bar, plaque and intermission screens injected into a demo, and the 96 frame checks now with the bar drawn. Both engines write the same save folder, byte for byte; each loads its own save, the other's and the player's retail `s0` and `quick` saves to the same state; and a fifth play script takes every artifact and uses them from the inventory, tick for tick with C. `screenshot` writes the same PCX file.
 
+### The mission pack and the release
+
+Phase 10 finishes the port. *Portal of Praevus* mounts as the `portals` game folder over `data1`, with its own program (CRC 26905), strings and objectives text. Its fifth class, the Demoness, plays with the version 50 models, the objectives plaque, and the four messages the mission pack added to protocol 19 (50 to 53: interpolated view angles, King of the Hill, the status bar toggle and moving sounds). The mission pack's intro plays as a demo with the status bar hidden, the loading bars advance as a level loads, and `commands` lists every console command.
+
+**Every level, checked against C.** A versioned checkpoint file, written by Raven's engine and never by hand, holds each level's state after 200 host frames: the program it runs, its edicts, precaches and sign-on size, and the player after the last frame. The Swift game reproduces all 47 rows (all 42 levels of `data1`, every class at Blackmarsh, and the Demoness), and both renderers draw each one. The checkpoints caught two real bugs: live play ran `progs.dat` on the five levels that need `progs2.dat`, and a reused entity kept its old network baseline. Both are fixed.
+
+**Release.** `Scripts/release-audit.sh` checks a Release build: arm64 only, system frameworks only, the GPL notice inside, no game data anywhere. `hexentool benchmark` times the reference demos in both renderers; [`Docs/performance.md`](Docs/performance.md) has the numbers, and [`Docs/release/`](Docs/release) archives the build settings, test reports and hardware for this release.
+
 ### The C reference
 
 Phase 0's real product is the oracle every later phase is measured against: Raven's own engine, built from the source release as a headless arm64 program. [`Reference/build.py`](Reference/build.py) copies the C files into a temporary folder, applies six small patches, and compiles them scalar (`id386` off) with `-ffp-contract=off`, so fused multiply-add cannot hide floating-point differences. Null drivers stand in for the window, sound, music and network. Time is injected and `rand()` is a seeded copy of Visual C++'s generator, so a run repeats exactly.
@@ -402,8 +419,6 @@ Both variants then run `map <name>` through the first server frame of five pinne
 <sub>Then and now. Left: the Intel Pentium that the engine's hand-tuned x86 assembly targeted (Konstantin Lanzet, CC BY-SA 3.0). Right: an Apple M1, SwiftHeXen2's minimum (Sonic8400, CC BY-SA 4.0).</sub>
 </p>
 
-Each later phase adds its section here as it closes: game data, HexenC, the client and demos, the software renderer, the server, the Metal renderer, the player's side and the mission pack.
-
 ## History of the engine
 
 ```mermaid
@@ -430,6 +445,7 @@ timeline
          : Phase 7 closed - the Metal renderer draws the same frames on the GPU, tint tables and all
          : Phase 8 closed - menus, status bar, sound, music and hub saves, the game playable from launch to save
          : Phase 9 withdrawn - SwiftHeXen2 becomes single player only
+         : Phase 10 closed - every level and the mission pack match Raven's engine; released as 0.9.0
 ```
 
 **1994–95: the Serpent Riders.** Raven Software of Madison, Wisconsin built *Heretic* and then *Hexen* on id Software's *Doom* engine. *Hexen* brought three character classes and **hubs**: groups of connected levels where a switch thrown in one opens a door in another.
@@ -456,11 +472,11 @@ timeline
 
 ## The project in numbers
 
-<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: HeXen II C and headers 95,748; x86 assembly 19,854; SwiftHeXen2 so far 41,666" width="760"></p>
+<p align="center"><img src="Docs/images/chart-source.svg" alt="Bar chart of total lines: HeXen II C and headers 95,748; x86 assembly 19,854; SwiftHeXen2 42,016" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-modules.svg" alt="Bar chart of Swift code lines per engine module" width="760"></p>
 
-<p align="center"><img src="Docs/images/chart-tests.svg" alt="Bar chart of Swift Testing functions per test target, with the number parked in each: 465 functions in all, 11 parked" width="760"></p>
+<p align="center"><img src="Docs/images/chart-tests.svg" alt="Bar chart of Swift Testing functions per test target, with the number parked in each: 486 functions in all, none parked" width="760"></p>
 
 <p align="center"><img src="Docs/images/chart-retail.svg" alt="Bar chart of what the retail packs hold: 431 sounds, 367 alias models, 297 pictures, 50 sprites, 42 maps, 16 MIDI files" width="760"></p>
 
@@ -471,7 +487,7 @@ All five charts on this page are generated from the repository by [`Docs/images/
 | Fact | Value | Checked by |
 | --- | ---: | --- |
 | Retail packs | `pak0`, `pak1` and `pak3` match their SHA-256 digests; a wrong pack is rejected | T0.2 |
-| Test suites | 465 test functions: 454 pass, 11 are parked for Phase 10, 0 fail | `Scripts/verify.sh` |
+| Test suites | 486 test functions: all pass, none parked; the deferred-test ledger is empty | `Scripts/verify.sh` |
 | Header CRC rule | 26905 for the source header, 38488 regenerated from `progs.dat` and `progs2.dat` | T0.4 |
 | Host clock | 15 frames of the C clock trace, adaptive ticks included, match exactly | T1.1 |
 | Console | 25 frames of console output, buttons and variables match the C trace line for line | T1.2 |
@@ -507,13 +523,13 @@ All five charts on this page are generated from the repository by [`Docs/images/
 | Hub round trip through a save | `demo1` → `demo2` → `demo1`, saved, loaded and crossed again: 585 ticks identical to C | T8.3, `Scripts/parity.sh` |
 | Inventory | Every artifact taken, a torch and a Crystal Vial used from the row: 474 ticks identical to C | T8.4, `Scripts/parity.sh` |
 | Music | All 16 retail MIDI songs load; all 27 Ogg Vorbis files in `data1/music` and `Portals/music` decode | T8.6 |
-
-Measured already, and pinned by a test when their phase lands:
-
-| Fact | Value | Phase |
-| --- | ---: | --- |
-| `pak3` entries | 245 | 10 |
-| Mission pack `progs.dat` | v6, CRC 26905, 83,034 statements, 2,043 functions | 10 |
+| `pak3` (mission pack) | 245 entries: 108 MDL (100 of them version 50), 63 WAV, 29 LMP, 17 BSP, 16 SPR, 10 MIDI; every one decodes | T10.3 |
+| Mission pack `progs.dat` | v6, CRC 26905, 83,034 statements, 2,043 functions | 10.2 |
+| Mission pack spawns | All 17 levels of `pak3`, `keep1` in all five classes: 21 traces, 3,256,743 lines, identical to C | T10.2, `Scripts/parity.sh` |
+| The Demoness on `keep1` | 329 ticks, an objective trigger and a fight, identical to C | 10.3, `Scripts/parity.sh` |
+| Campaign checkpoints | 47 rows over 43 levels (all 42 of `data1`, every class at `demo1`, the Demoness at `demo1` and `keep1`), 200 host frames each, identical to C and drawn by both renderers | T10.1, `Scripts/parity.sh` |
+| Frame time, p99 | Under 14 ms in every renderer, resolution and demo on an M4 Pro: the 72 fps host cap always holds | 10.4, [`Docs/performance.md`](Docs/performance.md) |
+| Release build | arm64 only, system frameworks only, `COPYING` and `NOTICE` inside, no game data | 10.5, `Scripts/release-audit.sh` |
 
 ## Repository layout
 
@@ -526,7 +542,7 @@ SwiftHeXen2/
 ├── Engine/                  the Swift package: Sources/<Module>, Tests/<Module>Tests
 │   └── Sources/hexentool/   the headless command-line tool
 ├── Reference/               the scalar C reference: build and run scripts, null drivers, patches, pinned captures
-├── Scripts/                 verify.sh (the phase gate), parity.sh (the C reference check)
+├── Scripts/                 verify.sh (the phase gate), parity.sh (the C reference check), release-audit.sh
 ├── NOTICE                   GPL notice, source location and trademark note (shipped in the app with COPYING)
 └── Docs/                    design-doc snapshot, seed record, per-phase audit records, README images
 ```

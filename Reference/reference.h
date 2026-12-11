@@ -113,4 +113,7 @@ void Ref_ScreenshotCapture(void);
 time_t Ref_SaveClock(void);
 void Ref_SaveCapture(void);
 
+// capture_campaign.c
+void Ref_CampaignCapture(void);
+
 #endif

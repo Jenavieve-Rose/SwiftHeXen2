@@ -52,6 +52,16 @@ public struct GameProfile: ScriptSource {
         try Data(host.configuration.utf8).write(to: file, options: .atomic)
     }
 
+    /// `commands`: writes the host's `commandList` to `commands.txt`, which Host_Commands_f wrote in the folder
+    /// the game ran from; here it goes to the settings folder, as `config.cfg` does.
+    public func writeCommandList(of host: GameHost) throws {
+        try FileManager.default.createDirectory(at: settingsDirectory, withIntermediateDirectories: true)
+        try Data(host.commandList.utf8).write(to: settingsDirectory.appending(path: Self.commandListFileName))
+    }
+
+    /// The file `commands` writes.
+    public static let commandListFileName = "commands.txt"
+
     /// A configuration name that could leave the settings folder.
     public struct UnsafeFileName: Error, Equatable {
         public let name: String

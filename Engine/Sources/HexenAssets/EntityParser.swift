@@ -6,10 +6,18 @@ import HexenFoundation
 /// Parses the entity lump: `{ "key" "value" … }` blocks with `//` comments.
 enum EntityParser {
     static func parse(_ lump: BinaryReader) throws -> [BSPMap.Entity] {
+        var starts: [Int] = []
+        return try parse(lump, starts: &starts)
+    }
+
+    /// Also gives, for each entity, how far into the text the parse stands just after its opening brace: the
+    /// `data - orig` from which ED_LoadFromFile (Pr_edict.c) advances the loading bar.
+    static func parse(_ lump: BinaryReader, starts: inout [Int]) throws -> [BSPMap.Entity] {
         var tokens = Tokens(text: Array(lump.bytes), lump: lump)
         var entities: [BSPMap.Entity] = []
         while let opening = try tokens.next() {
             try lump.require(opening == .openBrace, "expected opening entity brace")
+            starts.append(tokens.position)
             var fields: [BSPMap.Entity.Field] = []
             while true {
                 guard let token = try tokens.next() else { throw lump.error("unfinished entity") }

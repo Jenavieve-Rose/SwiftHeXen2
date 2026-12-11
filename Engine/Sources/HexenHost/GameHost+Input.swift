@@ -14,7 +14,7 @@ extension GameHost {
                 let result = keyboard.handle(
                     key, bindings: interpreter.bindings, destination: screen.destination,
                     isConsoleForcedUp: context.isConsoleForcedUp,
-                    isShowingMissionPackIntro: context.isShowingMissionPackIntro)
+                    isShowingMissionPackIntro: context.isShowingMissionPackIntro, isPlayingDemo: context.isPlayingDemo)
                 output += result.output
                 for command in result.commands { interpreter.enqueue(command) }
                 if let command = wheelWeaponCommand(for: key, result: result) { interpreter.enqueue(command) }

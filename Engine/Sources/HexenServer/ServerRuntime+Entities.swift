@@ -58,6 +58,7 @@ extension ServerRuntime {
     /// sign-on message so updates need only the differences. Player slots get no model here.
     mutating func createBaselines(machine: VirtualMachine) throws(VirtualMachineError.Fault) {
         let entities = machine.entities
+        for number in 0..<entities.count { baselineClearings[number] = entities.clearings(of: EntityID(number)) }
         for index in 0..<entities.count {
             let entity = EntityID(index)
             guard !entities.isFree(entity) else { continue }

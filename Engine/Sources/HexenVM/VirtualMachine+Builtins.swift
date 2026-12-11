@@ -42,14 +42,14 @@ extension VirtualMachine {
 
     /// `ED_Alloc` at the current time.
     public mutating func spawnEntity() throws(VirtualMachineError.Fault) -> EntityID {
-        try entities.allocate(at: time)
+        try entities.allocate(at: entityTime)
     }
 
     /// `ED_Alloc_Temp`: a temporary edict, taking the oldest one back if none is free.
     public mutating func spawnTemporaryEntity() throws(VirtualMachineError.Fault) -> EntityID {
-        let choice = try entities.temporaryChoice(at: time)
+        let choice = try entities.temporaryChoice(at: entityTime)
         if choice.isInUse { freeEntity(choice.entity) }
-        entities.claimTemporary(choice.entity, at: time)
+        entities.claimTemporary(choice.entity, at: entityTime)
         return choice.entity
     }
 
@@ -65,7 +65,7 @@ extension VirtualMachine {
         if let angles = fields.angles { entities[entity, angles] = .zero }
         if let nextThink = fields.nextThink { entities[entity, nextThink] = -1 }
         if let solid = fields.solid { entities[entity, solid] = 0 }
-        entities.markFree(entity, at: time)
+        entities.markFree(entity, at: Float(entityTime))  // `freetime` is a float.
     }
 
     /// PF_Remove: Raven's version refuses the world and the client slots (with a developer

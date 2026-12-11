@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Scripts/verify.sh on the merged Phase 10 tree: source revision 4178190 with all Phase 10 changes (the v0.9.0
+# release commit), 10 December 2026, on the machine in hardware.txt.
+# Steps: lint, project check, Engine debug and release builds, app Debug and Release builds, Engine package
+# tests (swift test), app and package tests through the SwiftHeXen2 scheme (xcodebuild test).
+# Scripts/parity.sh passed on the same tree straight after (exit 0).
+
+==> Summary
+Test run with 54 tests in 11 suites passed after 0.481 seconds.
+Test run with 13 tests in 3 suites passed after 0.063 seconds.
+Test run with 59 tests in 22 suites passed after 297.823 seconds.
+Test run with 20 tests in 9 suites passed after 6.518 seconds.
+Test run with 9 tests in 3 suites passed after 0.003 seconds.
+Test run with 16 tests in 7 suites passed after 63.666 seconds.
+Test run with 98 tests in 23 suites passed after 49.899 seconds.
+Test run with 20 tests in 5 suites passed after 0.001 seconds.
+Test run with 31 tests in 4 suites passed after 0.008 seconds.
+Test run with 80 tests in 14 suites passed after 4.766 seconds.
+Test run with 51 tests in 11 suites passed after 4.691 seconds.
+Test run with 54 tests in 11 suites passed after 0.481 seconds.
+Test run with 13 tests in 3 suites passed after 0.063 seconds.
+Test run with 59 tests in 22 suites passed after 297.823 seconds.
+Test run with 20 tests in 9 suites passed after 6.518 seconds.
+Test run with 9 tests in 3 suites passed after 0.003 seconds.
+Test run with 16 tests in 7 suites passed after 63.666 seconds.
+Test run with 98 tests in 23 suites passed after 49.899 seconds.
+Test run with 20 tests in 5 suites passed after 0.001 seconds.
+Test run with 31 tests in 4 suites passed after 0.008 seconds.
+Test run with 80 tests in 14 suites passed after 4.766 seconds.
+Test run with 51 tests in 11 suites passed after 4.691 seconds.
+Skipped package tests: 4
+verify.sh: all steps passed.
+verify exit 0

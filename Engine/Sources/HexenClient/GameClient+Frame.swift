@@ -57,7 +57,7 @@ extension GameClient {
             let change = state.latestVelocity[axis] - state.previousVelocity[axis]
             state.velocity[axis] = state.previousVelocity[axis] + fraction * change
         }
-        if usesRecordedAngles {
+        if usesRecordedAngles, !isIntroPlaying {  // CL_MAIN.C: `cls.demoplayback && !intro_playing`.
             state.viewAngles = AngleMath.interpolate(
                 from: state.previousRecordedAngles, to: state.latestRecordedAngles, fraction: fraction)
         }

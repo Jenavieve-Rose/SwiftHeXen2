@@ -179,8 +179,9 @@ int main(int argc, char **argv) {
     else if (!strcmp(mode, "mix")) Ref_MixCapture();
     else if (!strcmp(mode, "screenshot")) Ref_ScreenshotCapture();
     else if (!strcmp(mode, "save")) Ref_SaveCapture();
+    else if (!strcmp(mode, "campaign")) Ref_CampaignCapture();
     else Sys_Error(
         "Set HEXEN2_REFERENCE_MODE to a capture mode: first-frame, host, spawn, record-demo, replay, frame, alias, play, "
-        "traces, hud, menu, mix, screenshot, save");
+        "traces, hud, menu, mix, screenshot, save, campaign");
     return 0;
 }

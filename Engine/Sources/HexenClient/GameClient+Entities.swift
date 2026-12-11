@@ -9,6 +9,7 @@ extension GameClient {
     mutating func startLevel(_ info: ServerInfo) throws {
         levelCount += 1
         let world = try ClientWorld(info: info, assets: assets, generation: levelCount)
+        loading.precache(modelCount: info.modelNames.count, soundCount: info.soundNames.count)
         state = ClientState()
         lights.removeAll()
         streams.removeAll()

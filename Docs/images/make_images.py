@@ -140,7 +140,7 @@ def tests_chart():
     rows.sort(key=lambda row: -row[1])
     horizontal_bars('chart-tests', 'Swift Testing suites', '@Test functions per test target (parameterised cases count once)',
                     rows, color='--s3', label_width=230, value_room=140,
-                    note=f'{parked_total} seeded tests expect Quake data. They are parked, not deleted, until their phase adapts them.')
+                    note=(f'{parked_total} seeded tests expect Quake data. They are parked, not deleted, until their phase adapts them.' if parked_total else 'No test is parked: every seeded SwiftQuake test has been adapted to HeXen II and re-enabled.'))
 
 
 def retail_chart():
@@ -160,7 +160,7 @@ def source_chart():
         return [p for p in code.iterdir() if p.suffix.lower() in suffixes]
     rows = [('HeXen II C + headers', raw(with_suffix('.c', '.h'))),
             ('HeXen II x86 assembly', raw(with_suffix('.asm'))),
-            ('SwiftHeXen2 so far', raw(list((ROOT / 'Engine').glob('Sources/*/*.swift')) + list((ROOT / 'App').glob('*.swift'))))]
+            ('SwiftHeXen2', raw(list((ROOT / 'Engine').glob('Sources/*/*.swift')) + list((ROOT / 'App').glob('*.swift'))))]
     horizontal_bars('chart-source', 'The code being ported', 'Total lines in each code base, comments included', rows,
                     color='--s2', label_width=200,
                     note='SwiftHeXen2 starts as the SwiftQuake seed. About 10,900 lines of the assembly have no C form at all.')

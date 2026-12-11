@@ -21,11 +21,12 @@ struct KeyboardState: Sendable {
         var isEscape = false
     }
 
-    /// Key_Event. With the console forced down (no level yet), console keys type at it even in the game. While
-    /// the mission pack's opening text is up (`cl.intermission == 12`), any key but escape starts `keep1`.
+    /// Key_Event. With the console forced down (no level yet), console keys type at it even in the game. While a
+    /// demo plays, a console key pressed in the game brings up the main menu. While the mission pack's opening
+    /// text is up (`cl.intermission == 12`), any key but escape starts `keep1`.
     mutating func handle(
         _ event: KeyEvent, bindings: KeyBindings, destination: KeyDestination = .game, isConsoleForcedUp: Bool = false,
-        isShowingMissionPackIntro: Bool = false
+        isShowingMissionPackIntro: Bool = false, isPlayingDemo: Bool = false
     ) -> Result {
         let index = Int(event.key.number)
         isDown[index] = event.isPressed
@@ -46,8 +47,12 @@ struct KeyboardState: Sendable {
             result.isEscape = true
             return result
         }
-        if isShowingMissionPackIntro { result.commands = ["map keep1\n"] }
         let isConsoleKey = Self.isConsoleKey(event.key)
+        if isPlayingDemo, isConsoleKey, destination == .game {
+            result.commands = ["togglemenu\n"]  // `M_ToggleMenu_f`.
+            return result
+        }
+        if isShowingMissionPackIntro { result.commands = ["map keep1\n"] }
         let toBindings =
             switch destination {
             case .menu: Self.isMenuBound(event.key)
@@ -55,14 +60,19 @@ struct KeyboardState: Sendable {
             case .game: !isConsoleForcedUp || !isConsoleKey
             case .message: false
             }
-        guard toBindings else {
-            result.typed = isDown[Int(Key.shift.number)] ? event.key.shifted : event.key
-            return result
-        }
-        guard let binding = bindings[event.key] else { return result }
-        // A button binding carries the key number, so the release can be matched to this key.
-        result.commands += [binding.hasPrefix("+") ? "\(binding) \(event.key.number)\n" : binding + "\n"]
+        route(event.key, toBindings: toBindings, bindings: bindings, into: &result)
         return result
+    }
+
+    /// The pressed key goes to its binding, or to the screen as a typed key, shifted while shift is down.
+    private func route(_ key: Key, toBindings: Bool, bindings: KeyBindings, into result: inout Result) {
+        guard toBindings else {
+            result.typed = isDown[Int(Key.shift.number)] ? key.shifted : key
+            return
+        }
+        guard let binding = bindings[key] else { return }
+        // A button binding carries the key number, so the release can be matched to this key.
+        result.commands += [binding.hasPrefix("+") ? "\(binding) \(key.number)\n" : binding + "\n"]
     }
 
     /// `consolekeys`: printable characters but the backquote and tilde, and the editing keys.

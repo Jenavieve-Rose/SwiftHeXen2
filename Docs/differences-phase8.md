@@ -73,7 +73,7 @@ bar's sliding edge.
 
 | Difference | Port |
 | --- | --- |
-| `SB_Draw` returns while `intro_playing` or when the console fills the screen | Not done: the console test is in (`ScreenOverlay.swift`), but nothing sets `HUDState.isIntroPlaying`; Phase 10 |
+| `SB_Draw` returns while `intro_playing` or when the console fills the screen | Done (Phase 10): `ScreenOverlay.swift` tests both; `playdemo t9` sets `GameClient.isIntroPlaying` (`LocalGame+Demo.swift`), which `HUDState.isIntroPlaying` carries; `MissionPackIntroTests` |
 | `BarHeight` slides toward `BarTargetHeight` by `diff * barspeed * host_frametime` a frame, at least 0.5 | Done (`StatusBarMotion.swift`, `ScreenOverlay.swift`) |
 | `BarHeight < 0`: `DrawFullScreenInfo` instead of the bar | Done (`StatusBar.swift`, `StatusBar+Panel.swift`) |
 | Top bar: `topbar1` at (0,0) and `topbar2` at (160,0); transparent bumps `topbumpl` (0,-23), `topbumpm` (138,-8), `topbumpr` (269,-23) | Done (`StatusBar.swift`) |
@@ -140,24 +140,24 @@ Phase 5 already recorded `SCR_CalcRefdef`, `scr_topupdate`/`scr_needfull` and `D
 | `SCR_CenterPrint` breaks lines with `FindTextBreaks(…, 38)`; `@` forces a break; at most `MAXLINES` 27 lines | Done (`ScreenOverlay+CenterText.swift`) |
 | Centre text is centred on 320x200 by `((25 - lines) * 8) / 2` and `((40 - len) * 8) / 2`, and drawn with `M_Print2` (glyph + 256) | Done (`ScreenOverlay+CenterText.swift`) |
 | `SCR_CheckDrawCenterString2` returns false when the time is up and there is no intermission, or when `key_dest != key_game`; it is not drawn during intermissions 1–12 at all | Done (`ScreenOverlay.swift`, `ScreenOverlay+CenterText.swift`) |
-| While `intro_playing`, centre text goes to `Bottom_Plaque_Draw` instead | Not done: `ScreenOverlay+CenterText.swift` sends it to the bottom plaque, but nothing sets `HUDState.isIntroPlaying`; Phase 10 |
+| While `intro_playing`, centre text goes to `Bottom_Plaque_Draw` instead | Done (Phase 10, `ScreenOverlay+CenterText.swift`, `LocalGame+Demo.swift`); the intro also drops `svc_print` (`GameClient+Messages.swift`) and skips recorded-angle interpolation (`GameClient+Frame.swift`) |
 | The `scr_needfull` test calls `SCR_CheckDrawCenterString2` again whenever `plaquemessage` is non-empty, so the centre time counts down twice a frame while a plaque is up | Done (`ScreenOverlay.swift`, reproduced) |
 | `Plaque_Draw (message, AlwaysDraw)`: `PLAQUE_WIDTH` 26; lines from `FindTextBreaks`; `M_DrawTextBox2 (32, by-16, 30, lines+2, false)`; each line by `M_Print2`. Drawn after `SB_Draw` from `plaquemessage` (set by `svc_plaque` to `pr_string_index[index-1]`, cleared by index 0) | Done (`ScreenOverlay+Plaques.swift`) |
 | `Info_Plaque_Draw` (`+infoplaque`, `info_up`): width 30; box (15, by-16, 34, lines+2); lines capped at `MAXLINES - 1` with a `Con_DPrintf` | Done (`ScreenOverlay+Plaques.swift`; `+infoplaque` in `ButtonAction.swift`, `GameSession.swift`) |
 | `UpdateInfoMessage`: "Objectives:", then `@@` and each `infolist.txt` line whose bit is set, `info_mask` for lines 0–31 and `info_mask2` for 32 on | Done (`ScreenOverlay+Plaques.swift`) |
-| `Bottom_Plaque_Draw`: by = ((vid.height / 8) - lines - 2) * 8; box (32, by-16, 30, lines+2, true); lines by `M_Print` | Done (`ScreenOverlay+Plaques.swift`); not reached until `intro_playing` is tracked |
+| `Bottom_Plaque_Draw`: by = ((vid.height / 8) - lines - 2) * 8; box (32, by-16, 30, lines+2, true); lines by `M_Print` | Done (`ScreenOverlay+Plaques.swift`); reached during the intro (Phase 10) |
 | `SCR_DrawNotifyString` now draws through `Plaque_Draw (scr_notifystring, 1)` (the modal question box) | Done (`MenuSystem+Drawing.swift`: the new-game question, the port's one modal) |
 | `errormessage` plaques (missing CD, expired beta) | Keep (not needed) |
 | `SCR_DrawPause`: `gfx/menu/paused.lmp`, not `gfx/pause.lmp`. It slides down: `percent += max(((1 - p) / 0.5) * frametime, 0.004)`, y = h*p - h; drawn trans cropped, centred across; reset when not paused | Done (`ScreenOverlay+Pause.swift`); `showpause 0` does not hide it |
-| `SCR_DrawLoading`, the picture: `gfx/menu/loading.lmp` trans at the top centre | Done (`ScreenOverlay+Pause.swift`); never shown yet (see `Host_Map_f` below) |
-| `SCR_DrawLoading`, bar 1: 106 pixels wide at offset+42; row 87 colour 136, rows 88–91 colour 138, row 92 colour 136 | Done (`ScreenOverlay+Pause.swift`); never shown yet |
-| `SCR_DrawLoading`, bar 2 (`loading_stage` 2): rows 97, 98–101 and 102 in colours 168, 170, 168 | Done (`ScreenOverlay+Pause.swift`); never shown yet |
-| `SCR_DrawLoading`, length `current_loading_size * 106 / total_loading_size`; drawn whenever `loading_stage` is non-zero | Done (`ScreenOverlay+Pause.swift`, `LoadingProgress.swift`); never shown yet |
-| `Host_Map_f` sets `loading_stage` 2; `SV_SpawnServer` and `D_ShowLoadingSize` advance the counters, and the screen is redrawn during the load | Not done: nothing sets `HUDState.loading` (`loading_stage` and the sizes); Phase 10 |
+| `SCR_DrawLoading`, the picture: `gfx/menu/loading.lmp` trans at the top centre | Done (`ScreenOverlay+Pause.swift`); shown on the loading plaque (Phase 10, see `Host_Map_f` below) |
+| `SCR_DrawLoading`, bar 1: 106 pixels wide at offset+42; row 87 colour 136, rows 88–91 colour 138, row 92 colour 136 | Done (`ScreenOverlay+Pause.swift`); shown on the loading plaque (Phase 10) |
+| `SCR_DrawLoading`, bar 2 (`loading_stage` 2): rows 97, 98–101 and 102 in colours 168, 170, 168 | Done (`ScreenOverlay+Pause.swift`); shown on the loading plaque (Phase 10) |
+| `SCR_DrawLoading`, length `current_loading_size * 106 / total_loading_size`; drawn whenever `loading_stage` is non-zero | Done (`ScreenOverlay+Pause.swift`, `LoadingProgress.swift`); shown on the loading plaque (Phase 10) |
+| `Host_Map_f` sets `loading_stage` 2; `SV_SpawnServer` and `D_ShowLoadingSize` advance the counters, and the screen is redrawn during the load | Done (Phase 10, `LoadingScreen.swift`, `LocalGame+Commands.swift`, `GameClient+Entities.swift`): the counters step as `SV_SpawnServer`, `ED_LoadFromFile` and `CL_ParseServerInfo` step them (`LoadingScreenTests`). Keep: the load is synchronous, so the mid-load screens are recorded (`LoadingScreen.shownSteps`), not presented |
 | The loading disc | Done (`ScreenOverlay+LoadingDisc.swift`) |
 | `SCR_ScreenShot_f` writes `shots/hexen00.pcx`…`hexen99.pcx`, creating `shots` | Done (`ScreenshotFolder.swift`, `GameController.swift`); Keep: `shots` is in Application Support, and the Metal renderer prints a message (design doc D-38) |
 | `SCR_UpdateScreen`, the 3D view: rendered only outside intermissions 1–12 | Done (`SoftwareRenderer+Frame.swift`); the Metal renderer still renders the scene under the picture |
-| `SCR_UpdateScreen`, the dialog and loading branches: `scr_drawdialog` is `SB_Draw`, fade, notify; `scr_drawloading` is `SB_Draw`, fade, `SCR_DrawLoading` | Not done: the loading branch, as nothing sets `HUDState.loading`; Phase 10. The dialog branch is done (`MenuSystem+Drawing.swift`) |
+| `SCR_UpdateScreen`, the dialog and loading branches: `scr_drawdialog` is `SB_Draw`, fade, notify; `scr_drawloading` is `SB_Draw`, fade, `SCR_DrawLoading` | Done: the loading branch (Phase 10, `ScreenOverlay.swift` `drawLoadingPlaqueScreen`, over the frozen frame from `SCR_BeginLoadingPlaque` in `LocalGame.swift`) and the dialog branch (`MenuSystem+Drawing.swift`) |
 | `SCR_UpdateScreen`, the intermission branch: `SB_IntermissionOverlay`, then the console and menu unless the intermission is 12 | Done (`ScreenOverlay.swift`) |
 | `SCR_UpdateScreen`, otherwise: `Ram`, `Net`, `Turtle`, `Pause`, centre string, `SB_Draw`, `Plaque_Draw (plaquemessage, 0)`, console, `M_Draw`, the error plaque, `Info_Plaque_Draw` when `info_up`; last, `SCR_DrawLoading` when `loading_stage` is set | Done (`ScreenOverlay.swift`); Keep: no Ram, Net or Turtle icons (diagnostics) |
 | `SCR_SizeUp_f`/`SizeDown_f` also call `SB_ViewSizeChanged` | Done (`LocalGame+StatusBar.swift`) |
@@ -217,7 +217,7 @@ Every menu is redrawn. Chunk 8.5 replaced Quake's menus in `HexenHost/MenuSystem
 | `M_Menu_SinglePlayer_f` sets `timelimit` 0 | Done (`MenuSystem+SinglePlayer.swift`) |
 | NEW MISSION sets `m_enter_portals` and falls into OLD MISSION | Keep (design doc D-33): `MenuSystem+SinglePlayer.swift` sets it only with the mission pack; without it NEW MISSION starts `map demo1` |
 | OLD MISSION: `SCR_ModalMessage` "Are you sure you want to start a new game?" when `sv.active`, then `disconnect`, `CL_RemoveGIPFiles(NULL)`, `maxplayers 1`, and the class menu | Done (`MenuSystem+SinglePlayer.swift`; `disconnect` empties the hub) |
-| VIEW INTRO: `playdemo t9` (pak3), which sets `intro_playing` | Done (`MenuSystem+SinglePlayer.swift`); `intro_playing` is not tracked yet (see `SB_Draw` above) |
+| VIEW INTRO: `playdemo t9` (pak3), which sets `intro_playing` | Done (`MenuSystem+SinglePlayer.swift`); `intro_playing` tracked (Phase 10, `LocalGame+Demo.swift`) |
 | Class menu: `title2`; the class names; `cport%d` at (251,75) inside `menu/frame` at (242,54) | Done (`MenuSystem+Pages.swift`); Keep: the Demoness only with the mission pack (design doc D-34) |
 | Class menu, Enter: sends `playerclass N`, then the difficulty menu, or straight back to the game when opened by `menu_class`. Left and right do nothing; any other key leaves | Done (`MenuSystem+SinglePlayer.swift`) |
 | Difficulty menu: `title5`; `DiffNames` for the class in `cl_playerclass` | Done (`MenuSystem+Drawing.swift`, `MenuSystem+SinglePlayer.swift`) |
@@ -299,12 +299,12 @@ Floats are `%f` (six decimals), integers `%d`/`%i`.
 | --- | --- |
 | `Host_Changelevel2_f` (hub change) | Done (Phase 6, `LocalGame+Hub.swift`) |
 | `Host_Map_f` with no argument prints the current map | Done (`LocalGame+Commands.swift`) |
-| `Host_Map_f` resets `info_mask` (and sets `info_mask2` to `0x80000000` in deathmatch without coop) and sets `loading_stage` 2 | Masks done (Phase 6). Not done: `loading_stage` is not set; Phase 10 |
+| `Host_Map_f` resets `info_mask` (and sets `info_mask2` to `0x80000000` in deathmatch without coop) and sets `loading_stage` 2 | Masks done (Phase 6). `loading_stage` done (Phase 10, `LoadingScreen.swift`); `CL_Disconnect` clears it at once, as in C |
 | `Host_Reconnect_f`: an `oem` build at intermission 9 disconnects | Keep (no OEM build) |
 | `god`, `noclip`, `notarget` and `give` are also refused in coop or above skill 2; `fly` is gone | Done (`ServerRuntime+ClientCommands.swift`) |
 | `playerclass` (`Host_Class_f`) | Done (Phase 6) |
 | `create` (`Host_Create_f`, a cheat that spawns an entity by class name) | Done (`LocalGame+Create.swift`, `GameServer+Create.swift`); several matches are listed, but the console line is not completed |
-| `commands` (writes `commands.txt`) | Not done: catalogued (`CommandInterpreter+Catalogue.swift`) but does nothing; Phase 10 |
+| `commands` (writes `commands.txt`) | Done (Phase 10, `GameHost.commandList`, `GameProfile.writeCommandList`, `GameController.swift`); Keep: `commands.txt` is written to the settings folder, not the game folder (`CommandListTests`) |
 | `Host_Name_f` strips '{'; `Host_Color_f` wording | Done |
 | `Host_Spawn_f`: `stats_restored`, `svc_updateclass`, `SV_UpdateEffects` | Done (`ServerRuntime+Send.swift`) |
 | `Host_Quit_f` opens the (new) quit menu outside the console | Done (`HostScreen.swift`) |

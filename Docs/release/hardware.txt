@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The hardware and tools the Phase 10 results were taken on. Source revision: 4178190 with Phase 10 changes.
+hw.model = Mac16,7 (MacBook Pro 16-inch, 2024)
+chip = Apple M4 Pro: 14 CPU cores (10 performance, 4 efficiency), 20 GPU cores, Metal 4
+memory = 48 GB
+macOS = 27.2.1 (26B131)
+Xcode = Xcode 27.2 Build version 27B52
+Swift = Apple Swift version 6.4.3 (swift-6.4.3-RELEASE)
+swift-format = 6.4.3
+XcodeGen = 2.49.0

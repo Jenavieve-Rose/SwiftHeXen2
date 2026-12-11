@@ -261,7 +261,10 @@ extension GameClient {
     /// `Host_Reconnect_f`: particles go, the loading plaque goes up if the game was on, and sign-on restarts.
     public mutating func reconnect() {
         particles.removeAll()
-        if isSignedOn { isLoadingScreenUp = true }
+        if isSignedOn {
+            isLoadingScreenUp = true
+            loadingPlaqueProgress = loading.snapshot
+        }
         signOn = 0
     }
 
@@ -269,6 +272,7 @@ extension GameClient {
     /// nothing left over from the last one.
     public mutating func connect(to server: MessageSource = .localServer) {
         reset()
+        loading.disconnect()
         outgoing.clear()
         isDisconnected = false
         // `CL_EstablishConnection`'s reliable `clc_nop` keeps a network connection from timing out; the loopback
@@ -281,4 +285,8 @@ extension GameClient {
     /// Whether the screen shows the player's view this frame, so the view pitch drifts
     /// (`V_RenderView` runs `V_CalcRefdef` only when signed on, not paused and not at intermission).
     public var showsPlayerView: Bool { isSignedOn && state.intermission == 0 && !state.isPaused }
+
+    /// While `reconnect`'s loading plaque is up (`scr_disabled_for_loading`), the screen SCR_BeginLoadingPlaque
+    /// drew stays: the faded game with the plaque. `nil` when the screen updates normally.
+    public var loadingPlaque: LoadingProgress? { isLoadingScreenUp ? loadingPlaqueProgress : nil }
 }

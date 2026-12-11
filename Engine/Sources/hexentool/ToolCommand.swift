@@ -22,14 +22,15 @@ enum ToolCommand {
     /// `render` with the same options: plays a demo through the software renderer and writes the view's stages
     /// and the finished screen at each checkpoint for `Reference/verify_software.py`.
     case render(data: URL, options: ReplayCapture.Options)
-    /// `campaign --data <data1> [--game <folder>] --map <name>`: the C reference's campaign checkpoint of a level.
-    case campaign(data: URL, game: String?, map: String)
+    /// `campaign --data <data1> [--game <folder>] --map <name> [--class 1] [--frames 200]`: the C reference's
+    /// campaign checkpoint of a level, for `Reference/verify_campaign.py`.
+    case campaign(data: URL, game: String?, map: String, playerClass: Int, frames: Int)
     /// `benchmark --data <data1> [--demo demo1] [--repeats 3]`: timedemo frame times in both renderers (10.3).
     case benchmark(data: URL, demos: [String], repeats: Int)
-    /// `play --data <data1> --steps <file> --out <folder>`: the C reference's `play` capture: plays the
-    /// steps (route tables are read beside them) and writes `play.tsv` and `contacts.tsv` for
-    /// `Reference/verify_play.py`.
-    case play(data: URL, steps: URL, output: URL)
+    /// `play --data <data1> [--game <folder>] --steps <file> --out <folder>`: the C reference's `play` capture:
+    /// plays the steps (route tables are read beside them) and writes `play.tsv` and `contacts.tsv` for
+    /// `Reference/verify_play.py`; `--game portals` plays the mission pack.
+    case play(data: URL, game: String?, steps: URL, output: URL)
     /// `mix --data <data1> --script <scene> --output <file>`: mixes a sound scene on `demo1` into raw 16-bit
     /// stereo for `Reference/verify_mix.py`.
     case mix(data: URL, script: URL, output: URL)
@@ -50,9 +51,9 @@ enum ToolCommand {
                hexentool spawn --data <data1 folder> [--game <folder>] --map <name> [--class 1] [--skill 1] [--fields]
                hexentool replay --data <data1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
                hexentool render --data <data1 folder> --demo <name> --frames 32,128,256 --out <folder> [--timedemo]
-               hexentool campaign --data <data1 folder> [--game <folder>] --map <name>
+               hexentool campaign --data <data1 folder> [--game <folder>] --map <name> [--class 1] [--frames 200]
                hexentool benchmark --data <data1 folder> [--demo demo1,demo2,demo3] [--repeats 3]
-               hexentool play --data <data1 folder> --steps <play steps> --out <folder>
+               hexentool play --data <data1 folder> [--game <folder>] --steps <play steps> --out <folder>
                hexentool mix --data <data1 folder> --script <scene> --output <file>
                hexentool save --data <data1 folder> --steps <play steps> --saves <folder> --out <folder> [--clock <seconds>]
                hexentool menus --data <data1 folder> [--game <folder>] --steps <menu steps> --out <folder>
@@ -99,8 +100,7 @@ enum ToolCommand {
             let demos = (options["--demo"] ?? "demo1,demo2,demo3").split(separator: ",").map(String.init)
             return .benchmark(data: directory, demos: demos, repeats: max(1, Int(options["--repeats"] ?? "3") ?? 3))
         case "campaign":
-            guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
-            return .campaign(data: directory, game: options["--game"], map: map)
+            return try campaignCommand(data: directory, options: options)
         case "play":
             return try playCommand(data: directory, options: options)
         case "mix":
@@ -152,11 +152,12 @@ enum ToolCommand {
             return Array(try RenderCapture(options: options).run(assets: GameAssets(directory: data)).utf8)
         case .benchmark(let data, let demos, let repeats):
             return Array(try Self.benchmarkTable(data: data, demos: demos, repeats: repeats).utf8)
-        case .campaign(let data, let game, let map):
+        case .campaign(let data, let game, let map, let playerClass, let frames):
             let assets = try GameAssets(files: GameFileSystem(directory: data, game: game))
-            return Array(try ScriptedPlay.campaign(assets: assets, map: map).utf8)
-        case .play(let data, let steps, let output):
-            try Self.capturePlay(data: data, steps: steps, output: output)
+            let row = try ScriptedPlay.campaign(assets: assets, map: map, playerClass: playerClass, frames: frames)
+            return Array(row.utf8)
+        case .play(let data, let game, let steps, let output):
+            try Self.capturePlay(data: data, game: game, steps: steps, output: output)
             return []
         case .mix(let data, let script, let output):
             let text = try String(contentsOf: script, encoding: .utf8)
@@ -194,12 +195,12 @@ enum ToolCommand {
     }
 
     /// Plays the steps, with route tables read beside them, and writes `play.tsv` and `contacts.tsv`.
-    private static func capturePlay(data: URL, steps: URL, output: URL) throws {
+    private static func capturePlay(data: URL, game: String?, steps: URL, output: URL) throws {
         let folder = steps.deletingLastPathComponent()
         let record = try ScriptedPlay.play(
             steps: String(contentsOf: steps, encoding: .utf8),
             routes: { try String(contentsOf: folder.appending(path: $0), encoding: .utf8) },
-            assets: GameAssets(directory: data))
+            assets: GameAssets(files: GameFileSystem(directory: data, game: game)))
         try write(record, to: output)
     }
 
@@ -209,12 +210,21 @@ enum ToolCommand {
         try Data(record.contacts.utf8).write(to: output.appending(path: "contacts.tsv"))
     }
 
+    private static func campaignCommand(data directory: URL, options: [String: String]) throws -> ToolCommand {
+        guard let map = options["--map"] else { throw UsageError(description: "--map is required") }
+        guard let playerClass = Int(options["--class"] ?? "1"),
+            let frames = Int(options["--frames"] ?? String(ScriptedPlay.campaignFrames))
+        else { throw UsageError(description: "--class and --frames need whole numbers") }
+        return .campaign(data: directory, game: options["--game"], map: map, playerClass: playerClass, frames: frames)
+    }
+
     private static func playCommand(data directory: URL, options: [String: String]) throws -> ToolCommand {
         guard let steps = options["--steps"], let output = options["--out"] else {
             throw UsageError(description: "--steps and --out are required")
         }
         return .play(
-            data: directory, steps: URL(filePath: steps), output: URL(filePath: output, directoryHint: .isDirectory))
+            data: directory, game: options["--game"], steps: URL(filePath: steps),
+            output: URL(filePath: output, directoryHint: .isDirectory))
     }
 
     private static func replayOptions(_ options: [String: String], flags: Set<String>) throws -> ReplayCapture.Options {

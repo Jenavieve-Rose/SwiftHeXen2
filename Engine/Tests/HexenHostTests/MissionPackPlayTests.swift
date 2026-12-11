@@ -1,75 +1,67 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The engine's mission-pack paths outside the status bar: host_cmd.c's Host_Give_f, and sv_main.c's
-// SV_WriteClientdataToMessage with cl_parse.c's CL_ParseClientdata, which send the weapon in hand as a bit number.
+// The mission pack in play (design doc 10.3 and ledger row L-30): the v1.12 engine running the pack's progs.dat
+// over data1, with the Demoness, version 50 models and the objectives of TRIGGERS.hc's trigger_objective.
 import Foundation
 import HexenAssets
 import HexenClient
+import HexenServer
 import HexenTestSupport
 import HexenVM
 import Testing
 
 @testable import HexenHost
-@testable import HexenServer
 
-@Suite(
-    "Mission-pack play", .tags(.retailData),
-    .disabled("Needs Phase 10: seeded from SwiftQuake, expects Quake retail data"))
+@Suite("Mission-pack play", .tags(.retailData, .missionPackData, .parity), .enabled(if: RetailData.hasMissionPack))
 struct MissionPackPlayTests {
-    static func session(_ game: String, map: String) throws -> GameSession {
-        try #require(SeededQuakeData.hasMissionPack(game), "\(game) is not beside id1")
-        let directory = try #require(SeededQuakeData.directory)
-        let assets = try GameAssets(files: GameFileSystem(directory: directory, game: game))
-        var session = try GameSession(assets: assets)
-        session.start(scripts: ScriptedPlay.PackScriptsOnly(files: assets.files), launchArguments: ["+map", map])
-        for _ in 0..<600 where !session.client.isSignedOn { _ = session.advance(by: 1 / 60) }
+    static func assets() throws -> GameAssets {
+        try GameAssets(files: GameFileSystem(directory: try #require(RetailData.directory), game: "portals"))
+    }
+
+    /// The Demoness on keep1, signed on and played for `frames` host frames of 0.05 s.
+    static func demonessOnKeep(frames: Int) throws -> GameSession {
+        var session = try ScriptedPlay.retailSession(assets: assets())
+        session.enqueue("playerclass 5; map keep1\n")
+        for _ in 0..<600 where !session.client.isSignedOn { session.advance(by: ScriptedPlay.frameDuration) }
         try #require(session.client.isSignedOn)
+        for _ in 0..<frames { session.advance(by: ScriptedPlay.frameDuration) }
         return session
     }
 
-    static func run(_ session: inout GameSession, _ text: String) {
-        session.enqueue(text)
-        for _ in 0..<5 { _ = session.advance(by: 1 / 60) }
+    @Test("The Demoness plays Keep's first level as the C engine does, frame by frame (Reference/verify_play.py)")
+    func matchesReference() throws {
+        let script = "keep1-demoness"
+        let steps = try String(contentsOf: ScriptedPlayTests.play.appending(path: "\(script).txt"), encoding: .utf8)
+        let record = try ScriptedPlay.play(
+            steps: steps,
+            routes: { try String(contentsOf: ScriptedPlayTests.play.appending(path: $0), encoding: .utf8) },
+            assets: Self.assets())
+        ScriptedPlayTests.expectMatching(record.table, try ScriptedPlayTests.fixture("\(script).play.tsv"))
+        #expect(record.contacts == (try ScriptedPlayTests.fixture("\(script).contacts.tsv")))
+        #expect(record.table.split(separator: "\n").dropFirst().allSatisfy { $0.split(separator: "\t")[17] == "5" })
     }
 
-    static func items(_ session: GameSession) throws -> Int32 {
-        let server = try #require(session.server)
-        return Int32(server.machine.entities[EntityID(1), server.runtime.fields.items])
+    @Test("Dropping onto keep1's first trigger sets objective 8, which the information plaque lists")
+    func objectives() throws {
+        let session = try Self.demonessOnKeep(frames: 30)
+        let mask = session.client.status.objectiveMasks[0]
+        #expect(mask == 1 << 8)
+        let objectives = try ObjectiveList(data: session.game.assets.files.file(ObjectiveList.path).contents)
+        #expect(objectives.objective(8) == "Find the spring that leads to the village well")
     }
 
-    @Test("Hipnotic's give: 9 the laser cannon, 0 Mjolnir, 6a the proximity gun, 6 the grenade launcher")
-    func hipnoticGive() throws {
-        var session = try Self.session("hipnotic", map: "hip1m1")
-        for (command, bit) in [("give 9", Int32(1) << 23), ("give 0", 1 << 7), ("give 6a", 1 << 16), ("give 6", 16)] {
-            #expect(try Self.items(session) & bit == 0, "\(command) before")
-            Self.run(&session, command + "\n")
-            #expect(try Self.items(session) & bit != 0, "\(command)")
+    @Test("Version 50 models are in play: the Demoness and keep1's monsters load and are drawn")
+    func versionFiftyModels() throws {
+        let session = try Self.demonessOnKeep(frames: 10)
+        let world = try #require(session.client.world)
+        var expanded: Set<String> = []
+        for (index, model) in world.models.enumerated() {
+            if case .alias(let alias) = model, alias.format == .expanded { expanded.insert(world.modelNames[index]) }
         }
-    }
-
-    @Test("Rogue's give sets its own ammunition fields, and the shared count for the weapon in hand")
-    func rogueGive() throws {
-        var session = try Self.session("rogue", map: "r1m1")
-        Self.run(&session, "give l 77\n")
-        let server = try #require(session.server)
-        let lava: ServerFields.Number = try server.machine.program.field("ammo_lava_nails")
-        #expect(server.machine.entities[EntityID(1), lava] == 77)
-        // The shotgun is in hand, so the shared nail count is left alone.
-        let nails: ServerFields.Number = try server.machine.program.field("ammo_nails")
-        #expect(server.machine.entities[EntityID(1), nails] != 77)
-    }
-
-    @Test(
-        "The weapon in hand crosses the wire as its bit number and comes back as the bit",
-        arguments: [
-            ("hipnotic", "hip1m1", Int32(1) << 23), ("hipnotic", "hip1m1", 1 << 7), ("rogue", "r1m1", 4096),
-            ("rogue", "r1m1", 1 << 16),
-        ])
-    func weaponByte(game: String, map: String, weapon: Int32) throws {
-        var session = try Self.session(game, map: map)
-        try session.changeServer { (server: inout GameServer) throws(VirtualMachineError) in
-            server.machine.entities[EntityID(1), server.runtime.fields.weapon] = Float(weapon)
-        }
-        for _ in 0..<5 { _ = session.advance(by: 1 / 60) }
-        #expect(session.latestRenderFrame?.hud.stats[.activeWeapon] == Int(weapon))
+        #expect(expanded.contains("models/succubus.mdl"))
+        #expect(expanded.count > 10)
+        let frame = try #require(session.latestRenderFrame)
+        let drawn = Set(frame.entities.map(\.model)).compactMap { world.modelNames.indices.contains($0) ? $0 : nil }
+        #expect(drawn.contains { expanded.contains(world.modelNames[$0]) })
+        #expect(try #require(session.server).entityValue("playerclass", of: EntityID(1)).x == 5)
     }
 }

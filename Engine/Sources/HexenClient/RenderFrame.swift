@@ -53,6 +53,9 @@ public struct HUDState: Sendable, Equatable {
     public var isIntroPlaying = false
     /// The loading screen's bars while a level loads (`loading_stage` non-zero); `nil` otherwise.
     public var loading: LoadingProgress?
+    /// `scr_drawloading`: the screen SCR_BeginLoadingPlaque drew (the status bar, faded, with the loading
+    /// plaque and these counters' bars), which stays up until the next level signs on; `nil` otherwise.
+    public var loadingPlaque: LoadingProgress?
 }
 
 extension HUDState {

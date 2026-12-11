@@ -20,6 +20,11 @@ extension GameHost {
         return screen.changesViewSize
     }
 
+    /// `M_ToggleMenu_f`, as the end of the mission pack's introduction calls it (CL_StopPlayback).
+    mutating func toggleMenu(context: MenuContext) {
+        screen.toggleMenu(context: context)
+    }
+
     public mutating func takeMissionPackIntroRequest() -> Bool {
         defer { screen.showsMissionPackIntro = false }
         return screen.showsMissionPackIntro

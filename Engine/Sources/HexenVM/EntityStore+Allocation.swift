@@ -12,15 +12,15 @@ extension EntityStore {
 
     /// `ED_Alloc`: reuses the first free edict after the client slots and the temporary edicts that
     /// has been free long enough, otherwise adds one. The edict comes back zeroed and in use.
-    mutating func allocate(at time: Float) throws(VirtualMachineError.Fault) -> EntityID {
+    mutating func allocate(at time: Double) throws(VirtualMachineError.Fault) -> EntityID {
         let firstOrdinary = reservedCount + temporaryCount
         if let reusable = (firstOrdinary..<max(firstOrdinary, count)).first(where: { isReusable($0, at: time) }) {
-            clear(EntityID(reusable))
+            clearEdict(EntityID(reusable))
             return EntityID(reusable)
         }
         guard count < Self.capacity else { throw .noFreeEntities }
         if count < bookkeeping.count {
-            clear(EntityID(count))  // An edict a load left past the count: ED_ClearEdict.
+            clearEdict(EntityID(count))  // An edict a load left past the count.
         } else {
             words.append(contentsOf: repeatElement(0, count: wordsPerEntity))
             bookkeeping.append(Bookkeeping())
@@ -31,7 +31,7 @@ extension EntityStore {
 
     /// `ED_Alloc_Temp`'s choice: the first reusable temporary edict, or else the one handed out
     /// longest ago, which is still in use and must be freed (`ED_Free`) before `claimTemporary`.
-    func temporaryChoice(at time: Float) throws(VirtualMachineError.Fault) -> (entity: EntityID, isInUse: Bool) {
+    func temporaryChoice(at time: Double) throws(VirtualMachineError.Fault) -> (entity: EntityID, isInUse: Bool) {
         let temporaries = reservedCount..<reservedCount + temporaryCount
         guard !temporaries.isEmpty else { throw .noFreeEntities }
         if let reusable = temporaries.first(where: { isReusable($0, at: time) }) {
@@ -43,14 +43,16 @@ extension EntityStore {
     }
 
     /// The rest of `ED_Alloc_Temp`: clear the chosen edict and stamp it with `time`.
-    mutating func claimTemporary(_ entity: EntityID, at time: Float) {
-        clear(entity)
-        bookkeeping[entity.index].allocationTime = time
+    mutating func claimTemporary(_ entity: EntityID, at time: Double) {
+        clearEdict(entity)
+        bookkeeping[entity.index].allocationTime = Float(time)
     }
 
-    private func isReusable(_ index: Int, at time: Float) -> Bool {
+    /// `sv.time - e->freetime` is a double: the float `freetime` is widened, not `sv.time` narrowed.
+    private func isReusable(_ index: Int, at time: Double) -> Bool {
         let record = bookkeeping[index]
-        return record.isFree && (record.freeTime < Self.earlyReuseTime || time - record.freeTime > Self.reuseDelay)
+        return record.isFree
+            && (record.freeTime < Self.earlyReuseTime || time - Double(record.freeTime) > Double(Self.reuseDelay))
     }
 
     /// Makes room for an edict past the count without counting it, as a load writes one (zeroed, in use).
@@ -66,7 +68,14 @@ extension EntityStore {
         bookkeeping.indices.contains(entity.index) ? bookkeeping[entity.index].isFree : true
     }
 
-    /// `ED_ClearEdict`: zero every field and mark the edict in use.
+    /// `ED_ClearEdict`: zero every field and mark the edict in use. With RJNET it zeroes the edict's network
+    /// baseline too, which the server keeps apart and resets when `clearings(of:)` moves on.
+    private mutating func clearEdict(_ entity: EntityID) {
+        clear(entity)
+        bookkeeping[entity.index].clearings &+= 1
+    }
+
+    /// Zero every field and mark the edict in use, as `ED_ClearEdict` and LoadGamestate's `memset` do.
     public mutating func clear(_ entity: EntityID) {
         let start = wordIndex(entity, 0)
         words.replaceSubrange(start..<start + wordsPerEntity, with: repeatElement(0, count: wordsPerEntity))

@@ -30,6 +30,31 @@ struct GameDataLibraryTests {
         #expect(reported == folder)
     }
 
+    @Test("First launch without data asks for the HeXen II folder (T10.4)")
+    func firstLaunchPrompts() throws {
+        let library = GameDataLibrary(environment: [:], remembered: nil)
+        let prompt = try #require(library.prompt)
+        #expect(prompt.title == "Choose your HeXen II folder to play")
+        #expect(prompt.message.contains("data1"))
+        #expect(prompt.message.contains("pak0.pak"))
+        #expect(library.folder == nil)
+        #expect(library.games.isEmpty)
+    }
+
+    @Test("A remembered folder that lost its data asks again (T10.4)")
+    func emptyRememberedFolderPrompts() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let library = GameDataLibrary(environment: [:], remembered: folder)
+        let prompt = try #require(library.prompt)
+        #expect(prompt.title == "That folder has no HeXen II data: choose another")
+        #expect(prompt.message == GameDataLibrary.promptMessage)
+        #expect(library.folder == nil)
+    }
+
     @Test("The retail folder mounts both packs", .tags(.retailData), .enabled(if: RetailData.isAvailable))
     func mountsRetailData() throws {
         let folder = try #require(RetailData.directory)
@@ -39,6 +64,7 @@ struct GameDataLibraryTests {
             return
         }
         #expect(packNames.count == 2)
+        #expect(library.prompt == nil)
         #expect(library.games.first == "data1")
         #expect(library.games.contains("portals") == RetailData.hasMissionPack)
         // The folder above data1 is accepted too, as the launcher's folder picker most often gives it.

@@ -12,6 +12,9 @@ on (captures/play.tsv) and the first touch of each trigger, button, door and exi
   demo1-hub      the Crusader goes to Barbican and back with changelevel2, the levels held in the hub (6.7),
                  then saves the hub, plays on, loads it and crosses to Barbican again from the save (T8.3)
   demo1-inventory  the Paladin takes every artifact and uses a Crystal Vial and a torch from the inventory (T8.4)
+  keep1-demoness   the mission pack (design doc 10.3): the Demoness drops into Keep's first hall, where a trigger
+                 sets the first objective, takes an artifact and fights; played on the v112 reference over data1
+                 and portals, and by `hexentool play --game portals`. Skipped without a portals folder
 
 The C captures must equal the pinned copies in Fixtures/play/, which the Swift tests (ScriptedPlayTests)
 compare with. `hexentool play` then plays each script and must give the same rows: positions and
@@ -27,10 +30,12 @@ import tempfile
 from pathlib import Path
 
 from build import HERE, build
-from run import capture, data_directory, original_program, stage_run_directory
+from run import capture, data_directory, mission_pack_directory, original_program, stage_run_directory
 
 PROJECT = HERE.parent
-CASES = ('demo1-opening', 'demo1-route', 'demo1-hub', 'demo1-fight', 'demo1-inventory')
+CASES = ('demo1-opening', 'demo1-route', 'demo1-hub', 'demo1-fight', 'demo1-inventory', 'keep1-demoness')
+# Cases that play the mission pack, on the v112 reference with `portals` mounted over data1.
+MISSION_PACK_CASES = {'keep1-demoness'}
 FIXTURES = HERE / 'Fixtures/play'
 UNIT, DEGREE = 1 / 32, 0.1
 # Columns of play.tsv compared with a tolerance; the rest must be the same text.
@@ -50,11 +55,16 @@ def build_hexentool():
     return Path(output.strip()) / 'hexentool'
 
 
+def variant(name):
+    return 'v112' if name in MISSION_PACK_CASES else 'v111'
+
+
 def c_capture(binary, data, workspace, name):
     run = workspace / f'c-{name}'
-    stage_run_directory(run, 'v111', data)
-    # The engine saves into the mission pack's folder (com_savedir), even in v111; demo1-hub saves and loads.
-    (run / 'portals').mkdir()
+    stage_run_directory(run, variant(name), data)
+    if variant(name) == 'v111':
+        # The engine saves into the mission pack's folder (com_savedir), even in v111; demo1-hub saves and loads.
+        (run / 'portals').mkdir()
     shutil.copy(HERE / 'play' / f'{name}.txt', run / 'play-steps.txt')
     for route in (HERE / 'play').glob('*.route'):
         shutil.copy(route, run)
@@ -64,7 +74,8 @@ def c_capture(binary, data, workspace, name):
 
 def swift_capture(tool, data, workspace, name):
     output = workspace / f'swift-{name}'
-    subprocess.run([tool, 'play', '--data', data, '--steps', HERE / 'play' / f'{name}.txt', '--out', output],
+    game = ['--game', mission_pack_directory(data).name] if variant(name) == 'v112' else []
+    subprocess.run([tool, 'play', '--data', data, *game, '--steps', HERE / 'play' / f'{name}.txt', '--out', output],
                    check=True)
     return (output / 'play.tsv').read_text(), (output / 'contacts.tsv').read_text()
 
@@ -103,14 +114,18 @@ def main():
     parser.add_argument('--pin', action='store_true', help='rewrite Fixtures/play/ from this run')
     arguments = parser.parse_args()
     data = data_directory()
-    binary = build(HERE / 'build', 'v111', original_program(data))
+    variants = ['v111'] + (['v112'] if mission_pack_directory(data) else [])
+    binaries = {name: build(HERE / 'build', name, original_program(data)) for name in variants}
     tool = build_hexentool()
     failures = 0
     FIXTURES.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=HERE / 'build') as workspace:
         workspace = Path(workspace)
         for name in CASES:
-            table, contacts = c_capture(binary, data, workspace, name)
+            if variant(name) not in binaries:
+                print(f'{name}: skipped, no portals folder beside data1')
+                continue
+            table, contacts = c_capture(binaries[variant(name)], data, workspace, name)
             pinned_table, pinned_contacts = FIXTURES / f'{name}.play.tsv', FIXTURES / f'{name}.contacts.tsv'
             if arguments.pin:
                 pinned_table.write_text(table)

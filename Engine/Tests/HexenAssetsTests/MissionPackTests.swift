@@ -1,69 +1,81 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The `-game` search path of id Software's WinQuake common.c (COM_InitFilesystem, COM_AddGameDirectory).
+// The mission pack's folder over data1: Raven's HeXen II COMMON.C (COM_InitFilesystem, COM_AddGameDirectory,
+// COM_FindFile). Design doc 10.2 and ledger row L-28.
 import Foundation
 import HexenAssets
 import HexenFoundation
 import HexenTestSupport
 import Testing
 
-@Suite(
-    "Mission packs", .tags(.retailData), .disabled("Needs Phase 10: seeded from SwiftQuake, expects Quake retail data"))
+@Suite("Mission packs", .tags(.retailData, .missionPackData), .enabled(if: RetailData.hasMissionPack))
 struct MissionPackTests {
     private let base: URL
 
     init() throws {
-        base = try #require(SeededQuakeData.directory)
+        base = try #require(RetailData.directory)
     }
 
-    @Test("Game folders beside id1 that hold a pack are offered, id1 first")
+    @Test("Game folders beside data1 that hold a pack are offered, data1 first")
     func listsGames() {
         let games = GameFileSystem.games(in: base)
-        #expect(games.first == "id1")
-        for game in ["hipnotic", "rogue"]
-        where FileManager.default.fileExists(
-            atPath: base.deletingLastPathComponent().appending(path: game + "/pak0.pak").path)
-        {
-            #expect(games.contains(game))
-        }
-        #expect(!games.dropFirst().contains("id1"))
+        #expect(games.first == GameFileSystem.baseGame)
+        #expect(games.contains(MissionPack.portals.rawValue))
+        #expect(!games.dropFirst().contains(GameFileSystem.baseGame))
     }
 
-    @Test("The mission pack's files come first, then id1's", arguments: ["hipnotic", "rogue"])
-    func searchesGameFirst(game: String) throws {
-        let folder = base.deletingLastPathComponent().appending(path: game)
-        try #require(FileManager.default.fileExists(atPath: folder.appending(path: "pak0.pak").path))
-        let files = try GameFileSystem(directory: base, game: game)
-        #expect(files.directory.lastPathComponent.lowercased() == game)
-        let id1 = try GameFileSystem(directory: base)
-        #expect(try files.file("progs.dat").contents != id1.file("progs.dat").contents)
+    @Test("The mission pack's files come first, then data1's: its own program (CRC 26905), strings and objectives")
+    func searchesGameFirst() throws {
+        let files = try GameFileSystem(directory: base, game: "portals")
+        let original = try GameFileSystem(directory: base)
+        #expect(files.directory.lastPathComponent.lowercased() == "portals")
+        #expect(files.packNames.first?.lowercased() == "pak3.pak")
+        #expect(files.packs.count == original.packs.count + 1)
+        // `dprograms_t`: the version, then the CRC of the header the program was compiled with.
+        let program = try files.file("progs.dat")
+        #expect(program.source.lowercased() == "portals")
+        #expect(Self.int32(program.contents, at: 0) == 6)
+        #expect(Self.int32(program.contents, at: 4) == 26905)
+        #expect(Self.int32(try original.file("progs.dat").contents, at: 4) == 38488)
         // The base game's pictures are still found beneath the mission pack.
-        #expect(try files.file("gfx/palette.lmp").contents == id1.file("gfx/palette.lmp").contents)
-        #expect(files.packs.count == id1.packs.count + 1)
+        #expect(try files.file("gfx/palette.lmp").contents == original.file("gfx/palette.lmp").contents)
+        #expect(try StringTable(data: files.file(StringTable.path).contents).lines.count == 562)
+        #expect(try StringTable(data: original.file(StringTable.path).contents).lines.count == 409)
+        #expect(try ObjectiveList(data: files.file(ObjectiveList.path).contents).lines.count == 65)
+        #expect(!original.contains(ObjectiveList.path))
+        #expect(files.contains("maps/keep1.bsp") && !original.contains("maps/keep1.bsp"))
     }
 
-    @Test("Music is found loose, the game's folder first")
+    @Test("Music is found loose, the mission pack's folder first")
     func findsMusic() throws {
-        let files = try GameFileSystem(directory: base, game: "id1")
-        let url = files.looseFileURL("music/track02.wav") ?? files.looseFileURL("music/track02.ogg")
-        if FileManager.default.fileExists(atPath: base.appending(path: "music").path) { #expect(url != nil) }
-        #expect(files.looseFileURL("../id1/music/track02.wav") == nil)
+        let files = try GameFileSystem(directory: base, game: "portals")
+        let packMusic = try #require(files.looseFileURL("music/tulku1.ogg"))
+        #expect(
+            packMusic.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent.lowercased()
+                == "portals")
+        // data1's music is still found beneath it.
+        let original = try GameFileSystem(directory: base)
+        #expect(original.looseFileURL("music/tulku1.ogg") == nil)
+        #expect(files.looseFileURL("music/casa1.ogg") == original.looseFileURL("music/casa1.ogg"))
+        #expect(files.looseFileURL("music/casa1.ogg") != nil)
+        #expect(files.looseFileURL("../data1/music/casa1.ogg") == nil)
     }
 
-    @Test("The game folder says which pack's engine rules apply, as Quakespasm decides from -game")
+    @Test("The game folder says whether the mission pack is mounted")
     func detectsMissionPack() throws {
         #expect(try GameFileSystem(directory: base).missionPack == nil)
-        #expect(try GameFileSystem(directory: base, game: "id1").missionPack == nil)
-        for pack in MissionPack.allCases
-        where FileManager.default.fileExists(
-            atPath: base.deletingLastPathComponent().appending(path: pack.rawValue + "/pak0.pak").path)
-        {
-            #expect(try GameFileSystem(directory: base, game: pack.rawValue).missionPack == pack)
-        }
+        #expect(try GameFileSystem(directory: base, game: "data1").missionPack == nil)
+        #expect(try GameFileSystem(directory: base, game: "portals").missionPack == .portals)
+        #expect(try GameFileSystem(directory: base, game: "PORTALS").missionPack == .portals)
+        #expect(MissionPack.portals.startLevel == "keep1")
     }
 
     @Test("An unknown game folder is refused")
     func refusesUnknown() {
         #expect(throws: MalformedDataError.self) { try GameFileSystem(directory: base, game: "nonesuch") }
-        #expect(throws: MalformedDataError.self) { try GameFileSystem(directory: base, game: "../id1") }
+        #expect(throws: MalformedDataError.self) { try GameFileSystem(directory: base, game: "../data1") }
+    }
+
+    private static func int32(_ data: Data, at offset: Int) -> Int32 {
+        data.dropFirst(offset).prefix(4).reversed().reduce(0) { $0 << 8 | Int32($1) }
     }
 }

@@ -21,6 +21,7 @@ extension GameServer {
         guard let reference = machine.program.function(named: function) else { return }
         try lift { (server: inout Self) throws(VirtualMachineError.Fault) in
             let fields = server.runtime.fields
+            server.machine.serverTime = server.runtime.time
             let entity = try server.machine.spawnEntity()
             server.machine.entities[entity, fields.className] = server.machine.strings.allocate(function)
             server.machine.entities[entity, fields.origin] = origin

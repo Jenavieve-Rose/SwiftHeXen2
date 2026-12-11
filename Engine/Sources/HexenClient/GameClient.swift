@@ -56,6 +56,14 @@ public struct GameClient: Sendable {
     /// `scr_disabled_for_loading`: `reconnect` put the loading plaque up, so the screen, and with it the view
     /// and the palette, stop updating until sign-on completes again.
     var isLoadingScreenUp = false
+    /// `intro_playing`: the demo being played is the mission pack's introduction, `t9` (CL_DEMO.C,
+    /// CL_PlayDemo_f). Its prints are dropped, its view turns by its own messages rather than the recorded
+    /// angles, the status bar is hidden and centred text goes to the bottom plaque.
+    public var isIntroPlaying = false
+    /// Screen.c's loading counters and the screens the loads drew.
+    public var loading = LoadingScreen()
+    /// What SCR_BeginLoadingPlaque drew when `reconnect` put the plaque up: the counters as they stood.
+    var loadingPlaqueProgress = LoadingProgress(stage: 0, current: 0, total: 0)
     var view = ViewCalculator()
     var commands = CommandBuffer()
     var levelCount = 0

@@ -61,10 +61,18 @@ public struct VirtualMachine: Sendable {
         systemFields = SystemFields(program)
     }
 
-    /// The current `time` global, which stamps freed entities and `state` instructions.
+    /// The current `time` global, which `state` instructions read.
     public var time: Float {
         systemGlobals.time.map { globals[$0] } ?? 0
     }
+
+    /// `sv.time`, which ED_Alloc, ED_Alloc_Temp and ED_Free read (PR_EDICT.C). A think runs with the `time`
+    /// global at its own think time, so the two differ; the server sets this before it runs a function. `nil`,
+    /// as while a level spawns, reads the `time` global.
+    public var serverTime: Double?
+
+    /// The time edicts are allocated and freed at: `sv.time`, a double.
+    var entityTime: Double { serverTime ?? Double(time) }
 
     /// Sets the mission pack's `cl_playerclass` global, as Host_Loadgame_f and PR_LoadProgs do; the
     /// original game's programs have none, so nothing changes for them.

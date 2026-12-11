@@ -55,6 +55,10 @@ public struct ServerMessageParser: Sendable {
         case .sound: return .sound(try soundStart())
         case .soundUpdatePosition:
             let channel = try short()
+            // Cl_parse.c lets entity MAX_EDICTS through: its test is `ent > MAX_EDICTS`.
+            guard channel >> 3 <= HexenProtocol.maximumEntities else {
+                throw ProtocolViolation("svc_sound_update_pos: ent = \(channel >> 3)")
+            }
             return .soundUpdatePosition(entity: channel >> 3, channel: channel & 7, origin: try position())
         case .stopSound:
             let channel = try short()

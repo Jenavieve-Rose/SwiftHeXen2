@@ -15,7 +15,8 @@ import HexenVM
 /// server frame and the client reading the server.
 struct LocalGame: HostFrameRunner, Sendable {
     let assets: GameAssets
-    let program: HexenProgram
+    /// The game's programs, each level running the one `maplist.txt` names for it (design doc D-17).
+    var programs: ProgramLibrary
     var client: GameClient
     var server: GameServer?
     /// The server's connection: the loopback channel to this client. No network play (design doc D-51).
@@ -50,10 +51,14 @@ struct LocalGame: HostFrameRunner, Sendable {
     var saves: SaveDirectory?
     /// The mission pack's first level is installed, so NEW MISSION can start it (design doc D-33).
     let hasMissionPack: Bool
+    /// The demo being played (`cls.demoplayback`), such as the mission pack's introduction.
+    var demo: DemoPlayer?
+    /// The introduction ended, so the main menu comes up (`M_ToggleMenu_f` in CL_StopPlayback).
+    var togglesMenu = false
 
-    init(assets: GameAssets, program: HexenProgram) {
+    init(assets: GameAssets, programs: ProgramLibrary) {
         self.assets = assets
-        self.program = program
+        self.programs = programs
         client = GameClient(assets: assets, source: .localServer)
         let firstLevel = "maps/keep1.bsp"
         hasMissionPack =
@@ -69,7 +74,8 @@ struct LocalGame: HostFrameRunner, Sendable {
             canSave: server?.maximumClients == 1 && !client.isAtIntermission, saves: saves,
             isConsoleForcedUp: !client.isSignedOn,
             videoMenu: videoMenu, hasMissionPack: hasMissionPack,
-            isShowingMissionPackIntro: client.intermissionScreen == GameClient.missionPackIntroScreen)
+            isShowingMissionPackIntro: client.intermissionScreen == GameClient.missionPackIntroScreen,
+            isPlayingDemo: demo != nil)
     }
 
     // MARK: Stages
@@ -81,7 +87,8 @@ struct LocalGame: HostFrameRunner, Sendable {
             isMenuOpen = controls.keyDestination != .game
             client.isConsoleOpen = controls.keyDestination == .console
             network.time = controls.realTime
-            client.startFrame()  // rand() at the top of `_Host_Frame`.
+            // rand() at the top of `_Host_Frame`; a demo's frame draws it as it starts (DemoPlayer).
+            if demo == nil { client.startFrame() }
         case .sendClientCommand: sendCommand(controls: &controls)
         case .server: runServer(controls: &controls)
         case .readServer: readServer(controls: &controls)
@@ -151,6 +158,7 @@ struct LocalGame: HostFrameRunner, Sendable {
     /// `CL_ReadFromServer`: the client clock advances and every waiting message is parsed; text
     /// the server stuffed into the client goes to the command buffer.
     private mutating func readServer(controls: inout HostControls) {
+        if demo != nil { return readDemo(controls: &controls) }
         guard connection != nil else { return }
         client.advanceTime(by: frameTime(controls))
         while true {
@@ -180,6 +188,12 @@ struct LocalGame: HostFrameRunner, Sendable {
     /// `SCR_UpdateScreen`: entities are relinked and the view, with its pitch drift, is placed.
     private mutating func updateScreen(controls: HostControls) {
         guard connection != nil else { return }
+        // SCR_UpdateScreen returns at once while the screen is disabled for loading: the plaque's screen stays.
+        if let plaque = client.loadingPlaque, var frozen = latestRenderFrame {
+            frozen.hud.loadingPlaque = plaque
+            latestRenderFrame = frozen
+            return
+        }
         client.viewModelSettings = Self.viewModelSettings(controls.variables)
         do {
             latestRenderFrame = try client.makeFrame(
