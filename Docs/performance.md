@@ -2,6 +2,8 @@
 # Performance (design doc chunk 10.4)
 
 Source revision: `4178190` with Phase 10 changes (branch `phase10-release`). Measured on 10 December 2026.
+The software renderer was later made parallel (`f39fe54`, 11 December 2026); its new numbers are in
+[The parallel software renderer](#the-parallel-software-renderer) at the end.
 
 ## Machine
 
@@ -115,7 +117,8 @@ retains and releases) is about 3 %.
 
 ### What was done about it
 
-Measured, not changed. Building `hexentool` with `-enforce-exclusivity=unchecked` (an experiment, not kept)
+In Phase 10, measured, not changed (it was done after 0.9.1: see
+[The parallel software renderer](#the-parallel-software-renderer)). Building `hexentool` with `-enforce-exclusivity=unchecked` (an experiment, not kept)
 made the software renderer 23 to 29 % faster at p50 (demo1: 1.18 → 0.84 ms at 320 × 200, 7.00 → 5.41 ms at
 1280 × 1024) and left Metal unchanged within noise. That flag turns off a memory-safety check for a whole module,
 and the project applies its Swift settings to every target alike, so it is not a reasonable fix. The real fix
@@ -134,3 +137,76 @@ reads the darkest row instead (`AliasRasterizer.lit`, `Engine/Sources/HexenSoftw
 pinned by `AliasLightRowTests` (suite "Alias light rows past the colormap"). No pixel inside the table changes,
 and `Scripts/parity.sh` passes after the fix. The retail-demo table above was measured just before the fix
 (no retail demo reaches the case); the reference-demo table after it.
+
+## The parallel software renderer
+
+Source revision `f39fe54`, measured on 11 December 2026 on the same Mac (load average 3 to 5). The goal was to
+hold 120 fps (8.3 ms) on the slowest 1 % of frames at every software resolution. Every step was checked by
+rendering 162 frames of the three retail demos at 320 × 200 (`hexentool render`, frames 50 to 2000) and
+comparing them byte for byte with the renderer before the work: every step was identical.
+
+### What changed
+
+1. **The scan state is a value.** `edges`, `surfaces`, `spans` and the per-row lists moved from the renderer
+   class into `ScanState`, a struct the edge scanner owns for a frame, so the exclusivity checks became static.
+   Brush entities are a class (`PreparedBrush`), so `renderFace` no longer copies a `BSPMap` per face.
+2. **Inner loops on buffer pointers.** The span, palette and model loops check exclusivity and bounds once per
+   span instead of once per pixel.
+3. **Row bands.** A frame's rows are cut into three bands per performance core (`ScreenBand`, at least 16
+   rows each), drawn with `DispatchQueue.concurrentPerform`. Each band writes only its own rows, so the
+   result cannot depend on the order the bands run in:
+   - opaque, sky, turbulent and translucent surfaces (`SurfaceFill`, `TranslucentFill`): the span lists are
+     made on one thread, then every band draws its rows of every surface;
+   - lit surfaces that miss the cache are built on every core at once, then stored in the order WinQuake
+     builds them (`SurfaceBuild`, `ProcessorCores.map`);
+   - models, sprites and particles are recorded (`BandDrawRecorder`): each triangle row, point, sprite span and
+     particle row is filed by its band, and each band replays its own in the order they were made, so every
+     pixel sees the same writes in the same order;
+   - the palette upload and the underwater warp.
+4. **A larger span pool.** WinQuake's `MAXSPANS` (3000) fills many times a frame on a large screen, and each
+   time the surfaces are drawn and the pool starts again, which stopped and restarted the bands dozens of times
+   a frame (1.8 cores busy on average at 2040 × 1530). Opaque spans never overlap and each row is drawn once,
+   so flushing early changes no pixel; at 65,536 a frame is drawn in one pass (6.7 cores busy), and that step
+   alone took 2040 × 1530 from 135 to 241 fps.
+
+### Results
+
+Retail demos, software renderer only (`hexentool benchmark --sizes …`, one repeat; 320 × 200 and 640 × 480
+three repeats). 2040 is the widest software screen, so 2560 × 1440 renders as 2040 × 1440.
+
+| Demo | Size | fps | p50 | p95 | p99 | Phase 10 p50 / p99 |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| demo1 | 320×200 | 1111.2 | 0.840 | 1.191 | 1.397 | 1.129 / 3.759 |
+| demo1 | 640×480 | 703.1 | 1.330 | 2.103 | 2.375 | 2.694 / 4.526 |
+| demo1 | 1280×1024 | 390.6 | 2.518 | 3.324 | 3.650 | 6.828 / 13.765 |
+| demo1 | 1920×1080 | 336.3 | 2.904 | 3.776 | 4.208 | |
+| demo1 | 2040×1440 | 275.5 | 3.538 | 4.619 | 5.232 | |
+| demo1 | 2040×1530 | 267.3 | 3.644 | 4.806 | 5.411 | |
+| demo2 | 320×200 | 1128.6 | 0.830 | 1.199 | 1.432 | 1.171 / 6.944 |
+| demo2 | 640×480 | 757.1 | 1.208 | 2.009 | 2.279 | 2.262 / 4.491 |
+| demo2 | 1280×1024 | 435.8 | 2.212 | 3.430 | 3.824 | 5.831 / 12.528 |
+| demo2 | 1920×1080 | 368.7 | 2.609 | 3.994 | 4.407 | |
+| demo2 | 2040×1440 | 303.1 | 3.108 | 4.828 | 5.308 | |
+| demo2 | 2040×1530 | 293.8 | 3.177 | 5.008 | 5.486 | |
+| demo3 | 320×200 | 1425.5 | 0.674 | 1.059 | 1.249 | 0.818 / 1.610 |
+| demo3 | 640×480 | 875.6 | 1.063 | 1.710 | 2.548 | 1.742 / 3.798 |
+| demo3 | 1280×1024 | 503.8 | 1.735 | 3.073 | 3.395 | 5.423 / 10.941 |
+| demo3 | 1920×1080 | 426.6 | 2.310 | 3.486 | 3.972 | |
+| demo3 | 2040×1440 | 352.6 | 2.729 | 4.232 | 4.813 | |
+| demo3 | 2040×1530 | 345.7 | 2.785 | 4.360 | 4.930 | |
+
+Every resolution's p99 is under 5.5 ms, so the software renderer holds 120 fps on its slowest 1 % of frames
+everywhere; the only frame over 8.3 ms is the one that loads the map. All samples ran on the performance cores.
+
+### What is still on one thread
+
+Time Profiler at 2040 × 1530 (demo1): about a third of the main thread's time is inside the parallel sections.
+The rest is the edge scan itself (`scanRow`, `generateSpans`, about 18 %), model setup before the triangles are
+recorded (`prepareAlias`, about 7 %), building the span lists and band starts, and the demo and client. None of
+these stops 120 fps; the edge scan is the next candidate if more is wanted.
+
+### Watching it in the app
+
+`timedemo demo1` in the console plays a demo as fast as the Mac can draw it, with the display's frame sync off,
+and prints frames, seconds and fps when it ends. `scr_showfps 1` (saved in the config) draws the frame rate in
+the top-right corner at any time.

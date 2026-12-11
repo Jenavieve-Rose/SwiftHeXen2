@@ -96,6 +96,14 @@ struct HostScreen: Sendable {
             if let command { interpreter.enqueue(command) }
             if isFinished { destination = .game }
         case .menu:
+            // HeXen II's menus swallow the console key, so the console needs Escape first. The Mac version opens
+            // it over any menu, but leaves the key to the keys menu while it waits for one to bind.
+            if menu.showsMacAdditions, !menu.isGrabbingKey,
+                key.number == UInt8(ascii: "`") || key.number == UInt8(ascii: "~")
+            {
+                destination = .console
+                return ""
+            }
             apply(
                 menu.press(key, context: context, interpreter: &interpreter), context: context,
                 interpreter: &interpreter)
